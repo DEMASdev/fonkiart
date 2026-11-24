@@ -1477,6 +1477,34 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 /* Where "Unsubscribe" in a coupon email leads (src/pages/UnsubscribePage.jsx). */
 .unsub .pay-return-text { color:#5b4a5c; }
 .unsub .pay-return-text.unsub-err { color:#c0392b; }
+/* Privacy (src/pages/PrivacyPage.jsx): a card for each thing we keep, then the rest, then how to ask. */
+.page-hero .privacy-sub { color:#5b4a5c; }
+.privacy { padding:48px 48px 8px; }
+.privacy h2 { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:400;line-height:1.2;color:var(--ink);margin-bottom:16px; }
+.privacy h3 { font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:600;line-height:1.25;color:var(--ink);margin-bottom:8px; }
+.privacy p { font-size:17px;line-height:1.65;color:#5b4a5c; }
+.privacy-kept { list-style:none;margin:0 0 46px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px; }
+.privacy-kept li { padding:24px 24px 22px;background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 1px 4px rgba(28,26,24,.05); }
+.privacy-icon { display:grid;place-items:center;width:46px;height:46px;margin-bottom:14px;border-radius:50%;background:var(--ok-tint);border:1px solid var(--ok-line);color:var(--ok); }
+.privacy-more { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 56px; }
+.privacy-more h2 { font-size:26px;margin-bottom:8px; }
+.privacy-ask { margin-top:46px;padding:32px 30px;background:var(--ok-tint);border:1px solid var(--ok-line);border-radius:18px; }
+.privacy-more p, .privacy-ask p { max-width:66ch; }
+.privacy-ask .btn-p { margin-top:20px;min-height:48px;font-size:16px; }
+.privacy .privacy-date { margin-top:26px;font-size:16px; }
+.footer-links { display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 26px; }
+@media(max-width:1000px){ .privacy-kept { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:900px){
+  .privacy { padding:32px 16px 0; }
+  .privacy-more { grid-template-columns:minmax(0,1fr); }
+  .footer-links { justify-content:flex-start; }
+}
+@media(max-width:600px){
+  .privacy-kept { grid-template-columns:minmax(0,1fr); }
+  .privacy-kept li { padding:20px 18px; }
+  .privacy-ask { padding:24px 18px; }
+  .privacy-ask .btn-p { width:100%; }
+}
 .inv-embed.pay-thanks-modal { width:100%;max-width:620px;max-height:92dvh;overflow-y:auto;padding:0;margin:auto;flex-shrink:0; }
 .cart-notice { max-width:760px;background:var(--cream);border:1px solid var(--border);border-left:3px solid var(--gold);padding:16px 20px;margin:-10px 0 28px; }
 .cart-notice-title { font-family:'Cormorant Garamond',serif;font-size:25px;font-weight:500;line-height:1.3;color:var(--ink); }

@@ -2,7 +2,7 @@ const SocialLink = ({ href, title, children }) => href ? (
   <a href={href} target="_blank" rel="noopener noreferrer" title={title}>{children}</a>
 ) : null;
 
-export default function Footer({ settings, onTrackOrder }) {
+export default function Footer({ settings, onTrackOrder, onPrivacy }) {
   return (
     <footer className="footer" style={{ flexDirection:"column", alignItems:"flex-start", gap:20 }}>
       <div style={{ width:"100%", display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:16 }}>
@@ -36,7 +36,10 @@ export default function Footer({ settings, onTrackOrder }) {
           </div>
         </div>
         <div className="footer-end">
-          <button className="track-order-btn" onClick={onTrackOrder}>Track my order</button>
+          <div className="footer-links">
+            <button className="track-order-btn" onClick={onTrackOrder}>Track my order</button>
+            <button className="track-order-btn" onClick={onPrivacy}>Privacy</button>
+          </div>
           <div className="footer-copy">© {new Date().getFullYear()} Fonkiart · All rights reserved</div>
         </div>
       </div>
