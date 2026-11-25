@@ -114,6 +114,12 @@ const ABOUT_ONE = {
   "Reply to a price inquiry (buyer)": ([t]) => T.requestReply({ name: "Ana Test", message: "It is still available.", link: "https://fonkiart.com/?thread=x", requestText: inquiryText(t, "is it available?") }),
   "Customer replied to a price inquiry (shop)": ([t]) => T.requestReplyStore({ name: "Ana Test", email: "ana@example.com", message: "Great!", via: "site", requestText: inquiryText(t) }),
 };
+// The buyer's own emails: their pieces BIG, in the shining frame, a ribbon of stars above and below
+// (Andy, 2026-11-24: "any art that is added to a cart should display the pic nicely exciting even as the
+// customer goes through checkout paying and finally paid and in their email"). Every other email about
+// pieces (to the shop, a question's answer, a bank payment that failed): small, beside the message.
+const BIG = new Set(["Order received (buyer)", "Cart payment received (buyer)", "Payment received, invoice (buyer)", "Invoice (buyer, from Admin -> Orders)", "Order status: shipped, with tracking (buyer)"]);
+const ribbons = (html) => String(html).split('src="https://fonkiart.com/email-stars.gif"').length - 1;
 const build = async (fn, titles) => fn(titles);
 
 test("Andy's email: an order for Flamingo Party shows Flamingo Party, never the piece taken out of the cart", async () => {
@@ -143,21 +149,26 @@ test("every email about one piece shows exactly that piece, beside the message, 
       for (let run = 0; run < 6; run++) {
         const out = await withArt(db, html);
         assert.deepEqual(wrong(out, [t]), [], `${name} (${t})`);
-        assert.match(out, /width="156"/, `${name}: the one-piece picture, beside the message`);
+        assert.equal(T.readSlot(html).big === true, BIG.has(name), `${name}: ${BIG.has(name) ? "big" : "not big"}`);
+        if (BIG.has(name)) assert.match(out, /width="502"/, `${name}: the buyer's own piece, as wide as the email`);
+        else assert.match(out, /width="156"/, `${name}: the one-piece picture, beside the message`);
+        assert.equal(ribbons(out), BIG.has(name) ? 2 : 0, `${name}: the ribbon of stars`);
         assert.match(out, new RegExp(`\\?artwork=${ART.find(a => a.title === t).id}"`), `${name}: links to that piece in the shop`);
       }
     }
   }
 });
 
-test("an email about several pieces shows each of them, small and art first, and no other", async () => {
+test("an email about several pieces shows each of them, art first, and no other: the buyer's own big, the rest small", async () => {
   const db = artDb();
   const titles = ["Flamingo Party", "Madame Mango", "Sea Turtle Dream"];
   for (const [name, fn] of Object.entries(ABOUT_PIECES)) {
     const out = await withArt(db, await build(fn, titles));
     assert.deepEqual(wrong(out, titles), [], name);
     assert.deepEqual(shown(out).map(a => a.title), titles, `${name}: in the order's own order`);
-    assert.equal((out.match(/width="120"/g) || []).length, 3, `${name}: each one small`);
+    assert.equal((out.match(/ width="234"/g) || []).length, BIG.has(name) ? 3 : 0, `${name}: each one big, two to a line`);
+    assert.equal((out.match(/width="120"/g) || []).length, BIG.has(name) ? 0 : 3, `${name}: each one small`);
+    assert.equal(ribbons(out), BIG.has(name) ? 2 : 0, `${name}: the ribbon of stars, once however many pieces`);
     for (const t of titles) assert.ok(out.indexOf(`/?artwork=${ART.find(a => a.title === t).id}`) < out.indexOf(`“${t}”`), `${name}: ${t}'s picture comes before its title`);
   }
   // The same piece twice in one order shows once.
@@ -317,7 +328,7 @@ test("control: the check catches today's random picture (it lands on another pie
 
 // The coupon to a buyer who didn't finish paying (Andy, 2026-11-22): their own pieces, BIG and whole.
 const coupon = (titles) => T.unfinishedCoupon({ firstName: "Ana", titles, code: "FK-AAAA-BBBB", words: "15% off", unsubscribe: UNSUB });
-const imgTags = (html) => [...String(html).matchAll(/<img [^>]*>/g)].map(m => m[0]);
+const imgTags = (html) => [...String(html).matchAll(/<img [^>]*>/g)].map(m => m[0]).filter(t => !t.includes("/email-stars.gif"));
 
 test("the coupon after an unfinished checkout shows the buyer's own pieces, big and whole, and never another", async () => {
   const db = artDb();
@@ -329,7 +340,8 @@ test("the coupon after an unfinished checkout shows the buyer's own pieces, big 
       assert.deepEqual(wrong(out, titles), [], titles.join(", "));
       assert.deepEqual(shown(out).map(a => a.title), titles, "in the checkout's own order");
       const tags = imgTags(out);
-      assert.deepEqual(tags.map(t => Number(/ width="(\d+)"/.exec(t)[1])), titles.map(() => (titles.length === 1 ? 536 : 260)), "the email's full width; two to a line when several");
+      assert.deepEqual(tags.map(t => Number(/ width="(\d+)"/.exec(t)[1])), titles.map(() => (titles.length === 1 ? 502 : 234)), "the email's full width, inside the frame; two to a line when several");
+      assert.equal(ribbons(out), 2, "a ribbon of stars above and below");
       for (const t of tags) {
         assert.match(t, /&amp;w=640&amp;q=75/, "a picture made big enough for it");
         assert.match(t, /height:auto/, "whole: its height follows the picture");
@@ -367,7 +379,7 @@ test("the reminder's \"Didn't finish paying\": a small, whole picture by each pi
 });
 
 test("the table: every email the server can build is either about its pieces or about none", () => {
-  const helpers = new Set(["ART_SLOT", "adminFrame", "artFor", "artRow", "artThumb", "emailImage", "inquiryTitle", "pickArt", "piecesSlot", "readSlot", "readThumbs", "supabaseTemplate", "thumbSlot"]);
+  const helpers = new Set(["ART_SLOT", "adminFrame", "artFor", "artRow", "artThumb", "emailImage", "inquiryTitle", "pickArt", "piecesSlot", "readSlot", "readThumbs", "supabaseTemplate", "thumbSlot", "yours"]);
   const emails = Object.keys(T).filter(k => !helpers.has(k) && !k.endsWith("Subject")).sort();
   // unfinishedCoupon: about its pieces, big (its own test above).
   assert.deepEqual(emails, ["adminReset", "cardPaidShop", "contactBuyer", "contactStore", "couponGift", "customerReset", "inboundUnmatched", "inquiryBuyer",

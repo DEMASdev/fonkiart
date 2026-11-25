@@ -1,4 +1,5 @@
 import PayArt from "./PayArt";
+import StarFall from "./StarFall";
 import { BANK_CLEARING, paidByLabel, paidCongrats } from "../lib/invoiceView";
 
 // The thank-you once a Cart order is paid by card, in the invoice page's look (Andy: "keep
@@ -10,7 +11,8 @@ import { BANK_CLEARING, paidByLabel, paidCongrats } from "../lib/invoiceView";
 // method "klarna", "link" or "bank" when Stripe says it was paid that way (a card's answer has no
 // method; nor does any other word, which says "card", as before). view.processing: a bank payment
 // (ACH) made, not cleared yet: no "Paid", the same pieces, and what happens next (BANK_CLEARING).
-// action: the button under it.
+// action: the button under it. The pieces are theirs now: big, in their shining frames, and once paid
+// the stars fall (OwnArt.jsx, StarFall.jsx; Andy, 2026-11-24: "it's theirs is their baby").
 const STRIPE_WAYS = new Set(["klarna", "link", "bank"]);
 export default function PaidThanks({ view, artworks, action }) {
   const clearing = view.processing === true;
@@ -18,6 +20,7 @@ export default function PaidThanks({ view, artworks, action }) {
   const congrats = clearing ? { title: "Thank you!", sub: "We're holding your order while your bank payment clears." } : paidCongrats("paid");
   return (
     <div className="invoice-card pay-thanks">
+      {!clearing && <StarFall />}
       <div className="invoice-header">
         <div className="invoice-logo"><div className="invoice-logo-dot"/>Fonkiart</div>
         <div className="inv-congrats">
@@ -27,7 +30,7 @@ export default function PaidThanks({ view, artworks, action }) {
         </div>
       </div>
       <p className="pay-return-text">Hi {view.name || "there"}, here is your order from Fonkiart.</p>
-      <PayArt lines={view.lines} total={view.total} artworks={artworks} totalLabel={clearing ? "Total" : "Total Paid"} />
+      <PayArt lines={view.lines} total={view.total} artworks={artworks} totalLabel={clearing ? "Total" : "Total Paid"} own />
       <div className="pay-return-ref">
         <div className="pay-return-ref-label">Order Reference</div>
         <div className="pay-return-ref-value">{view.ref}</div>

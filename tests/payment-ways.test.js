@@ -497,7 +497,9 @@ test("the thank-you while a bank payment clears: no \"Paid\", the pieces and the
   assert.ok(text.includes(`${invoiceView.BANK_CLEARING.title}${invoiceView.BANK_CLEARING.note}`));
   assert.match(invoiceView.BANK_CLEARING.note, /up to 4 business days/);
   assert.doesNotMatch(text, /Paid by|Thank you for your payment|Congratulations/);
-  assert.deepEqual(findAll(tree, n => n.type === PayArt).map(n => [n.props.lines, n.props.total, n.props.totalLabel]), [[CART_VIEW.lines, 800, "Total"]]);
+  assert.deepEqual(findAll(tree, n => n.type === PayArt).map(n => [n.props.lines, n.props.total, n.props.totalLabel, n.props.own]), [[CART_VIEW.lines, 800, "Total", true]], "theirs already, in their shining frames");
+  assert.equal(findAll(tree, n => n.type === StarFall).length, 0, "the stars wait for the money");
+  assert.equal(findAll(PaidThanks({ view: CART_VIEW, artworks: [], action: null }), n => n.type === StarFall).length, 1, "control: paid, they fall");
   assert.match(text, /Also in the email we send once it clears/);
 });
 
@@ -703,9 +705,11 @@ test("a Cart order whose bank payment failed can be paid again another way: a ne
 // by a stand-in for React, as tests/paid-method.test.js does.
 const element = (type, props) => ({ type, props: props || {} });
 function PayArt() { return null; }
+function StarFall() { return null; }
 globalThis.__paymentWaysTest = {
   "react/jsx-runtime": { jsx: element, jsxs: element, Fragment: "fragment" },
   "./PayArt": { default: PayArt },
+  "./StarFall": { default: StarFall },
   "../lib/invoiceView": invoiceView,
 };
 async function loadPaidThanks() {

@@ -4,6 +4,7 @@ import ArtworkModal from "../components/ArtworkModal";
 import PriceInquiryModal from "../components/PriceInquiryModal";
 import ShopButton from "../components/ShopButton";
 import Pic from "../components/Pic";
+import { Stars } from "../components/Shine";
 
 export default function CatalogPage({ data, addToCart, cart, onCheckout, initialCategory }) {
   const [cat, setCat] = useState(initialCategory || "All");
@@ -34,6 +35,7 @@ export default function CatalogPage({ data, addToCart, cart, onCheckout, initial
   const handleCat = (c) => { setCat(c); setPage(1); };
   const handleSearch = (v) => { setSearch(v); setPage(1); };
   const inCart = (item) => !!cart?.find(i => i.id === item.id);
+  const mine = (item) => inCart(item) && !item.isSold; // in the cart: its card shines too (Shine.jsx)
 
   return (
     <div>
@@ -60,8 +62,9 @@ export default function CatalogPage({ data, addToCart, cart, onCheckout, initial
             </div>
           : <div className="gallery-grid">
               {paginated.map(item => (
-                <div key={item.id} className="card" onClick={() => setSelected(item)}>
+                <div key={item.id} className={`card${mine(item) ? " is-mine" : ""}`} onClick={() => setSelected(item)}>
                   <Pic src={item.image} w={640} alt={item.title} loading="lazy" />
+                  {mine(item) && <Stars count={5} />}
                   {item.isChildren && <div className="card-children">❤️</div>}
                   {item.isSold && <div className="card-badge" style={{top:10,background:"#1c1a18",color:"#fff",letterSpacing:".12em"}}>Sold</div>}
                   {!item.isSold && item.salePrice && <div className="card-badge card-badge-sale" style={{top:10}}>Sale</div>}

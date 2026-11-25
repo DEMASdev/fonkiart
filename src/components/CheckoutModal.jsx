@@ -11,6 +11,8 @@ import WayBack from "./WayBack";
 import PaidThanks from "./PaidThanks";
 import PayRows from "./PayRows";
 import Pic from "./Pic";
+import OwnArt from "./OwnArt";
+import Shine from "./Shine";
 import { payRows, stripeRows, isStripe, serverWays } from "../lib/payWays";
 
 // The card order this cart was paying is gone from the shop (cancelled, or handled by hand): the
@@ -540,12 +542,13 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   if (done) return (
     <div className={fullPage ? "checkout-page-bg" : "modal-bg"} onClick={fullPage ? undefined : onClose}>
       <div className={`checkout checkout-buy${fullPage ? " checkout-fullpage" : ""}`} style={{ textAlign:"center" }} onClick={e => e.stopPropagation()}>
-        <div style={{ fontSize:50, marginBottom:14 }}>🎨</div>
-        <h2 style={{ marginBottom:10 }}>Thank you!</h2>
+        <h2 className="checkout-thanks">Thank you!</h2>
         <p style={{ color:"var(--muted)", fontSize:16, lineHeight:1.7, marginBottom:16 }}>
           Your order for <strong>{itemsLabel}</strong> has been received.<br />
           Fonkiart will confirm and reach out about shipping.
         </p>
+        {/* Their art, shining (Andy, 2026-11-24); it was only a painter's palette. */}
+        <div className="checkout-own"><OwnArt pieces={items.map(i => ({ title: i.title, image: i.image }))} /></div>
         {refShown && (
           <div style={{ background:"var(--cream)", border:"1px solid var(--border)", padding:"12px 20px", marginBottom:24, display:"inline-block" }}>
             <div style={{ fontSize:16, letterSpacing:".14em", textTransform:"uppercase", color:"var(--muted)", marginBottom:4 }}>Order Reference</div>
@@ -578,7 +581,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
       <ul className="checkout-wall-list">
         {items.map((i, n) => (
           <li key={i.id} className="checkout-piece">
-            {i.image && <div className="checkout-frame"><Pic src={i.image} w={1080} alt={i.title} className="checkout-piece-pic" /></div>}
+            {i.image && <Shine className="checkout-frame" stars={8}><Pic src={i.image} w={1080} alt={i.title} className="checkout-piece-pic" /></Shine>}
             <div className="checkout-piece-label">
               <p className="checkout-piece-title">{i.title}</p>
               {(i.medium || i.dimensions) && <p className="checkout-piece-meta">{[i.medium, i.dimensions].filter(Boolean).join(" · ")}</p>}

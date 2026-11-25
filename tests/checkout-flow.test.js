@@ -409,8 +409,12 @@ const stripeJs = { stripeJsReady: () => Promise.resolve(server.world.stripeJs) }
 const payWays = await import("../src/lib/payWays.js");
 const PayMarks = await load("components/PayMarks.jsx", { "react/jsx-runtime": runtime });
 const PayRows = await load("components/PayRows.jsx", { "react/jsx-runtime": runtime, "./PayMarks": { default: PayMarks } });
-const PayArt = await load("components/PayArt.jsx", { "react/jsx-runtime": runtime, "./Pic": { default: Pic }, "../lib/invoiceView": invoiceView });
-const PaidThanks = await load("components/PaidThanks.jsx", { "react/jsx-runtime": runtime, "./PayArt": { default: PayArt }, "../lib/invoiceView": invoiceView });
+const Shine = await load("components/Shine.jsx", { "react/jsx-runtime": runtime });
+const OwnArt = await load("components/OwnArt.jsx", { "react/jsx-runtime": runtime, "./Pic": { default: Pic }, "./Shine": { default: Shine } });
+// The stars fall over the page, outside this tree (tests/shine.test.js runs them): here, only that they do.
+const StarFall = function StarFall() { return element("div", { className: "star-fall" }); };
+const PayArt = await load("components/PayArt.jsx", { "react/jsx-runtime": runtime, "./Pic": { default: Pic }, "./OwnArt": { default: OwnArt }, "../lib/invoiceView": invoiceView });
+const PaidThanks = await load("components/PaidThanks.jsx", { "react/jsx-runtime": runtime, "./PayArt": { default: PayArt }, "./StarFall": { default: StarFall }, "../lib/invoiceView": invoiceView });
 const WayBack = await load("components/WayBack.jsx", { "react/jsx-runtime": runtime });
 const payTries = await import("../src/lib/payTries.js");
 const backInside = await import("../src/lib/backInside.js");
@@ -420,6 +424,7 @@ const CheckoutModal = await load("components/CheckoutModal.jsx", {
   "../lib/supabase": { BREVO_SENDER: "shop@example.com" },
   "../lib/store": store, "../lib/stripeJs": stripeJs, "../lib/cartOrder": cartOrder, "../lib/couponSize": couponSize,
   "./CardCheckout": { default: CardCheckout }, "./PaidThanks": { default: PaidThanks }, "./Pic": { default: Pic },
+  "./OwnArt": { default: OwnArt }, "./Shine": { default: Shine },
   "./PayRows": { default: PayRows }, "../lib/payWays": payWays,
   "./WayBack": { default: WayBack }, "../lib/payTries": payTries, "../lib/backInside": backInside,
 });
@@ -429,7 +434,7 @@ const CartPage = await load("pages/CartPage.jsx", {
   "../components/ArtworkModal": { default: function ArtworkModal() { return null; } },
   "../components/CheckoutModal": { default: CheckoutModal },
   "../components/PaidThanks": { default: PaidThanks },
-  "../components/Pic": { default: Pic },
+  "../components/Pic": { default: Pic }, "../components/Shine": { default: Shine },
 });
 const CardReturnPage = await load("pages/CardReturnPage.jsx", {
   react: React, "react/jsx-runtime": runtime, "../lib/store": store, "../components/PaidThanks": { default: PaidThanks },
@@ -567,6 +572,24 @@ test("Cart page: one print: the thank-you screen names it", async () => {
   click(button(root, "✓ I've Sent the Payment")); await settle();
   assert.match(screen(root), /Your order for Test Print Z has been received\./);
   assert.equal(log.cart.length, 0);
+});
+
+test("the buyer's art in its shining frame all the way: the cart, the checkout's wall, and the thank-you after Zelle (Andy, 2026-11-24)", async () => {
+  freshWorld();
+  const { root } = openShop([PRINT, PRINT2]);
+  const framed = () => findAll(root.tree, n => typeof n !== "string" && String(n.props.className || "").split(" ").includes("shine"))
+    .map(n => findAll(n, m => m.type === "img").map(m => m.props.src));
+  const both = [[PRINT.image], [PRINT2.image]];
+  assert.deepEqual(framed(), both, "the cart");
+  click(button(root, "Checkout →")); await settle();
+  assert.deepEqual(framed(), both, "the wall, beside the details");
+  await fillIn(root, "Zelle");
+  assert.deepEqual(framed(), both, "and beside the payment");
+  click(button(root, "✓ I've Sent the Payment")); await settle();
+  assert.match(screen(root), /Thank you!/);
+  assert.deepEqual([framed(), pics(root, "pay-art-pic")], [both, both.flat()], "theirs, on the thank-you (it was a painter's palette)");
+  assert.doesNotMatch(screen(root), /🎨/);
+  assert.deepEqual(findAll(root.tree, n => typeof n !== "string" && n.props.className === "star-fall"), [], "the stars wait for the money: a Zelle still has to arrive");
 });
 
 test("Cart page: closing the checkout before placing the order just closes it", async () => {
@@ -1696,7 +1719,7 @@ const InvoicePage = await load("pages/InvoicePage.jsx", {
   "../lib/supabase": { BREVO_SENDER: "shop@example.com" }, "../lib/store": store, "../lib/invoiceView": invoiceView,
   "../lib/orderStatus": await import("../src/lib/orderStatus.js"), "../lib/tracking": await import("../src/lib/tracking.js"),
   "../lib/shipAddress": await import("../src/lib/shipAddress.js"), "../lib/invoiceNumber": await import("../src/lib/invoiceNumber.js"),
-  "../components/Pic": { default: Pic }, "../components/CopyButton": { default: function CopyButton() { return null; } },
+  "../components/Pic": { default: Pic }, "../components/Shine": { default: Shine }, "../components/StarFall": { default: StarFall }, "../components/CopyButton": { default: function CopyButton() { return null; } },
   "../components/CardCheckout": { default: CardCheckout }, "../components/PayRows": { default: PayRows }, "../components/LoadAgain": { default: function LoadAgain() { return null; } },
   "../lib/stripeJs": stripeJs, "../lib/cartOrder": cartOrder, "../lib/payWays": payWays,
   "../lib/payTries": payTries, "../lib/backInside": backInside,
@@ -1736,6 +1759,23 @@ function assertInvoiceClearing(root) {
   assert.doesNotMatch(text, /Send Payment To|Order Confirmed|Total Due|Total Paid|Paid by|Thank you for your payment|Confirm order/);
   assert.match(text, /Total\$1,000/, "the total, neither due nor paid");
 }
+
+test("INVOICE: paid, the stars fall and its whole picture is open from the start (a phone can still shut it); before that, neither", async () => {
+  for (const [status, paid] of [["confirmed", false], ["processing", false], ["paid", true], ["shipped", true], ["delivered", true]]) {
+    invoiceWorld({ status });
+    const root = openInvoice(); await settle();
+    const stars = () => findAll(root.tree, n => typeof n !== "string" && n.props.className === "star-fall").length;
+    const side = () => only(root, "the art's own place", n => n.type === "aside");
+    const strip = () => only(root, "the art's strip", n => n.type === "button" && String(n.props.className).includes("inv-strip"));
+    assert.equal(stars(), paid ? 1 : 0, status);
+    assert.deepEqual([side().props.className.includes("is-open"), strip().props["aria-expanded"]], [paid, paid], status);
+    click(strip()); await settle();
+    assert.deepEqual([side().props.className.includes("is-open"), strip().props["aria-expanded"]], [!paid, !paid], `${status}: tapped`);
+    click(strip()); await settle();
+    assert.equal(side().props.className.includes("is-open"), paid, `${status}: tapped again`);
+    assert.equal(findAll(side(), n => typeof n !== "string" && String(n.props.className || "").split(" ").includes("shine")).length, 2, `${status}: in its frame, in the strip and whole`);
+  }
+});
 
 test("INVOICE, REFUSED: Klarna that Stripe won't open for this invoice: its one line under the row, in place of its button: no Try Again; the other ways stay, and card opens as usual", async () => {
   await quiet(async () => {

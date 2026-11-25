@@ -2,6 +2,7 @@ import { useState } from "react";
 import Pic from "./Pic";
 import KlarnaLine from "./KlarnaLine";
 import { priceCents } from "../lib/klarnaLine";
+import { Stars } from "./Shine";
 
 // inCart + onCheckout: the piece is in the cart already, so its button goes to the checkout (Andy,
 // 2026-11-23: "once a item is clicked ( the shop buttom ) , the button of that item should be checkout !").
@@ -12,8 +13,9 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
   const cents = priceCents(item); // the price shown, for Klarna's line under it
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()}>
+      <div className={`modal${inCart && !sold ? " is-mine" : ""}`} onClick={e => e.stopPropagation()}>
         <div className="modal-gallery-wrap">
+          {inCart && !sold && <Stars count={8} />}
           <Pic className="modal-img" src={allImages[imgIdx] || item.image} w={1600} q={80} alt={item.title} style={{ cursor:"zoom-in", ...(sold ? {filter:"grayscale(20%)"} : {}) }} onClick={() => setZoomed(true)} />
           {allImages.length > 1 && (
             <div className="modal-thumbs">

@@ -7,6 +7,8 @@ import { orderTracking, orderTrackingLink, carrierLabel, isPickup, PICKUP_LABEL 
 import { SHIP_FIELDS, SHIP_AUTOFILL, hasShipAddress, shipLines, shipForm, shipFields } from "../lib/shipAddress";
 import LoadAgain from "../components/LoadAgain";
 import Pic from "../components/Pic";
+import Shine from "../components/Shine";
+import StarFall from "../components/StarFall";
 import CopyButton from "../components/CopyButton";
 import CardCheckout from "../components/CardCheckout";
 import PayRows from "../components/PayRows";
@@ -75,7 +77,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
   // Set the moment Save is tapped, so a double tap saves once.
   const shipBusy = useRef(false);
   // Phone: the order's strip at the top, opened to show the whole picture (a computer always shows it).
-  const [artOpen, setArtOpen] = useState(false);
+  const [artTap, setArtTap] = useState(null); // the art's strip on a phone, tapped open or shut
 
   useEffect(() => {
     const load = async () => {
@@ -257,6 +259,9 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
   // Paid by bank (ACH), not cleared yet: "Payment processing" in place of the ways to pay.
   const clearing = order.status === PROCESSING;
   const congrats = paidCongrats(order.status);
+  // Paid, so it's theirs: the whole picture is open from the start (a phone's strip can still shut it).
+  const artOpen = artTap ?? !!congrats;
+  const setArtOpen = (next) => setArtTap(next(artOpen));
   // Gone out by pickup / hand delivery (Andy, 2026-11-17): no tracking link; the page says so,
   // and a Shipped one says it is ready, like its email (src/lib/adminEmails.js).
   const pickup = (order.status === "shipped" || order.status === "delivered") && isPickup(order);
@@ -358,6 +363,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
       <div className="invoice-header">
         <div className="invoice-logo"><div className="invoice-logo-dot"/>Fonkiart</div>
         <div className="invoice-tagline">Original Art &amp; Fine Art Prints</div>
+        {congrats && <StarFall />}
         {congrats && (
           <div className="inv-congrats">
             <div className="inv-congrats-rule" aria-hidden="true"><div className="invoice-logo-dot"/></div>
@@ -377,7 +383,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
       <aside className={`inv-side-art${artOpen ? " is-open" : ""}`} aria-label="Your order">
         {art ? (
           <button type="button" className="tap inv-strip" aria-expanded={artOpen} aria-controls="inv-side-pic" onClick={() => setArtOpen(o => !o)}>
-            <Pic src={art.image} w={320} alt="" className="inv-strip-pic" />
+            <Shine className="inv-strip-frame" stars={3}><Pic src={art.image} w={320} alt="" className="inv-strip-pic" /></Shine>
             {stripText}
             <span className="inv-strip-hint" aria-hidden="true">{artOpen ? "Hide ▴" : "View ▾"}</span>
           </button>
@@ -386,7 +392,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
         )}
         {art && (
           <figure className="inv-side-pic" id="inv-side-pic">
-            <Pic src={art.image} w={1080} alt={art.title} loading="lazy" />
+            <Shine stars={8}><Pic src={art.image} w={1080} alt={art.title} loading="lazy" /></Shine>
           </figure>
         )}
         <div className="inv-side-cap">

@@ -5,6 +5,7 @@ import ArtworkModal from "../components/ArtworkModal";
 import CheckoutModal from "../components/CheckoutModal";
 import PaidThanks from "../components/PaidThanks";
 import Pic from "../components/Pic";
+import Shine from "../components/Shine";
 
 // onPaid(titles): a card payment is in; App.jsx takes exactly those pieces out of the cart.
 // cancelledRef: back from Stripe's own card page without paying (?cart=FA-...&card=cancelled,
@@ -110,7 +111,7 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
           <div className="cart-page-items">
             {cart.map(item => (
               <div key={item.id} className="cart-page-item">
-                <Pic src={item.image} w={320} alt={item.title} onClick={() => setSelected(item)} />
+                <div className="cart-page-art">{item.image && <Shine><Pic src={item.image} w={640} alt={item.title} onClick={() => setSelected(item)} /></Shine>}</div>
                 <div className="cart-page-item-info">
                   <div className="cart-page-item-cat">{item.category}</div>
                   <div className="cart-page-item-title" onClick={() => setSelected(item)}>{item.title}</div>

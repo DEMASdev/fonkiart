@@ -114,12 +114,12 @@ function recipients(to) {
 }
 
 // The pieces an admin email is about (an invoice, an order's status: Admin -> Orders sends the
-// order's title), so its picture is exactly those (emailArt.js). Not sent: about no piece, a random
-// piece. Sent but not a list of titles: no picture rather than a wrong one.
+// order's title), so its picture is exactly those (emailArt.js), big, in the buyer's shining frame. Not
+// sent: about no piece, a random piece. Sent but not a list of titles: no picture rather than a wrong one.
 function emailPieces(pieces) {
   if (pieces === undefined || pieces === null) return undefined;
   if (!Array.isArray(pieces)) return [];
-  return pieces.filter(t => typeof t === "string" && t.length <= 300).slice(0, 25);
+  return { big: pieces.filter(t => typeof t === "string" && t.length <= 300).slice(0, 25) };
 }
 
 // unsubscribe: only a coupon written by an old Admin tab has it (leadsCoupon.js oldGift).

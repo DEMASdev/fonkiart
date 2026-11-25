@@ -2,11 +2,13 @@ import { useState } from "react";
 import ArtworkModal from "../components/ArtworkModal";
 import ShopButton from "../components/ShopButton";
 import Pic from "../components/Pic";
+import { Stars } from "../components/Shine";
 
 export default function SpecialsPage({ data, addToCart, cart, onCheckout }) {
   const [selected, setSelected] = useState(null);
   const items = data.items.filter(i => i.salePrice);
   const inCart = (item) => !!cart?.find(i => i.id === item.id);
+  const mine = (item) => inCart(item) && !item.isSold; // in the cart: its card shines too (Shine.jsx)
   return (
     <div>
       <div className="page-hero">
@@ -19,8 +21,9 @@ export default function SpecialsPage({ data, addToCart, cart, onCheckout }) {
           ? <div className="gallery-empty"><h3>No specials right now</h3><p style={{fontSize:17}}>Add a sale price to artworks in the Admin panel.</p></div>
           : <div className="gallery-grid">
               {items.map(item => (
-                <div key={item.id} className="card" onClick={() => setSelected(item)}>
+                <div key={item.id} className={`card${mine(item) ? " is-mine" : ""}`} onClick={() => setSelected(item)}>
                   <Pic src={item.image} w={640} alt={item.title} loading="lazy" />
+                  {mine(item) && <Stars count={5} />}
                   {item.isChildren && <div className="card-children">❤️</div>}
                   {item.isSold && <div className="card-badge" style={{top:10,background:"#1c1a18",color:"#fff",letterSpacing:".12em"}}>Sold</div>}
                   {!item.isSold && <div className="card-badge card-badge-sale" style={{top:10}}>Sale</div>}

@@ -257,6 +257,7 @@ const element = (type, props) => ({ type, props: props || {} });
 globalThis.__paidMethodTest = {
   "react/jsx-runtime": { jsx: element, jsxs: element, Fragment: "fragment" },
   "./PayArt": { default: function PayArt() { return null; } },
+  "./StarFall": { default: function StarFall() { return null; } },
   "../lib/invoiceView": invoiceView,
 };
 async function loadPaidThanks() {

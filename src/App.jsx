@@ -18,6 +18,7 @@ import Footer from "./components/Footer";
 import MarqueeStrip from "./components/MarqueeStrip";
 import SocialIcons from "./components/SocialIcons";
 import FloatingCart from "./components/FloatingCart";
+import CartJoy from "./components/CartJoy";
 import MobileBottomNav from "./components/MobileBottomNav";
 import WelcomeModal from "./components/WelcomeModal";
 import CartMemory from "./components/CartMemory";
@@ -158,8 +159,11 @@ export default function App() {
   };
   const [collectorsClient, setCollectorsClient] = useState(() => keptJson("fonkiart-collectors-client", null));
 
+  // The moment a piece goes in (CartJoy): only for a tap that adds it, never for a cart that comes back.
+  const [joy, setJoy] = useState(null);
   const addToCart = (item) => {
     setCart(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item]);
+    if (!cart.some(i => i.id === item.id)) setJoy(prev => ({ n: (prev?.n || 0) + 1, item }));
   };
   const removeFromCart = (id) => {
     setCart(prev => prev.filter(i => i.id !== id));
@@ -469,6 +473,7 @@ export default function App() {
         {deepPriceInquiry && (
           <PriceInquiryModal item={deepPriceInquiry} onClose={() => setDeepPriceInquiry(null)} />
         )}
+        {joy && <CartJoy key={joy.n} item={joy.item} onDone={() => setJoy(null)} />}
       </div>
     </div>
   );

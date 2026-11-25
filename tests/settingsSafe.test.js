@@ -15,6 +15,7 @@ function shop({ answer = { data: ROW, error: null } } = {}) {
 const BAD = [
   ["the read is refused", { data: null, error: { message: "no" } }], ["no internet", new Error("fetch failed")],
   ["an empty answer", { data: null, error: null }],
+  ["refused, with half an answer", { data: { id: 1, categories: ["Half"] }, error: { message: "no" } }],
 ];
 
 test("settings read: the shop's own row, and nothing is written by reading it", async () => {

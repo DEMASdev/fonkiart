@@ -109,7 +109,7 @@ async function load(file, given) {
 function Pic() { return null; }
 function KlarnaLineStandIn() { return null; }
 const ArtworkModal = await load("components/ArtworkModal.jsx", {
-  react: React, "react/jsx-runtime": runtime, "./Pic": { default: Pic },
+  react: React, "react/jsx-runtime": runtime, "./Pic": { default: Pic }, "./Shine": { Stars() { return null; } },
   "./KlarnaLine": { default: KlarnaLineStandIn }, "../lib/klarnaLine": klarna ?? {},
 });
 const piece = (over = {}) => ({ id: "t1", title: "Test Tide", category: "Ocean", description: "A test piece.", medium: "Acrylic on canvas", dimensions: "24 × 36 in", image: "https://img.example.test/t.jpg", images: [], price: 1200, salePrice: null, ...over });

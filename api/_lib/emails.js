@@ -15,8 +15,12 @@ import { MAX_ROWS } from "./reminderRows.js";
 //    "Order Received — Flamingo Party" email showed the piece he had just taken out of his cart:
 //    "shows the one i removed but names the one i did keep in the cart !! BIG BIG BIG mistake !!!");
 //  - an email about no piece (password reset, welcome coupon, contact form...) gets a random one.
-//  - the coupon to a buyer who didn't finish paying shows their pieces BIG and whole (piecesSlot's big), and
-//    the daily reminder's "Didn't finish paying" and "Left in the cart" a small whole picture by each piece.
+//  - the buyer's own emails (their order, their payment, the coupon to come back for what they left, and
+//    what Admin sends about their order) show their pieces BIG and whole, in the shining frame they have
+//    on the site (piecesSlot's big; Andy, 2026-11-24: "finally paid and in their email ... it's theirs is
+//    their baby should be booming shimmering glossy glamorous sparkly").
+//  - the daily reminder's "Didn't finish paying" and "Left in the cart" show a small whole picture by each
+//    piece.
 
 const money = (n) => Number(n || 0).toLocaleString("en-US");
 const firstWord = (s) => String(s || "").trim().split(/\s+/)[0] || "";
@@ -141,22 +145,30 @@ function artGallery(arts) {
     + `<!--[if mso]></td><![endif]-->`;
 }
 
-// The buyer's own pieces, big and whole (the coupon after a checkout they didn't finish): each one
-// at the email's full width, two to a line on a computer when there are several and one on a
-// phone, never cropped (height auto), its title under it, each a link to the piece in the shop.
-// Outlook for Windows gets them in a row of their own above the message.
+// The buyer's own pieces, big and whole: each one at the email's full width, two to a line on a
+// computer when there are several and one on a phone, never cropped (height auto), in the shining
+// frame it has on the site (src/components/Shine.jsx; nothing moves in an email, so the frame holds
+// still and the ribbon of stars above and below is a small moving picture, public/email-stars.gif: a
+// mail app that won't move it shows its first picture, stars too), its title under it, each a link to
+// the piece in the shop. Outlook for Windows gets them in a row of their own above the message, in a
+// plain gold frame.
+const STARS = `<img src="${SITE}/email-stars.gif" alt="" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;margin:0 auto;">`;
+const EDGE = `background:${C.gold};background-image:linear-gradient(115deg,#b8923f,${C.line} 14%,#ffffff 20%,${C.line} 26%,#b8923f 38%,${C.pink} 52%,#b996cc 66%,${C.line} 80%,#b8923f);border-radius:3px;box-shadow:0 0 22px rgba(223,136,183,.5);`;
 function artBig(arts) {
   const one = arts.length === 1;
   const w = one ? 536 : 260;
   const piece = (art) => `<div style="display:inline-block;vertical-align:top;width:100%;max-width:${w}px;margin:0 ${one ? 0 : 4}px 22px;text-align:center;">`
-    + `<a href="${e(pieceHref(art))}" style="text-decoration:none;"><img src="${e(emailImage(art.image, 640))}" alt="${e(`${art.title}, original art by Aliana`)}" width="${w}" style="display:block;width:100%;max-width:${w}px;height:auto;border:0;margin:0 auto;"></a>`
-    + `<p style="margin:10px 0 0;font-family:${SERIF};font-style:italic;font-size:19px;line-height:1.4;color:${C.ink};">“${e(art.title)}”</p>`
+    + `<!--[if mso]><table role="presentation" cellpadding="10" cellspacing="0" align="center" style="border:5px solid ${C.gold};"><tr><td><![endif]-->`
+    + `<div style="padding:5px;${EDGE}"><div style="padding:${one ? 12 : 8}px;background:#ffffff;">`
+    + `<a href="${e(pieceHref(art))}" style="text-decoration:none;"><img src="${e(emailImage(art.image, 640))}" alt="${e(`${art.title}, original art by Aliana`)}" width="${w - (one ? 34 : 26)}" style="display:block;width:100%;max-width:${w - (one ? 34 : 26)}px;height:auto;border:0;margin:0 auto;"></a>`
+    + `</div></div><!--[if mso]></td></tr></table><![endif]-->`
+    + `<p style="margin:14px 0 0;font-family:${SERIF};font-style:italic;font-size:19px;line-height:1.4;color:${C.ink};">“${e(art.title)}”</p>`
     + `</div>`;
   return `<!--[if mso]><td width="536" valign="top"><![endif]-->`
     + `<div style="display:inline-block;vertical-align:top;width:100%;max-width:536px;text-align:center;">`
-    + `<div style="padding:6px 0 4px;">${arts.map(piece).join("")}`
-    + `<p style="margin:0 0 18px;font-family:${SANS};font-size:16px;line-height:1.6;letter-spacing:.14em;text-transform:uppercase;color:${C.muted};">Original art by Aliana</p>`
-    + `</div></div>`
+    + `${STARS}<div style="padding:10px 0 4px;">${arts.map(piece).join("")}`
+    + `<p style="margin:0 0 6px;font-family:${SANS};font-size:16px;line-height:1.6;letter-spacing:.14em;text-transform:uppercase;color:${C.muted};">Original art by Aliana</p>`
+    + `</div>${STARS}<div style="height:14px;line-height:14px;font-size:0;">&nbsp;</div></div>`
     + `<!--[if mso]></td></tr><tr><![endif]-->`;
 }
 
@@ -258,7 +270,7 @@ export function orderBuyer({ firstName, orderRef, items, total, applied, addr, s
     p("Your order has been received. Fonkiart will confirm and reach out about shipping within 24–48 hours.")
     + panel("Order Summary", summary)
     + small(`Questions? Reply to this email and quote your reference number. You can also reach us at ${link(`mailto:${sender}`, e(sender))}.`)
-    + signoff, items.map(i => i.title));
+    + signoff, { big: items.map(i => i.title) });
 }
 
 export function inquiryBuyer({ name, artTitle, sender }) {
@@ -433,6 +445,9 @@ export function cardPaidShop({ order, invNum, saved = true }) {
     + footnote, [order.item_title]);
 }
 
+// Paid: the words of the paid page (src/lib/invoiceView.js paidCongrats), over the buyer's receipt.
+export const yours = `<p style="margin:0 0 16px;font-family:${SERIF};font-style:italic;font-size:24px;line-height:1.3;color:${C.ink};">Congratulations,<br>you made it yours!</p>`;
+
 // To the client once their payment in the card form is in.
 export function paymentReceivedSubject(order) {
   return `Payment received — ${order.item_title} · Fonkiart`;
@@ -441,12 +456,12 @@ export function paymentReceived({ order, invNum }) {
   const first = order.client_name ? String(order.client_name).trim().split(/\s+/)[0] : "there";
   const amount = `$${money(order.amount)}`;
   return frame("Payment received",
-    p(`Hi ${e(first)},`)
+    yours + p(`Hi ${e(first)},`)
     + p(`Thank you! We received your payment of <strong>${amount}</strong> for <strong>${e(order.item_title)}</strong>.`)
     + panel("Receipt", field("Invoice", e(invNum)) + field("Amount paid", amount) + field("Paid with", paidWords(order.paid_method).name))
     // Andy's tracking sentence, the same as the paid invoice (src/pages/InvoicePage.jsx).
     + p(`We will be sending you a tracking number or delivery updates if shipping is needed.`)
-    + footnote, [order.item_title]);
+    + footnote, { big: [order.item_title] });
 }
 
 export function requestReplyStore({ name, email, message, via, requestText }) {

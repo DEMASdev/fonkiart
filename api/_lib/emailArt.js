@@ -13,8 +13,8 @@ import { findArtworkByTitle } from "./artworks.js";
 //  - An email about no piece (password reset, welcome coupon, contact form...) keeps a random
 //    piece of Aliana's art (pickArt), as since 2026-11-01.
 //  - The small pictures inside a list (the daily reminder's "Didn't finish paying") follow the
-//    same rule, one named piece each (fillThumbs); the coupon after an unfinished checkout shows its
-//    pieces big (the slot's big flag).
+//    same rule, one named piece each (fillThumbs); the buyer's own emails (their order, their payment, the
+//    coupon to come back) show their pieces big, in a shining frame (the slot's big flag).
 // The picture never stops an email: anything that goes wrong finding it means no picture.
 export async function withArt(db, html) {
   const found = readSlot(html);
