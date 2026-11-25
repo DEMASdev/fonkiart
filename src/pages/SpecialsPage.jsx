@@ -23,7 +23,7 @@ export default function SpecialsPage({ data, addToCart, cart, onCheckout }) {
               {items.map(item => (
                 <div key={item.id} className={`card${mine(item) ? " is-mine" : ""}`} onClick={() => setSelected(item)}>
                   <Pic src={item.image} w={640} alt={item.title} loading="lazy" />
-                  {mine(item) && <Stars count={5} />}
+                  {mine(item) && <Stars count={5} edge />}
                   {item.isChildren && <div className="card-children">❤️</div>}
                   {item.isSold && <div className="card-badge" style={{top:10,background:"#1c1a18",color:"#fff",letterSpacing:".12em"}}>Sold</div>}
                   {!item.isSold && <div className="card-badge card-badge-sale" style={{top:10}}>Sale</div>}

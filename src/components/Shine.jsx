@@ -12,14 +12,21 @@ export function Star({ className = "", style }) {
   return <svg className={`star ${className}`} style={style} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={STAR} /></svg>;
 }
 
-// Stars alone, for a frame that is already there (a card in the shop).
-export function Stars({ count = 6 }) {
-  return Array.from({ length: count }, (_, n) => <Star key={n} className={`shine-star shine-star-${n + 1}`} />);
+// Stars alone, for a frame that is already there (a piece's window). edge: the moving frame too (a card in
+// the shop, which is its own box).
+export function Stars({ count = 6, edge = false }) {
+  return (
+    <>
+      {edge && <span className="shine-edge" aria-hidden="true" />}
+      {Array.from({ length: count }, (_, n) => <Star key={n} className={`shine-star shine-star-${n + 1}`} />)}
+    </>
+  );
 }
 
 export default function Shine({ children, className = "", stars = 6 }) {
   return (
     <span className={`shine${className ? ` ${className}` : ""}`}>
+      <span className="shine-edge" aria-hidden="true" />
       {children}
       <span className="shine-light" aria-hidden="true" />
       <Stars count={stars} />

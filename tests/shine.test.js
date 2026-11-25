@@ -54,7 +54,7 @@ test("the art is never cut, covered or recoloured: its frame takes its own shape
   assert.ok(ours.length > 40, `the rules are read (${ours.length})`);
   for (const [, sels, body] of ours) {
     assert.doesNotMatch(body, /object-fit:\s*(cover|fill)|clip-path|mix-blend-mode|(^|;)\s*filter:/, sels.join(", "));
-    if (/overflow:\s*hidden/.test(body)) assert.ok(sels.every((s) => /^\.(shine-light|cart-joy|star-fall)$/.test(s)), `${sels}: only what passes over the page or the glass is held in`);
+    if (/overflow:\s*hidden/.test(body)) assert.ok(sels.every((s) => /^\.(shine-light|shine-edge|cart-joy|star-fall)$/.test(s)), `${sels}: only what passes over the page or the glass is held in`);
   }
   for (const sel of [".cart-drawer-item img", ".cart-page-item img", ".own-art .pay-art-pic", ".cart-joy-pic", ".inv-side-pic img"]) {
     const body = all.filter(([m, sels]) => m === "" && sels.includes(sel)).map(([, , b]) => b).join(";");
@@ -68,13 +68,19 @@ test("the art is never cut, covered or recoloured: its frame takes its own shape
 });
 
 test("nothing that shines takes a tap: the art under it is what is tapped", () => {
-  for (const sel of [".star", ".shine-light", ".shine::before", ".cart-joy", ".star-fall"]) assert.equal(decl(of(sel), "pointer-events"), "none", sel);
+  for (const sel of [".star", ".shine-light", ".shine-edge", ".shine::before", ".cart-joy", ".star-fall"]) assert.equal(decl(of(sel), "pointer-events"), "none", sel);
+});
+
+test("what moves, moves by transform and opacity alone: a phone paints nothing again and again", () => {
+  const names = [...css.matchAll(/@keyframes ((?:shine|joy|star)\w*) \{((?:[^{}]*\{[^}]*\})+)\s*\}/g)];
+  assert.deepEqual(names.map((m) => m[1]).sort(), ["joyCalm", "joyGlow", "joyPiece", "joyStar", "shineEdge", "shineGlow", "shineSweep", "shineTwinkle", "starFall"]);
+  for (const [, name, body] of names) for (const [, prop] of body.matchAll(/[{;]\s*([\w-]+)\s*:/g)) assert.match(prop, /^(transform|opacity)$/, `${name}: ${prop}`);
 });
 
 test("less motion asked for: every moving part holds still, the stars and the frame still there", () => {
   const CALM = "@media (prefers-reduced-motion:reduce)";
   const moving = ours.filter(([m, , b]) => m !== CALM && /animation\s*:/.test(b)).flatMap(([, sels]) => sels).filter((s) => OURS.test(s));
-  assert.ok(moving.length >= 10, moving.join(" "));
+  assert.ok(moving.length >= 8, moving.join(" "));
   const calm = all.filter(([m, sels]) => m === CALM && sels.some((s) => OURS.test(s)));
   // Still: its animation off (or the short fade), or it isn't shown, or what holds it isn't.
   const still = (sel) => calm.some(([, sels, b]) => sels.some((s) => (s === sel && (/animation:\s*(none|joyCalm)/.test(b) || /display:\s*none/.test(b)))
@@ -86,6 +92,12 @@ test("less motion asked for: every moving part holds still, the stars and the fr
   assert.ok(!still(".no-such-part"), "control: a part nobody held still is caught");
 });
 
+test("the cart page on a tablet or a phone: the art across its place, its words and its × under it", () => {
+  const at = (sel) => all.filter(([m, sels]) => m === "@media (max-width:1000px)" && sels.includes(sel)).map(([, , b]) => b).join(";");
+  assert.equal(decl(at(".cart-page-art"), "grid-column"), "1 / -1");
+  assert.equal(decl(at(".cart-page-item"), "grid-template-columns"), "minmax(0,1fr) auto");
+});
+
 // ── the parts ───────────────────────────────────────────────
 test("the frame: the art once, whole, inside it; a gleam and stars that a screen reader never hears", async () => {
   const { default: Shine } = await shine();
@@ -95,7 +107,8 @@ test("the frame: the art once, whole, inside it; a gleam and stars that a screen
   assert.deepEqual(imgs(frame, d).map((n) => n.props.alt), ["Test Tide"]);
   const stars = d.find(has("shine-star"));
   assert.deepEqual(stars.map((n) => classes(n).at(-1)), ["shine-star-1", "shine-star-2", "shine-star-3", "shine-star-4"]);
-  for (const n of [...stars, ...d.find(has("shine-light"))]) assert.equal(String(n.props["aria-hidden"]), "true");
+  assert.equal(d.find(has("shine-edge")).length, 1);
+  for (const n of [...stars, ...d.find(has("shine-light")), ...d.find(has("shine-edge"))]) assert.equal(String(n.props["aria-hidden"]), "true");
   // Every star a frame can ask for has its place.
   for (let n = 1; n <= 8; n++) assert.ok(decl(of(`.shine-star-${n}`), "left"), `star ${n}`);
 });
@@ -170,8 +183,8 @@ test("the shop: a piece in the cart shines on its card and in its window; one th
     for (const page of ["CatalogPage", "NewCollectionsPage", "SpecialsPage"]) {
       const Page = await component(`src/pages/${page}.jsx`, given);
       const d = draw(Page, { data: { items, settings: {}, categories: ["Ocean"] }, cart: [PIECE, GONE], addToCart() {}, onCheckout() {} });
-      const cards = d.find(has("card")).map((n) => [imgs(n, d)[0].props.alt, classes(n).includes("is-mine"), d.find(has("shine-star"), n).length]).sort((a, b) => a[0].localeCompare(b[0]));
-      assert.deepEqual(cards, [["Test Shell", false, 0], ["Test Sold", false, 0], ["Test Tide", true, 5]], page);
+      const cards = d.find(has("card")).map((n) => [imgs(n, d)[0].props.alt, classes(n).includes("is-mine"), d.find(has("shine-edge"), n).length, d.find(has("shine-star"), n).length]).sort((a, b) => a[0].localeCompare(b[0]));
+      assert.deepEqual(cards, [["Test Shell", false, 0, 0], ["Test Sold", false, 0, 0], ["Test Tide", true, 1, 5]], page);
     }
   } finally { delete globalThis.window; }
   const Window = await component("src/components/ArtworkModal.jsx", { react, "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": await shine() });
