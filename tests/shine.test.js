@@ -188,10 +188,10 @@ test("the shop: a piece in the cart shines on its card and in its window; one th
     }
   } finally { delete globalThis.window; }
   const Window = await component("src/components/ArtworkModal.jsx", { react, "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": await shine() });
-  const lit = (props) => { const d = draw(Window, { item: PIECE, onClose() {}, onBuy() {}, onCheckout() {}, ...props }); return [d.find(has("modal"))[0] && classes(d.find(has("modal"))[0]).includes("is-mine"), d.find(has("shine-star")).length]; };
-  assert.deepEqual(lit({ inCart: true }), [true, 8]);
-  assert.deepEqual(lit({ inCart: false }), [false, 0]);
-  assert.deepEqual(lit({ inCart: true, sold: true }), [false, 0]);
+  const lit = (props) => { const d = draw(Window, { item: PIECE, onClose() {}, onBuy() {}, onCheckout() {}, ...props }); return [d.find(has("modal"))[0] && classes(d.find(has("modal"))[0]).includes("is-mine"), d.find(has("shine-star")).length, d.find(has("shine-edge")).length]; }; // its own frame stands still: no second one
+  assert.deepEqual(lit({ inCart: true }), [true, 8, 0]);
+  assert.deepEqual(lit({ inCart: false }), [false, 0, 0]);
+  assert.deepEqual(lit({ inCart: true, sold: true }), [false, 0, 0]);
 });
 
 test("the cart's drawer and the cart: every piece big in its frame, its picture still opens it; one with no picture has no empty frame", async () => {
