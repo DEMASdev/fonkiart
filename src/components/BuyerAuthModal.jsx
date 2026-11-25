@@ -5,8 +5,11 @@ import { storeCall } from "../lib/store";
 import PasswordInput from "./PasswordInput";
 import PasswordRules from "./PasswordRules";
 import { pwRulesMet } from "../lib/pwRules";
+import { useOnce } from "../lib/useOnce";
 
 const ADMIN_EMAIL = "fonkiart@gmail.com";
+// Nobody could check the password (no internet, the shop out of reach): never "incorrect".
+const CANT_CHECK = "We couldn't check that just now. Please check your internet and try again.";
 const linkBtn = { background:"none", border:"none", cursor:"pointer", color:"var(--gold)", fontSize:16, fontFamily:"'DM Sans',sans-serif", textDecoration:"underline", textUnderlineOffset:3, padding:0 };
 
 const TabBtn = ({ label, active, onClick }) => (
@@ -45,16 +48,20 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [resending, setResending]       = useState(false);
   const [resent, setResent]             = useState(false);
+  const [resendErr, setResendErr]       = useState("");
+  const onceIn = useOnce(), onceUp = useOnce(), onceVerify = useOnce(), onceForgot = useOnce(), onceResend = useOnce();
 
   // ── LOGIN ──────────────────────────────────
-  const handleLogin = async () => {
+  const handleLogin = () => onceIn(async () => {
     if (!loginEmail || !loginPw) { setLoginErr("Enter your email and password."); return; }
     setLoginErr(""); setLoginLoading(true);
+    let unreached = false; // one of the places a password is kept couldn't be asked
 
     // Admin shortcut — checked server-side, never compared in the browser
     if (isAdminEmail) {
       const isAdmin = await adminLogin(loginPw);
       if (isAdmin) { onAdminLogin(); return; }
+      if (isAdmin === null) unreached = true;
     }
 
     // Supabase Auth (new buyer accounts)
@@ -64,23 +71,24 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
         password: loginPw,
       });
       if (!error) { onClose(); return; } // onAuthStateChange handles routing
-    } catch { /* fall through to legacy */ }
+      if (!(error.status >= 400 && error.status < 500)) unreached = true;
+    } catch { unreached = true; /* fall through to legacy */ }
 
     // Legacy fallback: passwords set by hand on the Clients table (checked on the server,
     // so the stored password never reaches the browser)
     try {
       const r = await storeCall("legacy-login", { email: loginEmail, password: loginPw });
       if (r.ok && r.client) { onClientLogin(r.client); return; }
-    } catch (e) { console.warn("Legacy login:", e); }
+    } catch (e) { console.warn("Legacy login:", e); if (e.status !== 400) unreached = true; }
 
-    setLoginErr("Incorrect email or password.");
+    setLoginErr(unreached ? CANT_CHECK : "Incorrect email or password.");
     setLoginLoading(false);
-  };
+  });
 
   // ── FORGOT PASSWORD ────────────────────────
   // The admin's link goes to the admin inbox; a customer's covers both kinds of
   // customer password (a "Create Account" sign-in and a collectors password).
-  const handleForgot = async () => {
+  const handleForgot = () => onceForgot(async () => {
     const email = loginEmail.trim().toLowerCase();
     if (!email.includes("@")) { setReset("Type your email above first."); return; }
     setReset("sending");
@@ -88,11 +96,11 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
       if (isAdminEmail) await requestAdminReset(email);
       else await storeCall("reset-request", { email });
       setReset("sent");
-    } catch (e) { setReset(e.message); }
-  };
+    } catch (e) { setReset(e instanceof TypeError || e.status >= 500 ? CANT_CHECK : e.message); } // a TypeError: fetch itself failed
+  });
 
   // ── SIGN UP ────────────────────────────────
-  const handleSignup = async () => {
+  const handleSignup = () => onceUp(async () => {
     if (!name.trim())                         { setSignupErr("Enter your name."); return; }
     if (!signupEmail.includes("@"))           { setSignupErr("Enter a valid email address."); return; }
     if (!pwRulesMet(signupPw))                { setSignupErr("That password does not meet all the requirements yet."); return; }
@@ -106,7 +114,10 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
       options: { data: { name: name.trim(), role: "buyer" } },
     });
 
-    if (error) { setSignupErr(error.message); setSignupLoading(false); return; }
+    if (error) {
+      setSignupErr(error.status >= 400 && error.status < 500 ? error.message : "We couldn't create your account just now. Please check your internet and try again.");
+      setSignupLoading(false); return;
+    }
 
     // Session returned immediately = email confirmation is disabled in Supabase
     if (data.session) { onClose(); return; }
@@ -114,10 +125,10 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
     // Email confirmation required → show OTP entry
     setSignupLoading(false);
     setStep("verify");
-  };
+  });
 
   // ── VERIFY OTP ─────────────────────────────
-  const handleVerify = async () => {
+  const handleVerify = () => onceVerify(async () => {
     const token = verifyCode.trim();
     if (token.length < 4) { setVerifyErr("Enter the code from your email."); return; }
     setVerifyErr(""); setVerifyLoading(true);
@@ -129,7 +140,7 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
     });
 
     if (error) {
-      setVerifyErr("Invalid or expired code. Check your email and try again.");
+      setVerifyErr(error.status >= 400 && error.status < 500 ? "Invalid or expired code. Check your email and try again." : CANT_CHECK);
       setVerifyLoading(false);
       return;
     }
@@ -138,15 +149,18 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
     setVerifyLoading(false);
     setStep("success");
     setTimeout(() => onClose(), 3000); // auto-close after celebration
-  };
+  });
 
   // ── RESEND CODE ────────────────────────────
-  const handleResend = async () => {
-    setResending(true); setResent(false);
-    await supabase.auth.resend({ type: "signup", email: signupEmail.trim().toLowerCase() });
-    setResending(false); setResent(true);
+  const handleResend = () => onceResend(async () => {
+    setResending(true); setResent(false); setResendErr("");
+    const { error } = await supabase.auth.resend({ type: "signup", email: signupEmail.trim().toLowerCase() });
+    setResending(false);
+    // "Sent" only when it was.
+    if (error) { setResendErr("We couldn't send a new code just now. Please try again in a minute."); return; }
+    setResent(true);
     setTimeout(() => setResent(false), 4000);
-  };
+  });
 
   const goTab = (id) => { setTab(id); setLoginErr(""); setSignupErr(""); setStep("form"); };
 
@@ -281,6 +295,7 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
               <button className="tap" onClick={handleResend} disabled={resending} style={linkBtn}>
                 {resending ? "Sending…" : resent ? "✓ Sent!" : "Resend code"}
               </button>
+              {resendErr && <span role="alert" style={{ display:"block", color:"#c0392b", marginTop:6 }}>{resendErr}</span>}
             </p>
           </div>
         )}

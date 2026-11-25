@@ -5,6 +5,7 @@ import { canApprove, paymentOptions, findArtwork, readInvoiceParams, paidCongrat
 import { isPaid, PROCESSING } from "../lib/orderStatus";
 import { orderTracking, orderTrackingLink, carrierLabel, isPickup, PICKUP_LABEL } from "../lib/tracking";
 import { SHIP_FIELDS, SHIP_AUTOFILL, hasShipAddress, shipLines, shipForm, shipFields } from "../lib/shipAddress";
+import LoadAgain from "../components/LoadAgain";
 import Pic from "../components/Pic";
 import CopyButton from "../components/CopyButton";
 import CardCheckout from "../components/CardCheckout";
@@ -39,6 +40,8 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
   const [settings, setSettings] = useState({});
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [unread, setUnread] = useState(false); // out of reach: said so, never "invalid or expired"
+  const [asked, setAsked] = useState(0); // Try Again, tapped
   const [approved, setApproved] = useState(false);
   const [approving, setApproving] = useState(false);
   const [approveFailed, setApproveFailed] = useState(false);
@@ -94,11 +97,16 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
         setApproved(!!r.order.invoice_approved);
         setSettings(r.settings || {});
         setCardReady(r.cardReady === true);
-      } catch { setNotFound(true); }
+        setUnread(false);
+      } catch (e) {
+        // Only the shop's own word makes the link a bad one.
+        if (e.status === 404 || e.status === 400) setNotFound(true);
+        else { console.warn("Invoice:", e); setUnread(true); }
+      }
       finally { setLoading(false); }
     };
     load();
-  }, [token, shopView]);
+  }, [token, shopView, asked]);
   // Asked once card payments are on for this invoice's shop: which of Stripe's ways it can open.
   useEffect(() => {
     if (!cardReady) return undefined;
@@ -232,6 +240,11 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
 
   if (loading) return shell(<p style={{color:"var(--muted)",fontFamily:"'Cormorant Garamond',serif",fontSize:20}}>Loading…</p>);
 
+  if (unread && !order) return shell(
+    <div className="invoice-card">
+      <LoadAgain what="your invoice" onAgain={() => { setLoading(true); setAsked(n => n + 1); }} />
+    </div>
+  );
   if (notFound) return shell(
     <div className="invoice-card" style={{textAlign:"center"}}>
       <div className="invoice-logo"><div className="invoice-logo-dot"/>Fonkiart</div>

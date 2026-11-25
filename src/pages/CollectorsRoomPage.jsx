@@ -3,6 +3,7 @@ import { storeCall } from "../lib/store";
 import CheckoutModal from "../components/CheckoutModal";
 import { mouseHover } from "../utils/hover";
 import Pic from "../components/Pic";
+import LoadAgain from "../components/LoadAgain";
 
 // onBackToOrders: given when the room was opened from the Admin Panel, so there is a way back to
 // its Orders (Andy: "when going to the collectors room there's no way back to the orders page").
@@ -16,14 +17,18 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
   const [commSent, setCommSent] = useState(false);
   const [commErr, setCommErr]   = useState("");
   const [orders, setOrders]     = useState([]);
+  const [unread, setUnread]     = useState(false); // their orders couldn't be loaded: said so, never "No purchases yet"
+  const [tries, setTries]       = useState(0);
   const [tab, setTab]           = useState("room");
 
   useEffect(() => {
-    if (!user?.email) return;
+    if (!user?.email) return undefined;
+    let gone = false;
     storeCall("buyer", {}, { signedIn: true })
-      .then(r => setOrders(r.orders || []))
-      .catch(e => console.warn("Collector orders:", e));
-  }, [user]);
+      .then(r => { if (!gone) { setOrders(r.orders || []); setUnread(false); } })
+      .catch(e => { console.warn("Collector orders:", e); if (!gone) setUnread(true); });
+    return () => { gone = true; };
+  }, [user, tries]);
 
   const sendCommission = async () => {
     if (!commForm.name || !commForm.idea) return;
@@ -169,7 +174,9 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
           <>
             <p style={{ fontSize:16, letterSpacing:".16em", textTransform:"uppercase", color:CR.gold, marginBottom:10 }}>Your Purchases</p>
             <h1 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:"clamp(32px,4vw,52px)", fontWeight:300, lineHeight:1.05, marginBottom:36 }}>My Collection</h1>
-            {orders.length === 0 ? (
+            {unread && orders.length === 0 ? (
+              <LoadAgain what="your collection" onAgain={() => setTries(n => n + 1)} color={CR.text} />
+            ) : orders.length === 0 ? (
               <div style={{ textAlign:"center", padding:"60px 0", color:CR.muted }}>
                 <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:24, fontWeight:300, marginBottom:10 }}>No purchases yet</div>
                 <p style={{ fontSize:17 }}>Your acquired works will appear here.</p>

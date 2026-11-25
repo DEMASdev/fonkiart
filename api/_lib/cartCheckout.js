@@ -103,6 +103,9 @@ const cartView = (ref, rows) => ({
   name: firstName(rows[0].ship_name),
 });
 
+// A piece somebody else has bought by now: said before any money moves (also storeOps.js opCartCheck).
+export const soldLine = (title) => `“${title}” has already been sold. Please remove it from your cart.`;
+
 // Every piece's price from the Artworks table (opOrder's `price`): the sale price when there is
 // one, else the price, less what the coupon gives (sizes: what that code gives, none unless the
 // server found it valid; src/lib/couponSize.js, the same sums the checkout shows). Answers the
@@ -113,7 +116,7 @@ export async function priceCart(db, items, sizes) {
     const art = arts[n];
     const name = `“${title}”`;
     if (!art) throw new InputError(`We couldn't find ${name} in the shop to price it, so it can't be paid by card here. You can still order it with Zelle, Venmo or Cash App.`, 409);
-    if (art.isSold === true) throw new InputError(`${name} has already been sold. Please remove it from your cart.`, 409);
+    if (art.isSold === true) throw new InputError(soldLine(title), 409);
     const price = artPrice(art);
     if (price === null) throw new InputError(`${name} has no price yet, so it can't be paid by card. You can still order it with Zelle, Venmo or Cash App.`, 409);
     return price;

@@ -1134,7 +1134,7 @@ test("3bb the words for an email on the list already: 'Sign in and your cart is 
   const app = read("src/App.jsx");
   assert.match(app, /const signInAs = \(email\) => \{ setLoginNotice\(\{ email, text: "" \}\); setLoginModal\(true\); \};/);
   for (const part of ["WelcomeModal", "CartMemory"]) assert.match(app, new RegExp(`<${part} [^\\n]*onSignIn=\\{user \\? undefined : signInAs\\} />`), part);
-  assert.match(app, /useEffect\(\(\) => \{ localStorage\.setItem\("fonkiart-cart", JSON\.stringify\(cart\)\); \}, \[cart\]\);\n[^\n]*\n\s*useSavedCart\(\{ cart, setCart, user, artworks, saving: cartSaving \}\);/, "the cart is kept in the browser first");
+  assert.match(app, /useEffect\(\(\) => \{ keep\.set\("fonkiart-cart", JSON\.stringify\(cart\)\); \}, \[cart\]\);\n[^\n]*\n\s*useSavedCart\(\{ cart, setCart, user, artworks, saving: cartSaving \}\);/, "the cart is kept in the browser first");
 });
 
 // ── 7bb: Admin -> Leads -> "+ Create Coupon" ────────────────────
@@ -1156,6 +1156,7 @@ test("7bb '+ Create Coupon': an email on the list with no code gets one on its o
       const adminAction = async (kind, body) => (kind === "coupon-gift" ? couponGift(db, body, { send: async (m) => { sent.push(m); } }) : kind === "unsubscribed" ? unsubscribedLeads(db, body) : assert.fail(kind));
       const { default: Leads } = await loadSrc("src/admin/LeadsTab.jsx", {
         react, "react/jsx-runtime": runtime, "../lib/adminDb": { adminDb, adminAction }, "../lib/couponSize": { ownSizes: () => [], sizesWords: () => "" },
+        "./AskRow": { default: () => null }, "../lib/useOnce": { useOnce: () => (work) => work() },
         "../utils/helpers": { generateCouponCode: () => { made.push(`FK-MADE-${String(made.length).padStart(4, "0")}`); return made.at(-1); } },
       });
       const tab = react.mount(() => Leads({ discount: 15 }));

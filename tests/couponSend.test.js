@@ -404,29 +404,31 @@ test("a bigger discount can't be forged: a browser sends a code and nothing it a
   assert.deepEqual([out.total, "couponWords" in out, db.lead(BO).coupon_used], [950, false, false], "someone else's code: the full price");
 });
 
-test("Zelle, Venmo, Cash App: the notes and both emails say what came off (the amounts are the browser's, as before)", async () => {
-  for (const [titles, size, words] of [
-    [["Miss Monroe manatee"], [DOLLARS], "$300"],
-    [["Sea Turtle Print"], [DOLLARS], "$111"],
-    [THREE, KEPT.coupon_size, "15%"],
-    [["Miss Monroe manatee"], [{ percent: 20 }], "20%"],
-    [["Miss Monroe manatee", "Price on request"], [DOLLARS], "$300"],
-    [["Nothing by this name"], KEPT.coupon_size, "$300"],
+test("Zelle, Venmo, Cash App: the notes and both emails say what came off, from the shop's own prices (the browser's $77 only where a piece has none)", async () => {
+  const UNCHECKED = "Prices not checked by the website";
+  for (const [titles, size, words, amounts, flag] of [
+    [["Miss Monroe manatee"], [DOLLARS], "$300", [650], "Their screen said $77"],
+    [["Sea Turtle Print"], [DOLLARS], "$111", [239], "Their screen said $77"],
+    [THREE, KEPT.coupon_size, "15%", [808, 661, 551], "Their screen said $231"],
+    [["Miss Monroe manatee"], [{ percent: 20 }], "20%", [760], "Their screen said $77"],
+    [["Miss Monroe manatee", "Price on request"], [DOLLARS], "$300", [77, 77], UNCHECKED],
+    [["Nothing by this name"], KEPT.coupon_size, "$300", [77], UNCHECKED],
   ]) {
     const db = shop([lead(SARA, { coupon_size: size })]);
     const mail = mailbox();
     const body = buy(titles, { items: titles.map(title => ({ title, amount: 77 })), total: 77 * titles.length, embedded: undefined });
-    assert.deepEqual(await opOrder(db, body, mail), { ok: true, saved: true });
-    assert.deepEqual(saved(db).map(r => r.amount), titles.map(() => 77));
-    assert.ok(saved(db).every(r => r.notes.endsWith(` · ${words} coupon applied`)), saved(db)[0].notes);
+    assert.deepEqual(await opOrder(db, body, mail), { ok: true, saved: true, ref: "FA-2710" });
+    assert.deepEqual(saved(db).map(r => r.amount), amounts);
+    assert.ok(saved(db).every(r => r.notes.endsWith(` · ${words} coupon applied · ⚠ ${flag}`)), saved(db)[0].notes);
     assert.equal(mail.sent.length, 2);
     for (const m of mail.sent) assert.ok(m.htmlContent.includes(`${words} coupon applied`), `${m.to}: ${words}`);
+    assert.deepEqual(mail.sent.map(m => m.htmlContent.includes(flag)), [false, true], "the shop's email only");
     assert.equal(db.lead(SARA).coupon_used, true);
   }
   // The artworks can't be read: the order still goes, in the code's own words.
   const db = shop([lead(SARA, { coupon_size: [DOLLARS] })], { fail: { "Artworks.select": () => "Artworks are down" } });
   await quiet(() => opOrder(db, buy(["Miss Monroe manatee"], { embedded: undefined }), mailbox()));
-  assert.ok(saved(db)[0].notes.endsWith(" · $300 coupon applied"));
+  assert.ok(saved(db)[0].notes.endsWith(" · $300 coupon applied · ⚠ Prices not checked by the website"));
 });
 
 test("the buyer's own email and the shop's say \"✓ $300 coupon applied\"; with none, not a word about one", () => {
@@ -443,13 +445,13 @@ test("paying another way after all, and coming back with new details: the $ word
   const kept = { ref: first.ref, ids: first.ids, email: SARA, titles: THREE, session: first.session, embedded: true };
   // A new address: the notes' end is the shop's own, so it is kept word for word.
   await STORE_OPS["cart-again"](db, { body: { ...kept, customer: { ...buy([]).customer, address: "9 Ocean Dr" } } }, mailbox());
-  assert.deepEqual(saved(db).map(r => r.notes), THREE.map(() => `Order Ref: FA-1752 · Sara Test · 9 Ocean Dr, Miami, FL, 33101, USA · $1,200 coupon applied${CARD_NOTE}`));
+  assert.deepEqual(saved(db).map(r => r.notes), THREE.map(() => `Order Ref: FA-2710 · Sara Test · 9 Ocean Dr, Miami, FL, 33101, USA · $1,200 coupon applied${CARD_NOTE}`));
   const again = { ...kept, session: undefined };
   const mail = mailbox();
-  assert.deepEqual(await STORE_OPS["cart-other"](db, { body: { ...again, customer: { ...buy([]).customer, address: "9 Ocean Dr" }, method: "zelle" } }, mail), { ok: true, ref: "FA-1752" });
+  assert.deepEqual(await STORE_OPS["cart-other"](db, { body: { ...again, customer: { ...buy([]).customer, address: "9 Ocean Dr" }, method: "zelle" } }, mail), { ok: true, ref: "FA-2710" });
   assert.equal(mail.sent.length, 2);
   for (const m of mail.sent) assert.ok(m.htmlContent.includes("$1,200 coupon applied"), m.to);
-  assert.deepEqual(saved(db).map(r => r.notes), THREE.map(() => "Order Ref: FA-1752 · Sara Test · 9 Ocean Dr, Miami, FL, 33101, USA · $1,200 coupon applied · Paying by Zelle"));
+  assert.deepEqual(saved(db).map(r => r.notes), THREE.map(() => "Order Ref: FA-2710 · Sara Test · 9 Ocean Dr, Miami, FL, 33101, USA · $1,200 coupon applied · Paying by Zelle"));
 });
 
 test("the welcome popup's answer: their own code back, with what it gives when that isn't the shop's %", async () => {
@@ -472,7 +474,8 @@ test("control: until the database change has run, the checkout, the card, Zelle 
   assert.ok(saved(db).every(r => r.notes.endsWith(` · 15% coupon applied${CARD_NOTE}`)));
   db = before();
   await opOrder(db, buy(THREE, { embedded: undefined }), mailbox());
-  assert.ok(saved(db).every(r => r.notes.endsWith(" · 15% coupon applied")));
+  assert.ok(saved(db).every(r => r.notes.endsWith(" · 15% coupon applied · ⚠ Their screen said $3")), "(this fake browser sends $1 a piece)");
+  assert.deepEqual(saved(db).map(r => r.amount), [808, 661, 551]);
   const fresh = shop([], { leads: BEFORE });
   const made = await leadCoupon(fresh, SARA, "welcome-popup");
   assert.deepEqual([made.made, fresh.lead(SARA).coupon_code], [true, made.code]);
@@ -690,7 +693,7 @@ test("Admin -> Leads: a code with a size of its own shows it after the code; eve
   ];
   const LeadsTab = await component("src/admin/LeadsTab.jsx", {
     "../lib/adminDb": { adminDb: { from: () => ({ select: () => ({ order: () => Promise.resolve({ data: rows }) }) }) }, adminAction: async () => ({ emails: [] }) },
-    "../utils/helpers": { generateCouponCode() {} },
+    "../utils/helpers": { generateCouponCode() {} }, "./AskRow": { default: () => null }, "../lib/useOnce": { useOnce: () => (work) => work() },
   });
   const screen = draw(LeadsTab, { discount: 15 });
   await settle();

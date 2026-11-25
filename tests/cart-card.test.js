@@ -102,6 +102,7 @@ function fakeDb(tables, { fail = {} } = {}) {
       insert: (v) => { op = "insert"; payload = v; return q; },
       update: (v) => { op = "update"; payload = v; return q; },
       eq: (k, v) => { tests.push(r => String(r[k]) === String(v)); return q; },
+      ilike: (k, v) => { tests.push(r => String(r[k] ?? "").toLowerCase() === v.replace(/\\(.)/g, "$1").toLowerCase()); return q; },
       in: (k, list) => { tests.push(r => list.map(String).includes(String(r[k]))); return q; },
       not: (k, o, v) => { assert.equal(o, "is"); tests.push(r => (v === null ? r[k] != null : r[k] !== v)); return q; },
       order: (k, { ascending = true } = {}) => { sort = { k, ascending }; return q; },
@@ -146,7 +147,7 @@ const artworks = () => [
 const shop = (over = {}, opts = {}) => fakeDb({
   Settings: [{ id: 1, couponDiscount: 15 }],
   Leads: [{ id: 7, email: "jane@x.co", coupon_code: "FK-1111-2222", coupon_used: false }],
-  Orders: [{ id: 41, item_title: "An older order", amount: 90, status: "paid", client_email: "old@x.co" }],
+  Orders: [{ id: 999, item_title: "An older order", amount: 90, status: "paid", client_email: "old@x.co" }],
   Clients: [],
   Artworks: artworks(),
   ...over,
@@ -155,7 +156,7 @@ const shop = (over = {}, opts = {}) => fakeDb({
 // Stripe.js ready to show the card form inside the page.
 const checkout = (over = {}) => ({
   customer: { firstName: "Jane", lastName: "Smith", email: "jane@x.co", phone: "305 555 0100", address: "1 Main", city: "Miami", state: "FL", zip: "33101", country: "USA" },
-  orderRef: "FA-1752",
+  orderRef: "FA-2710",
   couponCode: "",
   items: [{ title: "Frida the manatee", amount: 1 }, { title: "Madame Mango", amount: 1 }],
   total: 2,
@@ -204,14 +205,14 @@ test("the charged amounts come from the Artworks table: a browser price of $1 fo
   const rows = cartRows(db);
   assert.deepEqual(rows.map(r => [r.item_title, r.amount, r.status]), [["Frida the manatee", 500, "pending"], ["Madame Mango", 300, "pending"]]);
   assert.equal(body.get("metadata[order_ids]"), rows.map(r => r.id).join(","));
-  assert.equal(body.get("metadata[cart_ref]"), "FA-1752");
-  assert.equal(body.get("client_reference_id"), "FA-1752");
-  assert.match(rows[0].notes, /^Order Ref: FA-1752 · Jane Smith/);
+  assert.equal(body.get("metadata[cart_ref]"), "FA-2710");
+  assert.equal(body.get("client_reference_id"), "FA-2710");
+  assert.match(rows[0].notes, /^Order Ref: FA-2710 · Jane Smith/);
 
   // What the page shows: the server's prices, not the browser's. ids and session: what the
   // checkout keeps to pay this same order again.
   assert.deepEqual(out, {
-    ref: "FA-1752", ids: rows.map(r => r.id), session: stripe.last().id,
+    ref: "FA-2710", ids: rows.map(r => r.id), session: stripe.last().id,
     lines: [{ title: "Frida the manatee", amount: 500 }, { title: "Madame Mango", amount: 300 }], total: 800,
     clientSecret: stripe.last().client_secret, publishableKey: PK,
   });
@@ -307,10 +308,10 @@ test("with the publishable key set and Stripe.js ready, the card form opens INSI
   assert.equal(body.get("redirect_on_completion"), "if_required");
   assert.deepEqual([...body.keys()].filter(k => k.startsWith("payment_method_types")), ["payment_method_types[0]", "payment_method_types[1]"]);
   assert.deepEqual([body.get("payment_method_types[0]"), body.get("payment_method_types[1]")], ["card", "klarna"]);
-  assert.equal(body.get("return_url"), "https://fonkiart.com/?cart=FA-1752&card={CHECKOUT_SESSION_ID}");
+  assert.equal(body.get("return_url"), "https://fonkiart.com/?cart=FA-2710&card={CHECKOUT_SESSION_ID}");
   for (const sent of ["success_url", "cancel_url"]) assert.equal(body.has(sent), false, `no ${sent}`);
   assert.deepEqual(out, {
-    ref: "FA-1752", ids: cartRows(db).map(r => r.id), session: stripe.last().id,
+    ref: "FA-2710", ids: cartRows(db).map(r => r.id), session: stripe.last().id,
     lines: [{ title: "Frida the manatee", amount: 500 }, { title: "Madame Mango", amount: 300 }], total: 800,
     clientSecret: stripe.last().client_secret, publishableKey: PK,
   });
@@ -373,7 +374,7 @@ test("paid by card, the buyer stays where they are; Klarna's way back is the sho
       assert.equal(body.get("redirect_on_completion"), "if_required", label);
       const addresses = [...body.entries()].filter(([k, v]) => /^https?:/.test(v) && !k.includes("[images]")).map(([k]) => k);
       assert.deepEqual(addresses, ["return_url"], `${label}: no other address (only the pictures)`);
-      assert.equal(body.get("return_url"), "https://fonkiart.com/?cart=FA-1752&card={CHECKOUT_SESSION_ID}", `${label}: the shop's own, never the browser's`);
+      assert.equal(body.get("return_url"), "https://fonkiart.com/?cart=FA-2710&card={CHECKOUT_SESSION_ID}", `${label}: the shop's own, never the browser's`);
       for (const sent of ["success_url", "cancel_url"]) assert.equal(body.has(sent), false, `${label}: no ${sent}`);
     }
   }
@@ -396,7 +397,7 @@ test("Stripe failing after the order is saved: the checkout keeps the order (say
   const db = shop(), mail = mailbox();
   const out = await cartCard(db, checkout(), mail);
   assert.deepEqual(out, {
-    ref: "FA-1752", ids: cartRows(db).map(r => r.id),
+    ref: "FA-2710", ids: cartRows(db).map(r => r.id),
     lines: [{ title: "Frida the manatee", amount: 500 }, { title: "Madame Mango", amount: 300 }], total: 800,
     cardError: "The card payment couldn't open right now. Please try again in a moment, or choose another way to pay.",
   });
@@ -429,9 +430,9 @@ test("no order reference from the browser: the server predicts one, as the check
   const stripe = fakeStripe();
   const db = shop();
   const out = await cartCard(db, checkout({ orderRef: "" }));
-  assert.equal(out.ref, "FA-1752", "the newest order is 41, so the next is 42 + 1710");
-  assert.equal(stripe.calls[0].body.get("metadata[cart_ref]"), "FA-1752");
-  assert.match(cartRows(db)[0].notes, /^Order Ref: FA-1752 ·/);
+  assert.equal(out.ref, "FA-2710", "the newest order is 999, so the next is 1000 + 1710");
+  assert.equal(stripe.calls[0].body.get("metadata[cart_ref]"), "FA-2710");
+  assert.match(cartRows(db)[0].notes, /^Order Ref: FA-2710 ·/);
 });
 
 // ── back on fonkiart.com: Paid, SOLD, one email each ────────────
@@ -444,9 +445,9 @@ test("the return check marks every row of the cart Paid by card exactly once, ma
   const { id } = stripe.pay();
 
   const mail = mailbox();
-  const back = await cartPaid(db, { ref: "FA-1752", session: id }, mail);
+  const back = await cartPaid(db, { ref: "FA-2710", session: id }, mail);
   assert.deepEqual(back, {
-    paid: true, ref: "FA-1752", name: "Jane", total: 845,
+    paid: true, ref: "FA-2710", name: "Jane", total: 845,
     lines: [{ title: "Frida the manatee", amount: 500 }, { title: "Madame Mango", amount: 300 }, { title: "Sea Turtle Print", amount: 45 }],
   });
   assert.deepEqual(cartRows(db).map(r => [r.status, r.paid_method]), [["paid", "card"], ["paid", "card"], ["paid", "card"]]);
@@ -456,9 +457,9 @@ test("the return check marks every row of the cart Paid by card exactly once, ma
 
   // ONE email to the buyer and ONE to the shop, for the whole cart.
   assert.deepEqual(mail.sent.map(m => m.to), ["shop@fonkiart.com", "jane@x.co"]);
-  assert.equal(mail.sent[0].subject, "Paid by card ✓ — FA-1752: 3 pieces · $845");
+  assert.equal(mail.sent[0].subject, "Paid by card ✓ — FA-2710: 3 pieces · $845");
   assert.equal(mail.sent[1].subject, "Payment received — 3 pieces · Fonkiart");
-  for (const m of mail.sent) for (const t of ["Frida the manatee", "Madame Mango", "Sea Turtle Print", "FA-1752", "$845"]) assert.ok(m.htmlContent.includes(t), `${m.to}: ${t}`);
+  for (const m of mail.sent) for (const t of ["Frida the manatee", "Madame Mango", "Sea Turtle Print", "FA-2710", "$845"]) assert.ok(m.htmlContent.includes(t), `${m.to}: ${t}`);
   assert.match(mail.sent[0].htmlContent, /already marked all 3 pieces <strong>Paid<\/strong>/);
 
   // SOLD: the originals, never the print.
@@ -468,7 +469,7 @@ test("the return check marks every row of the cart Paid by card exactly once, ma
   // Coming back again (a reload, a second tab): the same answer, no email, no write.
   const writes = db.writes.length;
   const again = mailbox();
-  assert.equal((await cartPaid(db, { ref: "FA-1752", session: id }, again)).paid, true);
+  assert.equal((await cartPaid(db, { ref: "FA-2710", session: id }, again)).paid, true);
   assert.equal(again.sent.length, 0);
   assert.equal(db.writes.length, writes);
 });
@@ -481,7 +482,7 @@ test("the return check believes Stripe, not the link: the page must be this cart
 
   // Not paid yet: nothing changes.
   let mail = mailbox();
-  assert.equal((await cartPaid(db, { ref: "FA-1752", session: id }, mail)).paid, false);
+  assert.equal((await cartPaid(db, { ref: "FA-2710", session: id }, mail)).paid, false);
   assert.deepEqual(cartRows(db).map(r => r.status), ["pending", "pending"]);
   assert.equal(mail.sent.length, 0);
 
@@ -490,20 +491,20 @@ test("the return check believes Stripe, not the link: the page must be this cart
   for (const [label, body] of [
     ["another reference", { ref: "FA-1753", session: id }],
     ["no reference", { session: id }],
-    ["a page Stripe doesn't have", { ref: "FA-1752", session: "cs_test_nosuchpage0000000000" }],
-    ["not a page id", { ref: "FA-1752", session: "https://evil.example/" }],
+    ["a page Stripe doesn't have", { ref: "FA-2710", session: "cs_test_nosuchpage0000000000" }],
+    ["not a page id", { ref: "FA-2710", session: "https://evil.example/" }],
   ]) {
     await assert.rejects(cartPaid(db, body, mail), (e) => e.status === 404, label);
   }
   // An invoice's page is not a Cart order.
   stripe.sessions.set("cs_test_invoice00000000000", { id: "cs_test_invoice00000000000", payment_status: "paid", amount_total: 80000, currency: "usd", metadata: { invoice_token: "85d82763-0000-4000-8000-0000000000aa" } });
-  await assert.rejects(cartPaid(db, { ref: "FA-1752", session: "cs_test_invoice00000000000" }, mail), (e) => e.status === 404);
+  await assert.rejects(cartPaid(db, { ref: "FA-2710", session: "cs_test_invoice00000000000" }, mail), (e) => e.status === 404);
 
   // Paid, but not the rows' cents, or not dollars: not Paid.
   for (const [label, over] of [["a different amount", { amount_total: 100 }], ["another currency", { currency: "eur" }]]) {
     const s = stripe.sessions.get(id), keep = { ...s };
     Object.assign(s, over);
-    assert.equal((await cartPaid(db, { ref: "FA-1752", session: id }, mail)).paid, false, label);
+    assert.equal((await cartPaid(db, { ref: "FA-2710", session: id }, mail)).paid, false, label);
     Object.assign(s, keep);
   }
   assert.deepEqual(cartRows(db).map(r => r.status), ["pending", "pending"]);
@@ -512,7 +513,7 @@ test("the return check believes Stripe, not the link: the page must be this cart
 
   // A row changed by hand after the page was made: the cents no longer match, so not Paid.
   cartRows(db)[1].amount = 250;
-  assert.equal((await cartPaid(db, { ref: "FA-1752", session: id }, mail)).paid, false);
+  assert.equal((await cartPaid(db, { ref: "FA-2710", session: id }, mail)).paid, false);
   assert.deepEqual(cartRows(db).map(r => r.status), ["pending", "pending"]);
 });
 
@@ -522,8 +523,8 @@ test("cartPaidFor and isCartPage", () => {
   assert.equal(cartPaidFor({ payment_status: "unpaid", currency: "usd", amount_total: 54999 }, rows), false);
   assert.equal(cartPaidFor({ payment_status: "paid", currency: "usd", amount_total: 55000 }, rows), false);
   assert.equal(cartPaidFor(null, rows), false);
-  assert.equal(isCartPage({ metadata: { cart_ref: "FA-1752", order_ids: "1000,1001" } }), true);
-  for (const metadata of [{}, { cart_ref: "FA-1752" }, { order_ids: "1000" }, { cart_ref: "FA-1752", order_ids: "1000,x" }, { cart_ref: "<b>", order_ids: "1000" }, { cart_ref: "FA-1752", order_ids: "" }]) {
+  assert.equal(isCartPage({ metadata: { cart_ref: "FA-2710", order_ids: "1000,1001" } }), true);
+  for (const metadata of [{}, { cart_ref: "FA-2710" }, { order_ids: "1000" }, { cart_ref: "FA-2710", order_ids: "1000,x" }, { cart_ref: "<b>", order_ids: "1000" }, { cart_ref: "FA-2710", order_ids: "" }]) {
     assert.equal(isCartPage({ metadata }), false, JSON.stringify(metadata));
   }
   assert.equal(isCartPage(null), false);
@@ -544,7 +545,7 @@ test("Stripe's message finds a Cart order: Paid, SOLD and the two emails, and th
   assert.equal(db.tables.Artworks.filter(a => a.isSold).length, 2);
 
   const later = mailbox();
-  assert.equal((await cartPaid(db, { ref: "FA-1752", session: id }, later)).paid, true);
+  assert.equal((await cartPaid(db, { ref: "FA-2710", session: id }, later)).paid, true);
   assert.deepEqual(await webhook(db, id, later), { received: true, paid: true }, "Stripe sending it again");
   assert.equal(later.sent.length, 0, "no second email");
 });
@@ -555,7 +556,7 @@ test("the buyer back first, then Stripe's message: still one email each", async 
   await cartCard(db, checkout());
   const { id } = stripe.pay();
   const mail = mailbox();
-  await cartPaid(db, { ref: "FA-1752", session: id }, mail);
+  await cartPaid(db, { ref: "FA-2710", session: id }, mail);
   await webhook(db, id, mail);
   await webhook(db, id, mail);
   assert.deepEqual(mail.sent.map(m => m.to), ["shop@fonkiart.com", "jane@x.co"]);
@@ -567,7 +568,7 @@ test("the buyer back and Stripe's message at the very same moment: the rows turn
   await cartCard(db, checkout());
   const { id } = stripe.pay();
   const mail = mailbox();
-  const [back, message] = await Promise.all([cartPaid(db, { ref: "FA-1752", session: id }, mail), webhook(db, id, mail)]);
+  const [back, message] = await Promise.all([cartPaid(db, { ref: "FA-2710", session: id }, mail), webhook(db, id, mail)]);
   assert.equal(back.paid, true);
   assert.deepEqual(message, { received: true, paid: true });
   assert.deepEqual(mail.sent.map(m => m.to).sort(), ["jane@x.co", "shop@fonkiart.com"]);
@@ -604,7 +605,7 @@ test("the database refusing the change: Stripe's message gets a 500 and no email
   await cartCard(db, checkout());
   ({ id } = stripe.pay());
   mail = mailbox();
-  assert.equal((await cartPaid(db, { ref: "FA-1752", session: id }, mail)).paid, true, "Stripe says paid: the buyer is told so");
+  assert.equal((await cartPaid(db, { ref: "FA-2710", session: id }, mail)).paid, true, "Stripe says paid: the buyer is told so");
   assert.deepEqual(mail.sent.map(m => m.to), ["shop@fonkiart.com", "jane@x.co"]);
   assert.match(mail.sent[0].htmlContent, /could not mark the order Paid/);
 });
@@ -631,11 +632,11 @@ test("paying again re-opens the SAME order: no second order or email, the same r
   assert.equal(inserts(db), 1, "still ONE order");
   assert.deepEqual(cartRows(db).map(r => [r.item_title, r.amount, r.status]), [["Frida the manatee", 500, "pending"], ["Madame Mango", 300, "pending"]]);
   assert.equal(mail.sent.length, 0, "still no email");
-  assert.deepEqual(again, { ref: "FA-1752", ids: first.ids, email: "jane@x.co", session: stripe.last().id, lines: TWO, total: 800, clientSecret: stripe.last().client_secret, publishableKey: PK });
+  assert.deepEqual(again, { ref: "FA-2710", ids: first.ids, email: "jane@x.co", session: stripe.last().id, lines: TWO, total: 800, clientSecret: stripe.last().client_secret, publishableKey: PK });
   assert.equal([...stripe.sessions.values()].filter(p => p.status === "open").length, 1, "only one page can be paid");
   const body = stripe.calls.at(-1).body;
   assert.equal(body.get("metadata[order_ids]"), first.ids.join(","));
-  assert.equal(body.get("metadata[cart_ref]"), "FA-1752");
+  assert.equal(body.get("metadata[cart_ref]"), "FA-2710");
   assert.equal(line(body, 0, "[unit_amount]"), "50000");
   assert.equal(line(body, 1, "[unit_amount]"), "30000");
   assert.equal(line(body, 0, "[product_data][images][0]"), PICTURE("frida"), "the pictures again");
@@ -643,7 +644,7 @@ test("paying again re-opens the SAME order: no second order or email, the same r
   // Paying the newest page: Paid once, one email each, exactly as for the first page.
   stripe.pay(again.session);
   const back = mailbox();
-  assert.equal((await cartPaid(db, { ref: "FA-1752", session: again.session }, back)).paid, true);
+  assert.equal((await cartPaid(db, { ref: "FA-2710", session: again.session }, back)).paid, true);
   assert.deepEqual(back.sent.map(m => m.to), ["shop@fonkiart.com", "jane@x.co"]);
   assert.deepEqual(cartRows(db).map(r => r.status), ["paid", "paid"]);
 });
@@ -656,7 +657,7 @@ test("paying again opens the card form inside fonkiart.com too; when it can't, n
   const inside = stripe.calls.at(-1).body;
   assert.equal(inside.get("ui_mode"), "embedded");
   assert.equal(inside.get("redirect_on_completion"), "if_required", "paid again by card, still sent nowhere");
-  assert.equal(inside.get("return_url"), "https://fonkiart.com/?cart=FA-1752&card={CHECKOUT_SESSION_ID}", "Klarna's way back: this same order");
+  assert.equal(inside.get("return_url"), "https://fonkiart.com/?cart=FA-2710&card={CHECKOUT_SESSION_ID}", "Klarna's way back: this same order");
   assert.deepEqual([again.clientSecret, again.publishableKey], [stripe.last().client_secret, PK]);
   assert.equal("url" in again, false);
   assert.equal(stripe.sessions.get(first.session).status, "expired");
@@ -736,14 +737,24 @@ test("paying again: only while every row is still Pending and no piece has been 
 });
 
 test("rows a browser priced (the plain order op) never get a card page; the shop's own prices do, with or without a page", async () => {
-  // A plain order at $1 a piece, then "pay by card again" for it: refused, Stripe never asked.
+  // A plain order at $1 a piece, its prices out of the shop's reach that moment (so they stand, marked:
+  // storeOps.js opOrder), then "pay by card again" for it: refused, Stripe never asked.
   let stripe = fakeStripe();
-  let db = shop();
+  const down = { "Artworks.select": "out of reach" };
+  let db = shop({}, { fail: down });
   await STORE_OPS.order(db, { body: checkout() }, mailbox());
-  const crafted = (d) => ({ ref: "FA-1752", ids: cartRows(d).map(r => r.id), email: "jane@x.co", titles: ["Frida the manatee", "Madame Mango"], embedded: true });
+  delete down["Artworks.select"];
+  const crafted = (d) => ({ ref: "FA-2710", ids: cartRows(d).map(r => r.id), email: "jane@x.co", titles: ["Frida the manatee", "Madame Mango"], embedded: true });
   await assert.rejects(cartAgain(db, crafted(db)), (e) => e.status === 409
     && e.message === "This order can't be paid by card here. You can still pay it with Zelle, Venmo or Cash App, or contact Fonkiart.");
   assert.equal(stripe.calls.length, 0);
+
+  // At $1 a piece with the shop's prices in reach: the order keeps the shop's own, so a card page asks for those.
+  db = shop();
+  await STORE_OPS.order(db, { body: checkout() }, mailbox());
+  assert.deepEqual(cartRows(db).map(r => r.amount), [500, 300]);
+  assert.equal((await cartAgain(db, crafted(db))).clientSecret, stripe.last().client_secret);
+  assert.equal(stripe.last().amount_total, 80000);
 
   // Control: the same plain order at the shop's own prices: today's prices vouch for it.
   stripe = fakeStripe();
@@ -775,7 +786,7 @@ test("paying again when the page before was paid after all: recorded Paid with o
   const first = await cartCard(db, checkout());
   stripe.pay(first.session);
   const mail = mailbox();
-  assert.deepEqual(await cartAgain(db, kept(first), mail), { paid: true, ref: "FA-1752", name: "Jane", lines: TWO, total: 800 });
+  assert.deepEqual(await cartAgain(db, kept(first), mail), { paid: true, ref: "FA-2710", name: "Jane", lines: TWO, total: 800 });
   assert.equal(stripe.sessions.size, 1, "no new page");
   assert.deepEqual(cartRows(db).map(r => [r.status, r.paid_method]), [["paid", "card"], ["paid", "card"]]);
   assert.deepEqual(mail.sent.map(m => m.to), ["shop@fonkiart.com", "jane@x.co"]);
@@ -808,7 +819,7 @@ test("asking about a saved order: open (the rows' prices), paid, or closed; a pa
   const stripe = fakeStripe();
   const db = shop();
   const first = await cartCard(db, checkout());
-  assert.deepEqual(await cartOrder(db, kept(first)), { state: "open", ref: "FA-1752", lines: TWO, total: 800, email: "jane@x.co" });
+  assert.deepEqual(await cartOrder(db, kept(first)), { state: "open", ref: "FA-2710", lines: TWO, total: 800, email: "jane@x.co" });
   assert.equal(stripe.sessions.get(first.session).status, "open", "asking changes nothing");
 
   // Stripe out of reach: the rows answer.
@@ -819,7 +830,7 @@ test("asking about a saved order: open (the rows' prices), paid, or closed; a pa
   // Paid, then the tab closed before coming back, Stripe's own message not here yet.
   stripe.pay(first.session);
   const mail = mailbox();
-  assert.deepEqual(await cartOrder(db, kept(first), mail), { state: "paid", ref: "FA-1752", name: "Jane", lines: TWO, total: 800 });
+  assert.deepEqual(await cartOrder(db, kept(first), mail), { state: "paid", ref: "FA-2710", name: "Jane", lines: TWO, total: 800 });
   assert.deepEqual(cartRows(db).map(r => r.status), ["paid", "paid"]);
   assert.deepEqual(mail.sent.map(m => m.to), ["shop@fonkiart.com", "jane@x.co"]);
   const later = mailbox();
@@ -843,7 +854,7 @@ test("asking about a saved order: open (the rows' prices), paid, or closed; a pa
 const moved = { firstName: "Jane", lastName: "Doe", email: "jane.doe@x.co", phone: "305 555 0199", address: "9 Ocean Dr", city: "Miami Beach", state: "FL", zip: "33139", country: "USA" };
 const JANE = "Jane Smith · 305 555 0100 · 1 Main, Miami, FL, 33101, USA";
 const DOE = "Jane Doe · 305 555 0199 · 9 Ocean Dr, Miami Beach, FL, 33139, USA";
-const NOTES = (words, ending = CARD_NOTE) => `Order Ref: FA-1752 · ${words}${ending}`;
+const NOTES = (words, ending = CARD_NOTE) => `Order Ref: FA-2710 · ${words}${ending}`;
 const shipOf = (r) => [r.client_email, r.ship_name, r.ship_phone, r.ship_address, r.ship_city, r.ship_state, r.ship_zip, r.ship_country, r.notes];
 const DOE_ROW = (notes) => ["jane.doe@x.co", "Jane Doe", "305 555 0199", "9 Ocean Dr", "Miami Beach", "FL", "33139", "USA", notes];
 
@@ -877,7 +888,7 @@ test("coming back with the details changed: they go on the SAME rows, the new ca
   // Paid at last: the paid pair goes to the email given last.
   stripe.pay(third.session);
   const paid = mailbox();
-  assert.equal((await cartPaid(db, { ref: "FA-1752", session: third.session }, paid)).paid, true);
+  assert.equal((await cartPaid(db, { ref: "FA-2710", session: third.session }, paid)).paid, true);
   assert.deepEqual(paid.sent.map(m => m.to), ["shop@fonkiart.com", "jane.doe@x.co"]);
   assert.equal(inserts(db), 1);
 });
@@ -978,9 +989,9 @@ test("a card order paid by card: the paid pair is its ONLY confirmation (never '
   const first = await cartCard(db, checkout(), mail);
   const again = await cartAgain(db, kept(first), mail);
   stripe.pay(again.session);
-  assert.equal((await cartPaid(db, { ref: "FA-1752", session: again.session }, mail)).paid, true);
+  assert.equal((await cartPaid(db, { ref: "FA-2710", session: again.session }, mail)).paid, true);
   await webhook(db, again.session, mail);
-  assert.deepEqual(mail.sent.map(m => m.subject), ["Paid by card ✓ — FA-1752: 2 pieces · $800", "Payment received — 2 pieces · Fonkiart"]);
+  assert.deepEqual(mail.sent.map(m => m.subject), ["Paid by card ✓ — FA-2710: 2 pieces · $800", "Payment received — 2 pieces · Fonkiart"]);
   assert.equal(mail.sent.some(m => RECEIVED.test(m.subject)), false, "no 'Order Received' or 'New Order' email, ever");
   for (const m of mail.sent) assert.deepEqual(readSlot(m.htmlContent).titles, ["Frida the manatee", "Madame Mango"], `${m.to}: its own pieces at the top`);
 });
@@ -990,24 +1001,24 @@ test("paid another way after all (cart-other): its card page is closed, then the
   const db = shop();
   const first = await cartCard(db, checkout({ couponCode: "FK-1111-2222" }));
   const mail = mailbox();
-  assert.deepEqual(await cartOther(db, otherWay(first, "zelle"), mail), { ok: true, ref: "FA-1752" });
+  assert.deepEqual(await cartOther(db, otherWay(first, "zelle"), mail), { ok: true, ref: "FA-2710" });
   assert.equal(stripe.sessions.get(first.session).status, "expired", "the card page can't take money any more");
   assert.equal(stripe.sessions.size, 1, "no page made");
 
   // To the letter, the pair an order placed with Zelle at these prices gets (opOrder).
   const zelle = mailbox();
   await opOrder(shop(), checkout({ couponCode: "FK-1111-2222", items: first.lines, total: first.total }), zelle);
-  assert.deepEqual(mail.sent.map(m => [m.to, m.subject]), [["jane@x.co", "Order Received — 2 items · Fonkiart"], ["shop@fonkiart.com", "🎨 New Order FA-1752: 2 items — Jane Smith"]]);
+  assert.deepEqual(mail.sent.map(m => [m.to, m.subject]), [["jane@x.co", "Order Received — 2 items · Fonkiart"], ["shop@fonkiart.com", "🎨 New Order FA-2710: 2 items — Jane Smith"]]);
   assert.deepEqual(mail.sent, zelle.sent, "the same two emails, word for word");
   for (const m of mail.sent) assert.deepEqual(readSlot(m.htmlContent).titles, ["Frida the manatee", "Madame Mango"], `${m.to}: its own pieces at the top`);
-  for (const t of ["FA-1752", "$425", "$255", "$680", "15% coupon applied", "1 Main, Miami, FL, 33101, USA"]) assert.ok(mail.sent[0].htmlContent.includes(t), t);
+  for (const t of ["FA-2710", "$425", "$255", "$680", "15% coupon applied", "1 Main, Miami, FL, 33101, USA"]) assert.ok(mail.sent[0].htmlContent.includes(t), t);
 
   // The rows say how it is being paid; still Pending: Andy marks it Paid once the money is in.
-  assert.deepEqual(cartRows(db).map(r => [r.status, r.notes]), [0, 1].map(() => ["pending", "Order Ref: FA-1752 · Jane Smith · 305 555 0100 · 1 Main, Miami, FL, 33101, USA · 15% coupon applied · Paying by Zelle"]));
+  assert.deepEqual(cartRows(db).map(r => [r.status, r.notes]), [0, 1].map(() => ["pending", "Order Ref: FA-2710 · Jane Smith · 305 555 0100 · 1 Main, Miami, FL, 33101, USA · 15% coupon applied · Paying by Zelle"]));
 
   // A second tap, a second tab, another way: nothing more is sent or saved.
   const later = mailbox();
-  assert.deepEqual(await cartOther(db, otherWay(first, "venmo"), later), { ok: true, ref: "FA-1752" });
+  assert.deepEqual(await cartOther(db, otherWay(first, "venmo"), later), { ok: true, ref: "FA-2710" });
   assert.equal(later.sent.length, 0, "no second email");
   assert.ok(cartRows(db).every(r => r.notes.endsWith(" · Paying by Zelle")));
   assert.equal(inserts(db), 1, "still ONE order");
@@ -1044,7 +1055,7 @@ test("paid another way: the same checks as paying again (reference, rows, email,
 
   // Control: the same order, the email in other capitals and spaces, the cart in another order.
   cartRows(db)[0].status = "pending";
-  assert.deepEqual(await cartOther(db, otherWay(first, "cashapp", { email: " Jane@X.co ", titles: ["Madame Mango", "Frida the manatee"] }), mail), { ok: true, ref: "FA-1752" });
+  assert.deepEqual(await cartOther(db, otherWay(first, "cashapp", { email: " Jane@X.co ", titles: ["Madame Mango", "Frida the manatee"] }), mail), { ok: true, ref: "FA-2710" });
   assert.equal(mail.sent.length, 2);
 });
 
@@ -1054,7 +1065,7 @@ test("paid another way, but the card page was paid after all: recorded Paid by c
   const first = await cartCard(db, checkout());
   stripe.pay(first.session);
   const mail = mailbox();
-  assert.deepEqual(await cartOther(db, otherWay(first, "zelle"), mail), { paid: true, ref: "FA-1752", name: "Jane", lines: TWO, total: 800 });
+  assert.deepEqual(await cartOther(db, otherWay(first, "zelle"), mail), { paid: true, ref: "FA-2710", name: "Jane", lines: TWO, total: 800 });
   assert.deepEqual(cartRows(db).map(r => [r.status, r.paid_method]), [["paid", "card"], ["paid", "card"]]);
   assert.deepEqual(mail.sent.map(m => m.to), ["shop@fonkiart.com", "jane@x.co"]);
   assert.equal(mail.sent.some(m => RECEIVED.test(m.subject)), false);
@@ -1080,10 +1091,10 @@ test("paid another way with Stripe out of reach, or no card page at all: the swi
   stripe.down = true;
   logs = [];
   const mail = mailbox();
-  assert.deepEqual(await cartOther(db, otherWay(first, "cashapp"), mail), { ok: true, ref: "FA-1752" });
+  assert.deepEqual(await cartOther(db, otherWay(first, "cashapp"), mail), { ok: true, ref: "FA-2710" });
   assert.deepEqual(mail.sent.map(m => m.to), ["jane@x.co", "shop@fonkiart.com"]);
   assert.ok(cartRows(db).every(r => r.notes.endsWith(" · Paying by Cash App")));
-  assert.ok(logs.some(l => l.includes("couldn't ask Stripe about FA-1752's card page; it closes by itself within a day")), logs.join("\n"));
+  assert.ok(logs.some(l => l.includes("couldn't ask Stripe about FA-2710's card page; it closes by itself within a day")), logs.join("\n"));
   assert.equal(stripe.sessions.get(first.session).status, "open", "Stripe closes it by itself within a day");
 
   // Stripe answering, but refusing to close the page.
@@ -1092,9 +1103,9 @@ test("paid another way with Stripe out of reach, or no card page at all: the swi
   const o2 = await cartCard(db2, checkout());
   logs = [];
   const mail2 = mailbox();
-  assert.deepEqual(await cartOther(db2, otherWay(o2, "zelle"), mail2), { ok: true, ref: "FA-1752" });
+  assert.deepEqual(await cartOther(db2, otherWay(o2, "zelle"), mail2), { ok: true, ref: "FA-2710" });
   assert.equal(mail2.sent.length, 2);
-  assert.ok(logs.some(l => l.includes("couldn't close FA-1752's card page (api_error); it closes by itself within a day")), logs.join("\n"));
+  assert.ok(logs.some(l => l.includes("couldn't close FA-2710's card page (api_error); it closes by itself within a day")), logs.join("\n"));
   assert.equal(stuck.sessions.get(o2.session).status, "open");
 
   // No card page at all (Stripe failed as the order was saved), and card payments switched off since.
@@ -1106,7 +1117,7 @@ test("paid another way with Stripe out of reach, or no card page at all: the swi
   none.down = false;
   delete process.env.STRIPE_SECRET_KEY;
   const mail3 = mailbox();
-  assert.deepEqual(await cartOther(db3, otherWay(o3, "venmo"), mail3), { ok: true, ref: "FA-1752" });
+  assert.deepEqual(await cartOther(db3, otherWay(o3, "venmo"), mail3), { ok: true, ref: "FA-2710" });
   assert.equal(mail3.sent.length, 2);
   assert.ok(cartRows(db3).every(r => r.notes.endsWith(" · Paying by Venmo")));
 });
@@ -1118,7 +1129,7 @@ test("paid another way: an order saved before this rule (its emails went out as 
   for (const r of cartRows(db)) r.notes = r.notes.slice(0, -CARD_NOTE.length); // as saved before 2026-11-18
   const before = cartRows(db).map(r => r.notes);
   const mail = mailbox();
-  assert.deepEqual(await cartOther(db, otherWay(first, "zelle"), mail), { ok: true, ref: "FA-1752" });
+  assert.deepEqual(await cartOther(db, otherWay(first, "zelle"), mail), { ok: true, ref: "FA-2710" });
   assert.equal(stripe.sessions.get(first.session).status, "expired");
   assert.equal(mail.sent.length, 0, "its emails went out long ago");
   assert.deepEqual(cartRows(db).map(r => r.notes), before, "its notes as they were");
@@ -1130,7 +1141,7 @@ test("paid another way from two tabs at the very same moment: the notes change o
   const first = await cartCard(db, checkout());
   const mail = mailbox();
   const both = await Promise.all([cartOther(db, otherWay(first, "zelle"), mail), cartOther(db, otherWay(first, "venmo"), mail)]);
-  assert.deepEqual(both, [{ ok: true, ref: "FA-1752" }, { ok: true, ref: "FA-1752" }]);
+  assert.deepEqual(both, [{ ok: true, ref: "FA-2710" }, { ok: true, ref: "FA-2710" }]);
   assert.deepEqual(mail.sent.map(m => m.to), ["jane@x.co", "shop@fonkiart.com"]);
   const noted = orderWrites(db).filter(w => w.op === "update" && "notes" in w.payload);
   assert.deepEqual(noted.map(w => w.ids.length).sort(), [0, 2], "both tried; only one of them changed the rows");
@@ -1141,8 +1152,8 @@ test("paid another way after coming back with the details changed: the pair goes
   const db = shop();
   const first = await cartCard(db, checkout());
   const mail = mailbox();
-  assert.deepEqual(await cartOther(db, otherWay(first, "zelle", { customer: moved }), mail), { ok: true, ref: "FA-1752" });
-  assert.deepEqual(mail.sent.map(m => [m.to, m.subject]), [["jane.doe@x.co", "Order Received — 2 items · Fonkiart"], ["shop@fonkiart.com", "🎨 New Order FA-1752: 2 items — Jane Doe"]]);
+  assert.deepEqual(await cartOther(db, otherWay(first, "zelle", { customer: moved }), mail), { ok: true, ref: "FA-2710" });
+  assert.deepEqual(mail.sent.map(m => [m.to, m.subject]), [["jane.doe@x.co", "Order Received — 2 items · Fonkiart"], ["shop@fonkiart.com", "🎨 New Order FA-2710: 2 items — Jane Doe"]]);
   for (const m of mail.sent) assert.ok(m.htmlContent.includes("9 Ocean Dr, Miami Beach, FL, 33139, USA"), `${m.to}: the address given last`);
   assert.ok(mail.sent[1].htmlContent.includes("305 555 0199"), "the phone given last");
   assert.deepEqual(cartRows(db).map(shipOf), [DOE_ROW(NOTES(DOE, " · Paying by Zelle")), DOE_ROW(NOTES(DOE, " · Paying by Zelle"))]);
@@ -1151,7 +1162,7 @@ test("paid another way after coming back with the details changed: the pair goes
   // The answer lost on the way: tapped again with the old email and the details as typed. The
   // same order, and nothing more sent or written.
   const later = mailbox(), writes = orderWrites(db).length;
-  assert.deepEqual(await cartOther(db, otherWay(first, "zelle", { customer: moved }), later), { ok: true, ref: "FA-1752" });
+  assert.deepEqual(await cartOther(db, otherWay(first, "zelle", { customer: moved }), later), { ok: true, ref: "FA-2710" });
   assert.equal(later.sent.length, 0, "no second email");
   assert.equal(orderWrites(db).length, writes);
   assert.equal(inserts(db), 1, "still ONE order");
@@ -1164,16 +1175,16 @@ test("router: cart-card, cart-paid, cart-again, cart-order and cart-other are st
     assert.equal(typeof STORE_OPS[op], "function", op);
     assert.equal(GET_OPS.has(op), false, op);
   }
-  // The plain "order" op (Zelle, Venmo, Cash App) still saves the browser's order as before and
-  // answers the same; nothing from a browser can hand it a price function.
+  // The plain "order" op (Zelle, Venmo, Cash App) keeps the shop's own prices too, never the browser's
+  // $1 (tests/orderAmounts.test.js); nothing from a browser can hand it a price function.
   const db = shop();
-  assert.deepEqual(await STORE_OPS.order(db, { body: checkout({ price: () => { throw new Error("never called"); } }) }, mailbox()), { ok: true, saved: true });
-  assert.deepEqual(cartRows(db).map(r => r.amount), [1, 1]);
-  assert.deepEqual(await opOrder(shop(), checkout(), mailbox()), { ok: true, saved: true });
+  assert.deepEqual(await STORE_OPS.order(db, { body: checkout({ price: () => { throw new Error("never called"); } }) }, mailbox()), { ok: true, saved: true, ref: "FA-2710" });
+  assert.deepEqual(cartRows(db).map(r => r.amount), [500, 300]);
+  assert.deepEqual(await opOrder(shop(), checkout(), mailbox()), { ok: true, saved: true, ref: "FA-2710" });
 });
 
 test("the cart emails escape every title and read right for one piece", () => {
-  const view = { ref: "FA-1752", lines: [{ title: "Sun & <Sea>", amount: 1200 }], total: 1200, name: "Jane" };
+  const view = { ref: "FA-2710", lines: [{ title: "Sun & <Sea>", amount: 1200 }], total: 1200, name: "Jane" };
   const buyer = cartReceived(view), shopMail = cartPaidShop({ ...view, who: "Jane <Smith>", email: "jane@x.co" });
   for (const html of [buyer, shopMail]) {
     assert.ok(html.includes("Sun &amp; &lt;Sea&gt;"));

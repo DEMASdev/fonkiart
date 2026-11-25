@@ -8,6 +8,9 @@ import { useCartSaving } from "./lib/useCartSaving";
 import { useSavedCart } from "./lib/useSavedCart";
 import { adminDb } from "./lib/adminDb";
 import { loadData, saveData } from "./utils/helpers";
+import { keep, keepTab, keptJson } from "./lib/keep";
+import { shopSettings } from "./lib/shopSettings";
+import { isSignInLink, landing } from "./lib/landing";
 import { NAV_ITEMS, DEFAULT_CATEGORIES, DEFAULT_STATE } from "./constants";
 
 import CookieBanner from "./components/CookieBanner";
@@ -28,6 +31,7 @@ import NewPasswordModal from "./components/NewPasswordModal";
 
 import InvoicePage from "./pages/InvoicePage";
 import { readInvoiceParams } from "./lib/invoiceView";
+import { liveCart } from "./lib/liveCart";
 import CardReturnPage from "./pages/CardReturnPage";
 import { readCardReturn, dropCardOrder, withoutTitles } from "./lib/cartOrder";
 import { firstEntry, newEntry, samePageAgain } from "./lib/backInside";
@@ -59,6 +63,10 @@ import AdminPage from "./admin/AdminPage";
 const LINK_PAGES = new Set(["conversation", "invoice", "unsubscribe", "card-return"]);
 // Where the Collectors Room was opened from: "admin" (the Admin Panel), or "" (the site).
 const ROOM_FROM = "fonkiart-room-from";
+// The shop's settings, read and saved (src/lib/shopSettings.js: never saved by the site itself).
+const shop = shopSettings({ db: supabase, admin: adminDb, otherCategories: DEFAULT_CATEGORIES });
+// This page was opened by the sign-in link in an email (read before supabase-js takes it out).
+const BY_SIGN_IN_LINK = isSignInLink(window.location.hash);
 
 export default function App() {
   const [invoiceToken] = useState(() => new URLSearchParams(window.location.search).get("invoice"));
@@ -73,7 +81,7 @@ export default function App() {
   // The daily email's "Open in Admin → Orders" (?admin=unfinished or carts, src/lib/adminLink.js):
   // Admin -> Orders with the list it is about open. Read once (Admin's tab is set to Orders here, before
   // it is read below), then taken out of the address bar.
-  const [adminLink]    = useState(() => { const link = readAdminLink(window.location.search); if (link) localStorage.setItem("fonkiart-admin-tab", "orders"); return link; });
+  const [adminLink]    = useState(() => { const link = readAdminLink(window.location.search); if (link) keep.set("fonkiart-admin-tab", "orders"); return link; });
   const [deepModal, setDeepModal] = useState(null);
   const [deepPriceInquiry, setDeepPriceInquiry] = useState(null);
   // "#admin-reset=<token>" / "#reset=<token>" are the links in the admin and customer
@@ -91,7 +99,7 @@ export default function App() {
   // site not a chat site").
   // The invoice link (?invoice=<token>) does the same (Andy, 2026-11-17: "should go to
   // the site ... not to some lost page somewhere").
-  const [page, setPage] = useState(() => (threadToken ? "conversation" : invoiceToken ? "invoice" : cardReturn ? "card-return" : unsubToken ? "unsubscribe" : resetLink ? "home" : adminLink ? "admin" : localStorage.getItem("fonkiart-page") || "home"));
+  const [page, setPage] = useState(() => (threadToken ? "conversation" : invoiceToken ? "invoice" : cardReturn ? "card-return" : unsubToken ? "unsubscribe" : resetLink ? "home" : adminLink ? "admin" : keep.get("fonkiart-page") || "home"));
   const pageRef = useRef(page);
   useEffect(() => { pageRef.current = page; }, [page]);
   useEffect(() => {
@@ -121,27 +129,25 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const cartSaving = useCartSaving(); // is cart saving on (its SQL has run)? Only then does the site say a cart is saved
-  const [cart, setCart] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("fonkiart-cart") || "[]"); } catch { return []; }
-  });
+  const [cart, setCart] = useState(() => keptJson("fonkiart-cart", []));
   const [cartOpen, setCartOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [authModal, setAuthModal] = useState(false);
   const [trackModal, setTrackModal] = useState(false);
   const [loginModal, setLoginModal] = useState(false);
   const [adminAuthed, setAdminAuthed] = useState(() => adminHasToken());
-  const [adminTab, setAdminTabState] = useState(() => localStorage.getItem("fonkiart-admin-tab") || "dashboard");
+  const [adminTab, setAdminTabState] = useState(() => keep.get("fonkiart-admin-tab") || "dashboard");
   useEffect(() => {
     if (!adminLink) return;
     askOpenList(adminLink);
     window.history.replaceState(window.history.state, "", window.location.pathname + withoutAdminLink(window.location.search) + window.location.hash);
   }, [adminLink]);
-  const setAdminTab = (t) => { localStorage.setItem("fonkiart-admin-tab", t); setAdminTabState(t); };
+  const setAdminTab = (t) => { keep.set("fonkiart-admin-tab", t); setAdminTabState(t); };
   // The Collectors Room leads back to where it was opened from (Andy: "when going to the collectors
   // room there's no way back to the orders page"): from Admin, "← Back to Orders". Kept beside the
   // page, so a reload in the room still knows.
-  const [roomFrom, setRoomFromState] = useState(() => localStorage.getItem(ROOM_FROM) || "");
-  const setRoomFrom = (from) => { localStorage.setItem(ROOM_FROM, from); setRoomFromState(from); };
+  const [roomFrom, setRoomFromState] = useState(() => keep.get(ROOM_FROM) || "");
+  const setRoomFrom = (from) => { keep.set(ROOM_FROM, from); setRoomFromState(from); };
   // "My Account" / mobile account icon — go straight back to admin if already logged in,
   // without re-prompting for the admin password. AdminPage still re-verifies the token
   // with the server on mount, so a stale/forged token doesn't get a free pass here.
@@ -150,9 +156,7 @@ export default function App() {
     if (adminHasToken()) { setPage("admin"); return; }
     setLoginModal(true);
   };
-  const [collectorsClient, setCollectorsClient] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("fonkiart-collectors-client") || "null"); } catch { return null; }
-  });
+  const [collectorsClient, setCollectorsClient] = useState(() => keptJson("fonkiart-collectors-client", null));
 
   const addToCart = (item) => {
     setCart(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item]);
@@ -186,6 +190,7 @@ export default function App() {
     try {
       const { data: rows } = await supabase.from("Artworks").select("*").order("created_at", { ascending: false });
       setArtworks(rows || []);
+      if (rows) setCart(prev => liveCart(prev, rows));
       if (deepLinkId && rows) {
         const found = rows.find(a => String(a.id) === String(deepLinkId));
         if (found) setDeepModal(found);
@@ -193,58 +198,35 @@ export default function App() {
     } catch(e) { console.error("Artworks load:", e); }
   };
 
-  const loadSettings = async () => {
-    if (!supabase) return null;
-    try {
-      const { data: row } = await supabase.from("Settings").select("*").eq("id", 1).single();
-      if (!row) return null;
-      const { id, categories, ...settings } = row;
-      try { settings.navVisible = JSON.parse(localStorage.getItem("fonkiart-nav-visible") || "{}"); } catch { settings.navVisible = {}; }
-      return { settings, categories: Array.isArray(categories) ? categories : DEFAULT_CATEGORIES };
-    } catch(e) { console.error("Settings load:", e); return null; }
-  };
-
-  const saveSettings = async (settings, categories) => {
-    const { navVisible, ...supabaseSettings } = settings;
-    if (navVisible !== undefined) localStorage.setItem("fonkiart-nav-visible", JSON.stringify(navVisible));
-    if (!supabase) return;
-    const { error } = await adminDb.from("Settings").upsert({ id: 1, ...supabaseSettings, categories }, { onConflict: "id" });
-    if (error) { console.error("Settings save:", error); throw error; }
-  };
-
   useEffect(() => {
     const init = async () => {
       const local = await loadData();
-      const remote = await loadSettings();
-      const base = local || JSON.parse(JSON.stringify(DEFAULT_STATE));
-      if (remote) {
-        setData({ ...base, settings: remote.settings, categories: remote.categories });
-      } else {
-        setData(base);
-        if (supabase) saveSettings(base.settings, base.categories).catch(() => {});
-      }
+      // The shop's own settings; not read (null): this browser's copy, or the built-in ones, are only
+      // shown, never saved over the shop's.
+      const remote = await shop.load();
+      setData({ ...(local || JSON.parse(JSON.stringify(DEFAULT_STATE))), ...remote });
     };
     init();
     loadArtworks();
-    if (!threadToken && !invoiceToken && !cardReturn && !unsubToken && !sessionStorage.getItem("fonkiart-welcome-seen")) {
+    if (!threadToken && !invoiceToken && !cardReturn && !unsubToken && !keepTab.get("fonkiart-welcome-seen")) {
       setTimeout(() => setShowWelcome(true), 1500);
     }
   }, []);
 
   // Not the conversation, the invoice or Unsubscribe: they only exist while their link is in the address bar.
-  useEffect(() => { if (!LINK_PAGES.has(page)) localStorage.setItem("fonkiart-page", page); }, [page]);
+  useEffect(() => { if (!LINK_PAGES.has(page)) keep.set("fonkiart-page", page); }, [page]);
   // The Unsubscribe link stays in the address bar while its page is open (a reload opens it again)
   // and leaves with it.
   useEffect(() => {
     if (!unsubToken || page === "unsubscribe") return;
     window.history.replaceState(window.history.state, "", window.location.pathname + withoutUnsubscribe(window.location.search) + window.location.hash);
   }, [unsubToken, page]);
-  useEffect(() => { localStorage.setItem("fonkiart-cart", JSON.stringify(cart)); }, [cart]);
+  useEffect(() => { keep.set("fonkiart-cart", JSON.stringify(cart)); }, [cart]);
   // After the line above: it counts on the cart being kept here first.
   useSavedCart({ cart, setCart, user, artworks, saving: cartSaving });
   useEffect(() => {
-    if (collectorsClient) localStorage.setItem("fonkiart-collectors-client", JSON.stringify(collectorsClient));
-    else localStorage.removeItem("fonkiart-collectors-client");
+    if (collectorsClient) keep.set("fonkiart-collectors-client", JSON.stringify(collectorsClient));
+    else keep.remove("fonkiart-collectors-client");
   }, [collectorsClient]);
 
   // Every page (and every admin section) opens at the top. Without this the
@@ -293,27 +275,22 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase) return;
-    // A signed-in customer opening a conversation or invoice link stays on it. Anyone else signed
-    // in: a buyer's own account, or the Collectors Room, which remembers where it was opened from.
-    const land = (u) => {
-      if (!u || LINK_PAGES.has(pageRef.current)) return;
-      if (u.user_metadata?.role === "buyer") { setPage("buyer-dashboard"); return; }
-      if (pageRef.current !== "collectors-room") {
-        const from = pageRef.current === "admin" ? "admin" : "";
-        localStorage.setItem(ROOM_FROM, from); setRoomFromState(from);
-      }
-      setPage("collectors-room");
+    // Who is signed in, as this tab hears of it, and where signing in takes them: once, as they sign in
+    // (src/lib/landing.js). A signed-in customer opening a conversation or invoice link stays on it.
+    let was; // undefined until the first answer
+    const heard = (u) => {
+      const to = landing({ user: u, was, byLink: BY_SIGN_IN_LINK, hidden: document.hidden, stays: LINK_PAGES.has(pageRef.current) });
+      // My Account with nobody signed in (the sign-in ran out): there is nothing there to show.
+      if (!u && pageRef.current === "buyer-dashboard") setPage("home");
+      was = u?.id || "";
+      setUser(u);
+      if (!to) return;
+      // The Collectors Room remembers where it was opened from.
+      if (to === "collectors-room" && pageRef.current !== to) setRoomFrom(pageRef.current === "admin" ? "admin" : "");
+      setPage(to);
     };
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const u = session?.user || null;
-      setUser(u);
-      land(u);
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => {
-      const u = session?.user || null;
-      setUser(u);
-      land(u);
-    });
+    supabase.auth.getSession().then(({ data: { session } }) => heard(session?.user || null));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => heard(session?.user || null));
     return () => subscription.unsubscribe();
   }, []);
 
@@ -338,7 +315,7 @@ export default function App() {
     const next = { ...data, ...rest };
     setData(next);
     await saveData(next);
-    if (rest.settings || rest.categories) await saveSettings(next.settings, next.categories);
+    if (rest.settings || rest.categories) await shop.save(next.settings, next.categories);
   };
 
   const cleanArtwork = (item) => {
@@ -355,10 +332,11 @@ export default function App() {
     };
   };
 
-  const addArtwork    = async (entry) => { if (!supabase) return; const { data: row } = await adminDb.from("Artworks").insert([cleanArtwork(entry)]).select().single(); setArtworks(prev => [row || entry, ...prev]); };
-  const editArtwork   = async (id, entry) => { if (!supabase) return; await adminDb.from("Artworks").update(cleanArtwork(entry)).eq("id", id); setArtworks(prev => prev.map(a => a.id === id ? { ...a, ...entry } : a)); };
-  const deleteArtwork = async (id) => { if (!supabase) return; await adminDb.from("Artworks").delete().eq("id", id); setArtworks(prev => prev.filter(a => a.id !== id)); };
-  const patchArtwork  = async (id, patch) => { if (!supabase) return; await adminDb.from("Artworks").update(patch).eq("id", id); setArtworks(prev => prev.map(a => a.id === id ? { ...a, ...patch } : a)); };
+  // Each of these throws when the shop didn't save it: the screen changes only once the database has.
+  const addArtwork    = async (entry) => { if (!supabase) return; const { data: row, error } = await adminDb.from("Artworks").insert([cleanArtwork(entry)]).select().single(); if (error) throw error; setArtworks(prev => [row || entry, ...prev]); };
+  const editArtwork   = async (id, entry) => { if (!supabase) return; const { error } = await adminDb.from("Artworks").update(cleanArtwork(entry)).eq("id", id); if (error) throw error; setArtworks(prev => prev.map(a => a.id === id ? { ...a, ...entry } : a)); };
+  const deleteArtwork = async (id) => { if (!supabase) return; const { error } = await adminDb.from("Artworks").delete().eq("id", id); if (error) throw error; setArtworks(prev => prev.filter(a => a.id !== id)); };
+  const patchArtwork  = async (id, patch) => { if (!supabase) return; const { error } = await adminDb.from("Artworks").update(patch).eq("id", id); if (error) throw error; setArtworks(prev => prev.map(a => a.id === id ? { ...a, ...patch } : a)); };
 
   const mergedData = data ? { ...data, items: artworks.length > 0 ? artworks : (data.items || []) } : null;
 
@@ -437,7 +415,7 @@ export default function App() {
           </div>
         </div>
 
-        {showWelcome && <WelcomeModal onClose={() => { setShowWelcome(false); sessionStorage.setItem("fonkiart-welcome-seen","1"); }} discount={mergedData.settings.couponDiscount ?? 15} artworks={mergedData.items} saving={cartSaving} onSignIn={user ? undefined : signInAs} />}
+        {showWelcome && <WelcomeModal onClose={() => { setShowWelcome(false); keepTab.set("fonkiart-welcome-seen","1"); }} discount={mergedData.settings.couponDiscount ?? 15} artworks={mergedData.items} saving={cartSaving} onSignIn={user ? undefined : signInAs} />}
         {authModal && <AuthModal user={user} onClose={() => setAuthModal(false)} artworks={mergedData.items} />}
         <CartMemory cart={cart} user={user} settings={mergedData.settings} quiet={LINK_PAGES.has(page)} saving={cartSaving} onSignIn={user ? undefined : signInAs} />
         {trackModal && <TrackOrderModal onClose={() => setTrackModal(false)} />}

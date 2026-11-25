@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { NAV_ITEMS } from "../constants";
 import CardStatus from "./CardStatus";
+import { SETTINGS_UNREAD } from "../lib/shopSettings";
 
 export const SETTINGS_SECTIONS = [
   ["zelle",   "💜 Zelle"],
@@ -38,8 +39,8 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       setOk(true); setTimeout(() => setOk(false), 3000);
     } catch (e) {
       console.error("Settings save:", e);
-      setErr("Error saving settings. Please try again.");
-      setTimeout(() => setErr(""), 5000);
+      setErr(e?.message === SETTINGS_UNREAD ? SETTINGS_UNREAD : "Error saving settings. Please try again.");
+      if (e?.message !== SETTINGS_UNREAD) setTimeout(() => setErr(""), 5000);
     }
   };
 

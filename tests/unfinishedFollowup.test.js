@@ -415,7 +415,7 @@ test("the email's link opens Admin -> Orders with the list open, once, and leave
     if (real) Object.defineProperty(globalThis, "sessionStorage", real); else delete globalThis.sessionStorage;
   }
   const app = read("src/App.jsx");
-  assert.match(app, /const \[adminLink\]\s+= useState\(\(\) => \{ const link = readAdminLink\(window\.location\.search\); if \(link\) localStorage\.setItem\("fonkiart-admin-tab", "orders"\); return link; \}\);/, "on Orders: set before Admin's tab is read");
+  assert.match(app, /const \[adminLink\]\s+= useState\(\(\) => \{ const link = readAdminLink\(window\.location\.search\); if \(link\) keep\.set\("fonkiart-admin-tab", "orders"\); return link; \}\);/, "on Orders: set before Admin's tab is read");
   assert.ok(app.indexOf("const [adminLink]") < app.indexOf("const [adminTab, setAdminTabState]"), "...which comes after it");
   assert.match(app, /: adminLink \? "admin" :/, "the link opens Admin (which asks for its password when needed)");
   assert.match(app, /window\.history\.replaceState\([^\n]*withoutAdminLink\(window\.location\.search\)/, "then the link leaves the address bar");
@@ -451,7 +451,7 @@ test("a coupon code stays on one line at 31px, and a code of wide letters gets j
   assert.equal(CODE_PX, 31);
   assert.equal(codePx("FK-7QJS-2EMV"), 31, "Andy's own example (11-01) keeps its size");
   assert.equal(codePx("{{ .Token }}"), 31, "Supabase's placeholder keeps its size: its code is short");
-  const wide = codePx("FK-WXDL-NPMZ"), widest = codePx("FK-WWWW-WWWW");
+  const wide = codePx("FK-WMWX-WGQM"), widest = codePx("FK-WWWW-WWWW");
   assert.ok(wide < 31 && wide >= 27, `a wide code is a little smaller (${wide}px)`);
   assert.ok(widest < wide && widest >= 20, `the widest code there can be is the smallest, never under 20px (${widest}px)`);
   const sizes = Array.from({ length: 2000 }, () => codePx(newCouponCode()));

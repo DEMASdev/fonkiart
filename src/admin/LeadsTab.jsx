@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Fragment } from "react";
+import AskRow from "./AskRow";
+import { useOnce } from "../lib/useOnce";
 import { adminDb as supabase, adminAction } from "../lib/adminDb";
 import { generateCouponCode } from "../utils/helpers";
 import { ownSizes, sizesWords } from "../lib/couponSize";
@@ -19,6 +21,8 @@ export default function LeadsTab({ discount = 15 }) {
   const [newEmail, setNewEmail] = useState("");
   const [couponEmailEnabled, setCouponEmailEnabled] = useState(true);
   const [createMsg, setCreateMsg] = useState(null);
+  const [ask, setAsk] = useState(null); // the row being asked about: { kind: "delete" | "reset", id }
+  const once = useOnce();
   const [out, setOut] = useState(new Set()); // the emails that asked for no more coupons (api/_lib/unsubscribe.js)
 
   const reload = () => {
@@ -33,19 +37,22 @@ export default function LeadsTab({ discount = 15 }) {
   };
   useEffect(() => { reload(); }, []);
 
+  // Asked on the row itself (AskRow): the screen changes only once the database has.
   const deleteLead = async (id) => {
-    if (!window.confirm("Delete this lead?")) return;
-    await supabase.from("Leads").delete().eq("id", id);
-    setLeads(leads.filter(l => l.id !== id));
+    const { error } = await supabase.from("Leads").delete().eq("id", id);
+    if (error) throw error;
+    setAsk(null);
+    setLeads(list => list.filter(l => l.id !== id));
   };
 
   const resetCoupon = async (lead) => {
-    if (!window.confirm(`Reset coupon ${lead.coupon_code} for ${lead.email}? It can be used again.`)) return;
-    await supabase.from("Leads").update({ coupon_used: false }).eq("id", lead.id);
-    setLeads(leads.map(l => l.id === lead.id ? {...l, coupon_used: false} : l));
+    const { error } = await supabase.from("Leads").update({ coupon_used: false }).eq("id", lead.id);
+    if (error) throw error;
+    setAsk(null);
+    setLeads(list => list.map(l => l.id === lead.id ? {...l, coupon_used: false} : l));
   };
 
-  const createCoupon = async () => {
+  const createCoupon = () => once(async () => {
     const email = newEmail.trim().toLowerCase();
     if (!email || !email.includes("@")) { setCreateMsg({ type:"err", text:"Please enter a valid email." }); return; }
     setCreateMsg({ type:"loading", text:"Checking…" });
@@ -74,7 +81,7 @@ export default function LeadsTab({ discount = 15 }) {
     setCreateMsg(said);
     setNewEmail(""); setCreating(false); setCouponEmailEnabled(true);
     reload();
-  };
+  });
 
   const unusedCount = leads.filter(l => !l.coupon_used).length;
   const usedCount   = leads.filter(l =>  l.coupon_used).length;
@@ -124,7 +131,8 @@ export default function LeadsTab({ discount = 15 }) {
         : <table className="crm-table crm-cards">
             <thead><tr><th>Email</th><th>Coupon Code</th><th>Source</th><th>Used</th><th>Date</th><th></th></tr></thead>
             <tbody>{filtered.map(l => (
-              <tr key={l.id}>
+              <Fragment key={l.id}>
+              <tr>
                 <td data-label="Email" className="crm-wide">{l.email}{out.has(l.email) && <span className="lead-out">Unsubscribed</span>}</td>
                 <td data-label="Coupon Code" style={{letterSpacing:".05em"}}>{l.coupon_code||"—"}{codeSize(l)}</td>
                 <td data-label="Source">{l.source||"—"}</td>
@@ -132,13 +140,21 @@ export default function LeadsTab({ discount = 15 }) {
                   {l.coupon_used
                     ? <div style={{display:"flex",alignItems:"center",gap:6}}>
                         <span style={{color:"var(--ok)",fontWeight:500}}>✓ Used</span>
-                        <button className="btn-s" style={{fontSize:16,padding:"4px 12px"}} onClick={()=>resetCoupon(l)}>Reset</button>
+                        <button className="btn-s" style={{fontSize:16,padding:"4px 12px"}} onClick={()=>setAsk({ kind:"reset", id:l.id })}>Reset</button>
                       </div>
                     : <span style={{color:"var(--muted)"}}>No</span>}
                 </td>
                 <td data-label="Date">{l.created_at ? new Date(l.created_at).toLocaleDateString() : "—"}</td>
-                <td className="crm-wide"><button className="btn-d" onClick={() => deleteLead(l.id)}>Delete</button></td>
+                <td className="crm-wide"><button className="btn-d" onClick={() => setAsk({ kind:"delete", id:l.id })}>Delete</button></td>
               </tr>
+              {ask?.id === l.id && (
+                <tr className="crm-detail crm-ask"><td colSpan={6}>
+                  {ask.kind === "delete"
+                    ? <AskRow key="delete" question={`Delete ${l.email || "this lead"}${l.coupon_code ? ` and coupon ${l.coupon_code}` : ""}? This can't be undone.`} yes="Delete" onYes={() => deleteLead(l.id)} onNo={() => setAsk(null)} />
+                    : <AskRow key="reset" question={`Reset coupon ${l.coupon_code} for ${l.email}? It can be used again.`} yes="Reset" danger={false} onYes={() => resetCoupon(l)} onNo={() => setAsk(null)} />}
+                </td></tr>
+              )}
+              </Fragment>
             ))}</tbody>
           </table>
       }

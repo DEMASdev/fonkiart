@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOnce } from "../lib/useOnce";
 import { supabase } from "../lib/supabase";
 import { storeCall } from "../lib/store";
 import Pic from "./Pic";
@@ -9,18 +10,28 @@ export default function AuthModal({ user, onClose, artworks = [] }) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
 
-  const sendOtp = async () => {
+  const once = useOnce();
+
+  // Their link is sent first: that is what they came for. The shop's own note of the request, with
+  // their name on the list, must never hold it up; it is tried again a moment later if it didn't go.
+  const noteIt = async (tries = 2) => {
+    try { await storeCall("collectors", { email, source: "collectors-request" }); }
+    catch (e) {
+      console.warn("Collectors request:", e);
+      if (tries > 1) setTimeout(() => noteIt(tries - 1), 4000);
+    }
+  };
+  const sendOtp = () => once(async () => {
     if (!email || !email.includes("@")) { setErr("Enter a valid email."); return; }
     setLoading(true);
     try {
       const { error } = await supabase.auth.signInWithOtp({ email });
       if (error) { setErr(error.message); setLoading(false); return; }
-      try { await storeCall("collectors", { email, source: "collectors-request" }); }
-      catch (e) { console.warn("Collectors request:", e); }
+      noteIt();
       setSent(true);
-    } catch { setErr("Could not send link."); }
+    } catch { setErr("We couldn't send the link just now. Please try again."); }
     setLoading(false);
-  };
+  });
 
   const logout = async () => { await supabase.auth.signOut(); onClose(); };
   const previewImgs = artworks.filter(a => a.image && !a.isSold).slice(0, 3);

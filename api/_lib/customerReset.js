@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { InputError } from "./errors.js";
 import { hashPassword, isMissingTable } from "./adminSecret.js";
 import { pwRulesMet, pwRulesFailed } from "./pwRules.js";
+import { onlyTheirs, withEmail } from "./sameEmail.js";
 import * as T from "./emails.js";
 
 // Customers' "Forgot password?". A customer can have a Supabase sign-in (made
@@ -29,9 +30,9 @@ export async function findAuthUser(db, email) {
 }
 
 async function findAccounts(db, email) {
-  const { data: rows, error } = await db.from("Clients").select("id,password").eq("email", email).limit(1);
+  const { data: rows, error } = await withEmail(db.from("Clients").select("id,email,password"), "email", email).limit(10);
   if (error) throw error;
-  return { client: rows?.[0]?.password ? rows[0] : null, user: await findAuthUser(db, email) };
+  return { client: onlyTheirs(rows, "email", email).find(c => c.password) || null, user: await findAuthUser(db, email) };
 }
 
 function tableError(error) {

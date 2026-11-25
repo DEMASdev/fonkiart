@@ -2,6 +2,7 @@ import { useState } from "react";
 import PasswordInput from "./PasswordInput";
 import PasswordRules from "./PasswordRules";
 import { pwRulesMet } from "../lib/pwRules";
+import { useOnce } from "../lib/useOnce";
 
 // Opens from a "Choose a new password" email link, for the admin or a customer.
 // onSubmit saves the password (and throws with a readable message if it can't).
@@ -11,7 +12,8 @@ export default function NewPasswordModal({ title, subtitle, submitLabel, onSubmi
   const [err, setErr]       = useState("");
   const [saving, setSaving] = useState(false);
 
-  const save = async () => {
+  const once = useOnce();
+  const save = () => once(async () => {
     if (!pwRulesMet(pw)) { setErr("That password does not meet all the requirements yet."); return; }
     if (pw !== pw2)      { setErr("Those two do not match."); return; }
     setErr(""); setSaving(true);
@@ -19,10 +21,11 @@ export default function NewPasswordModal({ title, subtitle, submitLabel, onSubmi
       await onSubmit(pw);
       onDone();
     } catch (e) {
-      setErr(e.message);
+      // A TypeError is fetch itself failing: no internet, the shop out of reach.
+      setErr(e instanceof TypeError || e.status >= 500 ? "We couldn't save it just now. Please check your internet and try again." : e.message);
       setSaving(false);
     }
-  };
+  });
 
   return (
     <div className="modal-bg" onClick={onClose}>

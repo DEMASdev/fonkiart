@@ -11,13 +11,14 @@ import { opReminders } from "./reminders.js";
 import { invoiceNumber } from "./invoiceNumber.js";
 import { bankState, cardReady, cardSetup, clearingFor, createCheckout, expireCheckout, getCheckout, paidFor, paidWith, isSessionId, publishableKey, StripeError, WAY_REFUSED } from "./stripe.js";
 import { SHIP_LIMITS, SHIP_REQUIRED, SHIP_WORDS } from "./shipAddress.js";
-import { opCartCard, opCartPaid, opCartAgain, opCartOrder, opCartOther, isCartPage, cartStripeEvent, formKey, CARD_NOTE } from "./cartCheckout.js";
+import { opCartCard, opCartPaid, opCartAgain, opCartOrder, opCartOther, isCartPage, cartStripeEvent, formKey, CARD_NOTE, soldLine } from "./cartCheckout.js";
+import { onlyTheirs, withEmail } from "./sameEmail.js";
 import { bankFailed, bankFailedShop, bankFailedShopSubject, bankFailedSubject } from "./cartEmails.js";
 import { buyerSignInLink } from "./verifyLink.js";
 import { opCartSaving, opMyCart, opRememberCart } from "./cartMemory.js";
 import { makePass } from "./cartPass.js";
 import { opUnsubscribe, sendCouponEmail } from "./unsubscribe.js";
-import { appliedWords, couponPrices, ownSizes, sizesOf, sizeWords } from "../../src/lib/couponSize.js";
+import { appliedWords, couponPrices, moneyWords, ownSizes, sizesOf, sizeWords } from "../../src/lib/couponSize.js";
 
 // Every public action the shop needs, run on the server with the service key, so the
 // database itself can stay locked to the public key. Each one does exactly what the
@@ -188,20 +189,40 @@ export async function opCoupon(db, body) {
   return { status: "valid", sizes: sizesOf(lead.coupon_size, await couponDiscount(db)) };
 }
 
-// What a coupon takes off an order paid with Zelle, Venmo or Cash App, for its WORDS only (the
-// amounts are the browser's, as before): { size, off }. A % says itself. Dollars depend on the
-// cart, so they are worked out from the shop's own prices when every piece has one; if not, the
-// code's newest size speaks for itself.
-async function couponCut(db, items, sizes) {
-  const newest = { size: sizes.at(-1) };
-  if (sizes.every(s => s.dollars === undefined)) return newest;
+// The coupon an order names, when it counts for this buyer (the code, not used yet, and theirs), and
+// what it gives, from its own row: a browser sends only a code (src/lib/couponSize.js).
+async function orderCoupon(db, typed, email) {
+  const code = typed ? text(typed, 40, "coupon").toUpperCase() : "";
+  const lead = code ? await findCoupon(db, code) : null;
+  const ok = !!lead && !lead.coupon_used && String(lead.email || "").toLowerCase() === email.toLowerCase();
+  return ok ? { code, lead, sizes: sizesOf(lead.coupon_size, await couponDiscount(db)) } : { code, lead: null, sizes: [] };
+}
+
+// These pieces as the shop has them right now (titles, as the cart names them): each one's price from
+// the Artworks table, and which of them are sold. prices: null when a piece has no price there, or two
+// pieces share its title, or the table can't be read: then nothing can be checked.
+async function shopNow(db, titles) {
   try {
-    const prices = (await Promise.all(items.map(i => findPricedArtwork(db, i.title)))).map(artPrice);
-    return prices.every(p => p !== null) ? couponPrices(prices, sizes) : newest;
+    const arts = await Promise.all(titles.map(t => findPricedArtwork(db, t)));
+    const prices = arts.map(artPrice);
+    return { prices: prices.every(p => p !== null) ? prices : null, sold: titles.filter((t, n) => arts[n]?.isSold === true) };
   } catch (e) {
-    console.warn("store order: couldn't price the pieces for the coupon's words:", e?.message || e);
-    return newest;
+    console.warn("store: couldn't read the pieces' prices:", e?.message || e);
+    return { prices: null, sold: [] };
   }
+}
+
+// What a cart comes to right now. The checkout asks as it opens, and again just before it tells a buyer
+// how much to send with Zelle, Venmo or Cash App, so the amount is the shop's own (a cart keeps a piece
+// as it was when it went in, for weeks), and a piece sold since is said BEFORE any money moves. Nothing
+// is saved or sent. sizes: what their coupon gives, when a code came with it and it still counts.
+export async function opCartCheck(db, body) {
+  const list = Array.isArray(body.items) ? body.items : [];
+  if (!list.length || list.length > 25) throw new InputError("Bad items");
+  const titles = list.map(i => text(i?.title, 300, "item", { required: true }));
+  const { lead, sizes } = await orderCoupon(db, body.couponCode, text(body.email, 254, "email"));
+  const { prices, sold } = await shopNow(db, titles);
+  return { prices, sold: sold.map(title => ({ title, line: soldLine(title) })), ...(body.couponCode ? { sizes: lead ? sizes : null } : {}) };
 }
 
 // The two "order received" emails, to the buyer and to the shop, about exactly these pieces (each
@@ -209,13 +230,14 @@ async function couponCut(db, items, sizes) {
 // its confirmation is the paid pair (cartCheckout.js settleCart), or these two once it is paid
 // another way after all (cartCheckout.js opCartOther).
 // applied: the coupon's words ("20% coupon applied", "$300 coupon applied"), or "" when there is none.
-export function orderReceived(mail, { firstName, orderRef, items, total, applied, fullName, email, phone, addr, saveFailed = false }) {
+// flags: what the shop should know before it takes the money (opOrder), in the shop's email only.
+export function orderReceived(mail, { firstName, orderRef, items, total, applied, fullName, email, phone, addr, saveFailed = false, flags = [] }) {
   const itemsLabel = items.length === 1 ? items[0].title : `${items.length} items`;
   return [
     mail.send({ to: email, subject: `Order Received — ${itemsLabel} · Fonkiart`,
       htmlContent: T.orderBuyer({ firstName, orderRef, items, total, applied, addr, sender: mail.sender }) }),
     mail.send({ to: mail.sender, subject: `🎨 New Order ${orderRef}: ${itemsLabel} — ${fullName}`,
-      htmlContent: T.orderStore({ orderRef, items, total, applied, fullName, email, phone, addr, saveFailed }) }),
+      htmlContent: T.orderStore({ orderRef, items, total, applied, fullName, email, phone, addr, saveFailed, flags }) }),
   ];
 }
 
@@ -227,7 +249,7 @@ export function orderReceived(mail, { firstName, orderRef, items, total, applied
 export function checkoutDetails(c) {
   const firstName = text(c?.firstName, 100, "first name", { required: true });
   const lastName = text(c?.lastName, 100, "last name", { required: true });
-  const email = emailField(c?.email);
+  const email = emailField(c?.email).toLowerCase(); // as a sign-in has it, so it is found again (sameEmail.js)
   const phone = text(c?.phone, 50, "phone");
   const address = text(c?.address, 300, "street");
   const city = text(c?.city, 100, "city");
@@ -245,8 +267,8 @@ export function checkoutDetails(c) {
 
 // The shop's client card for this email (Admin -> Clients), made the first time it buys.
 export async function clientOnce(db, d) {
-  const { data: existing } = await db.from("Clients").select("id").eq("email", d.email).limit(1);
-  if (existing?.length) return;
+  const { data: existing } = await withEmail(db.from("Clients").select("id,email"), "email", d.email.toLowerCase()).limit(5);
+  if (onlyTheirs(existing, "email", d.email.toLowerCase()).length) return;
   await db.from("Clients").insert([{ name: d.fullName, email: d.email, phone: d.phone || null, address: d.address || null, city: d.city || null, state: d.state || null, zip: d.zip || null, country: d.country || null }]);
 }
 
@@ -258,6 +280,14 @@ export async function clientOnce(db, d) {
 // counted: its code, and in words what it took off), and the two "order received" emails WAIT
 // (Andy, 2026-11-18: a card order's emails only once it is paid): the rows' notes end with
 // CARD_NOTE until it is paid, by card or another way.
+// Without it (Zelle, Venmo, Cash App) the pieces are priced from the Artworks table all the same, and
+// those are the amounts the order keeps and both emails say; what the browser sends is only compared.
+// It is NEVER refused then: the buyer may have sent the money already. Anything the shop should know
+// goes in the notes and the shop's email (flags): their screen said another total, a piece was sold
+// already, or the prices couldn't be checked (then the browser's amounts stand, as before).
+// The order's number is its own: FA- and its first row's id (opNextRef's sum). The browser's, or the
+// next one counted here, is only a guess until the rows are in: two people ordering at the same moment
+// used to get the same one.
 export async function opOrder(db, body, mail, { price } = {}) {
   const d = checkoutDetails(body.customer || {});
   const { firstName, email, phone, fullName, addr, ship } = d;
@@ -267,36 +297,49 @@ export async function opOrder(db, body, mail, { price } = {}) {
   let total = amountField(body.total);
   let orderRef = text(body.orderRef, 20, "order reference");
   if (orderRef && !/^FA-\d{1,9}$/.test(orderRef)) throw new InputError("Bad order reference");
-  // Stripe's page and the way back need a reference: if the browser has none (its "next-ref"
-  // call failed), the server predicts it the same way.
-  if (price && !orderRef) orderRef = (await opNextRef(db)).ref;
+  if (!orderRef) orderRef = (await opNextRef(db).catch(() => ({ ref: "" }))).ref;
 
-  const code = body.couponCode ? text(body.couponCode, 40, "coupon").toUpperCase() : "";
-  let couponLead = null;
-  if (code) {
-    const lead = await findCoupon(db, code);
-    if (lead && !lead.coupon_used && String(lead.email || "").toLowerCase() === email.toLowerCase()) couponLead = lead;
-  }
-  // What THAT code gives, from its own row: a browser sends only a code (src/lib/couponSize.js).
-  const sizes = couponLead ? sizesOf(couponLead.coupon_size, await couponDiscount(db)) : [];
-  let cut = null;
+  const { code, lead: couponLead, sizes } = await orderCoupon(db, body.couponCode, email);
+  const flags = [];
+  let cut = { size: sizes.at(-1) }; // with no prices to go by, the code's newest size speaks for itself
   if (price) { cut = await price(items, sizes); ({ items, total } = cut); }
-  else if (couponLead) cut = await couponCut(db, items, sizes);
+  else {
+    const { prices, sold } = await shopNow(db, items.map(i => i.title));
+    if (prices) {
+      cut = couponPrices(prices, sizes);
+      if (Math.round(total * 100) !== Math.round(cut.total * 100)) flags.push(`Their screen said ${moneyWords(total)}`);
+      items = items.map(({ title }, n) => ({ title, amount: cut.amounts[n] }));
+      ({ total } = cut);
+    } else flags.push("Prices not checked by the website");
+    for (const title of sold) flags.push(`“${title}” was sold already`);
+  }
   const applied = couponLead ? appliedWords(cut.size, cut.off) : "";
-  const notes = [`Order Ref: ${orderRef}`, d.words].filter(Boolean).join(" · ") + (applied ? ` · ${applied}` : "") + (price ? CARD_NOTE : "");
+  const notesFor = (ref) => [`Order Ref: ${ref}`, d.words].filter(Boolean).join(" · ") + (applied ? ` · ${applied}` : "") + flags.map(f => ` · ⚠ ${f}`).join("") + (price ? CARD_NOTE : "");
 
-  const insert = db.from("Orders").insert(items.map(i => ({ client_email: email, item_title: i.title, amount: i.amount, status: "pending", notes, ...ship })));
-  const { data: savedRows, error: orderErr } = await (price ? insert.select("id") : insert);
+  const { data: savedRows, error: orderErr } = await db.from("Orders")
+    .insert(items.map(i => ({ client_email: email, item_title: i.title, amount: i.amount, status: "pending", notes: notesFor(orderRef), ...ship }))).select("id");
   if (orderErr) console.error("store order insert:", orderErr.message);
+  const ids = (savedRows || []).map(r => r.id).filter(id => Number.isSafeInteger(id));
+  if (ids.length) orderRef = await ownRef(db, ids, orderRef, notesFor);
 
   await Promise.allSettled([
     clientOnce(db, d),
     couponLead ? db.from("Leads").update({ coupon_used: true }).eq("id", couponLead.id) : null,
-    ...(price ? [] : orderReceived(mail, { firstName, orderRef, items, total, applied, fullName, email, phone, addr, saveFailed: !!orderErr })),
+    ...(price ? [] : orderReceived(mail, { firstName, orderRef, items, total, applied, fullName, email, phone, addr, saveFailed: !!orderErr, flags })),
   ]);
-  if (!price) return { ok: true, saved: !orderErr };
-  const ids = (savedRows || []).map(r => r.id).filter(id => Number.isSafeInteger(id));
+  if (!price) return { ok: true, saved: !orderErr, ref: orderRef };
   return { ok: true, saved: !orderErr && ids.length === items.length, ids, items, total, orderRef, email, ...(couponLead ? { coupon: code, couponWords: sizeWords(cut.size, cut.off) } : {}) };
+}
+
+// The order's own number, from its first row, written into its rows' notes when they were saved with a
+// guess. If the notes can't be written, the number in them stands: the two must always agree.
+async function ownRef(db, ids, guess, notesFor) {
+  const own = formatOrderRef(Math.min(...ids));
+  if (own === guess) return guess;
+  const { data, error } = await db.from("Orders").update({ notes: notesFor(own) }).in("id", ids).select("id");
+  if (!error && data?.length === ids.length) return own;
+  console.error("store order: couldn't write the order's own number:", error?.message || `${data?.length ?? 0} of ${ids.length} rows`);
+  return guess;
 }
 
 function invoiceToken(value) {
@@ -625,16 +668,17 @@ export async function opInvoiceApprove(db, body, mail) {
 export async function opTrack(db, body) {
   const email = text(body.email, 254, "email", { required: true }).toLowerCase();
   if (!email.includes("@")) throw new InputError("Invalid email");
-  const { data, error } = await db.from("Orders").select("id,item_title,status,amount,created_at").eq("client_email", email).order("created_at", { ascending: false });
+  const { data, error } = await withEmail(db.from("Orders").select("id,item_title,status,amount,created_at,client_email"), "client_email", email).order("created_at", { ascending: false });
   if (error) throw error;
-  return { orders: data || [] };
+  return { orders: onlyTheirs(data, "client_email", email).map(({ client_email: _email, ...order }) => order) };
 }
 
 export async function opLegacyLogin(db, body) {
   const email = text(body.email, 254, "email", { required: true }).toLowerCase();
   const password = text(body.password, 200, "password", { required: true, trim: false });
-  const { data: rows } = await db.from("Clients").select("id,name,email,password").eq("email", email).limit(1);
-  const client = rows?.[0];
+  const { data: rows } = await withEmail(db.from("Clients").select("id,name,email,password"), "email", email).limit(10);
+  const theirs = onlyTheirs(rows, "email", email);
+  const client = theirs.find(c => c.password) || theirs[0];
   if (!client?.password) return { ok: false };
   const safe = { id: client.id, name: client.name, email: client.email };
   // Passwords saved by "Forgot password?" are scrypt hashes; the admin still saves sha256.
@@ -656,18 +700,20 @@ export async function opBuyer(db, req) {
   if (error || !user?.email) throw new InputError("Sign in required", 401);
   if (!user.email_confirmed_at && !user.confirmed_at) throw new InputError("Email not confirmed", 403);
   const email = user.email.toLowerCase();
+  const cards = () => withEmail(db.from("Clients").select("*"), "email", email).limit(10);
   const [ordersRes, clientRes] = await Promise.all([
-    db.from("Orders").select("*").eq("client_email", email).order("created_at", { ascending: false }),
-    db.from("Clients").select("*").eq("email", email).limit(1),
+    withEmail(db.from("Orders").select("*"), "client_email", email).order("created_at", { ascending: false }),
+    cards(),
   ]);
-  let client = clientRes.data?.[0] || null;
-  if (!client && user.user_metadata?.name) {
+  // Not read: said so (the page can ask again), never an empty list, which would say they bought nothing.
+  if (ordersRes.error) throw ordersRes.error;
+  let client = onlyTheirs(clientRes.data, "email", email)[0] || null;
+  if (!client && !clientRes.error && user.user_metadata?.name) {
     await db.from("Clients").insert([{ name: user.user_metadata.name, email }]);
-    const { data: again } = await db.from("Clients").select("*").eq("email", email).limit(1);
-    client = again?.[0] || null;
+    client = onlyTheirs((await cards()).data, "email", email)[0] || null;
   }
   if (client) delete client.password;
-  return { orders: ordersRes.data || [], client };
+  return { orders: onlyTheirs(ordersRes.data, "client_email", email), client };
 }
 
 export const STORE_OPS = {
@@ -683,6 +729,7 @@ export const STORE_OPS = {
   "collectors": (db, req) => opCollectors(db, req.body || {}),
   "request": (db, req, mail) => opRequest(db, req.body || {}, mail),
   "next-ref": (db) => opNextRef(db),
+  "cart-check": (db, req) => opCartCheck(db, req.body || {}),
   "coupon": (db, req) => opCoupon(db, req.body || {}),
   "order": (db, req, mail) => opOrder(db, req.body || {}, mail),
   "invoice": (db, req) => opInvoice(db, req.body || {}),

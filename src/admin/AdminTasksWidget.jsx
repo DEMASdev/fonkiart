@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { ADMIN_TASKS } from "../constants";
+import { keep, keptJson } from "../lib/keep";
 
 export default function AdminTasksWidget({ goToTab, goToSettings }) {
-  const [done, setDone] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("fonkiart-admin-tasks") || "{}"); } catch { return {}; }
-  });
+  const [done, setDone] = useState(() => keptJson("fonkiart-admin-tasks", {}));
   const [tooltip, setTooltip] = useState(null);
   // Done tasks are hidden (Andy, 2026-11-17: "whatever was marked as done remove from appearing if not
   // it's noise"). "Show done" brings them back, so a mis-tap can still be unticked.
@@ -13,7 +12,7 @@ export default function AdminTasksWidget({ goToTab, goToSettings }) {
   const toggle = (id) => {
     const next = { ...done, [id]: !done[id] };
     setDone(next);
-    localStorage.setItem("fonkiart-admin-tasks", JSON.stringify(next));
+    keep.set("fonkiart-admin-tasks", JSON.stringify(next));
     // The last done task was unticked: the "Show done" link goes away, so its mode ends with it.
     // Otherwise the next task ticked would stay on the list.
     if (!ADMIN_TASKS.some(t => next[t.id])) setShowDone(false);

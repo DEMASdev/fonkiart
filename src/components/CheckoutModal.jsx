@@ -19,6 +19,22 @@ const GONE = "This checkout had to start over. Your details are still filled in:
 // The card payment didn't open, for a reason the buyer can't act on: try again, or pay another way.
 const CARD_DIDNT_OPEN = "The card payment couldn't open right now. Please try again in a moment, or choose another way to pay.";
 
+// Asked just before the buyer is told how much to send (Zelle, Venmo, Cash App): the server has this
+// long to answer; out of reach, the checkout goes on as it stands.
+const CHECK_MS = 8000;
+const inTime = (answer) => {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error("No answer in time")), CHECK_MS); });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+};
+
+// What the server said about these pieces (op "cart-check"): { key, prices, sold, sizes }. Prices only
+// when each is a real one; an older server, which says none, changes nothing.
+function shopSaid(r, key, count) {
+  const prices = Array.isArray(r?.prices) && r.prices.length === count && r.prices.every(p => Number(p) > 0) ? r.prices.map(Number) : null;
+  return { key, prices, sold: Array.isArray(r?.sold) ? r.sold.filter(s => s?.line) : [], sizes: r?.sizes };
+}
+
 // The amounts the server gave a saved order, for the cart's pieces in their own order: each of the
 // order's lines once (two copies of a print can differ by a dollar, a coupon's dollars being split).
 function savedAmounts(order, items) {
@@ -89,10 +105,30 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const closed = useRef(false);
   useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
 
-  // Predict the next sequential order number (Orders.id is auto-incrementing).
+  // What the shop says about these pieces right now (op "cart-check"): { key, prices, sold }. A cart
+  // keeps each piece as it was when it went in, so until the server has said (or when it can't), the
+  // amounts are the cart's own; then they are the shop's, as the order will keep them.
+  const [shop, setShop] = useState(null);
+  const [couponOff, setCouponOff] = useState(false); // a coupon applied before that no longer counts, taken off
+  const [looking, setLooking] = useState(false);     // asked again, as Continue was tapped
+  const look = useRef(0);                            // only the latest of those may move the step
+  const pieces = JSON.stringify(items.map(i => ({ title: i.title })));
+  const askShop = async (coupon) => {
+    const said = shopSaid(await storeCall("cart-check", { items: JSON.parse(pieces), ...coupon }), pieces, items.length);
+    setShop(said);
+    return said;
+  };
+  // As it opens, and whenever the cart's pieces change. Not with a saved order: that one's amounts are
+  // the server's already.
   useEffect(() => {
-    storeCall("next-ref").then(r => setOrderRef(r.ref)).catch(e => console.warn("Order ref:", e));
-  }, []);
+    if (savedAtOpen) return undefined;
+    let gone = false;
+    const asked = JSON.parse(pieces);
+    storeCall("cart-check", { items: asked })
+      .then((r) => { if (!gone) setShop(shopSaid(r, pieces, asked.length)); })
+      .catch(e => console.warn("Cart check:", e));
+    return () => { gone = true; };
+  }, [pieces, savedAtOpen]);
   // Which of Stripe's ways the server can open right now: a row shows only for a way it can open.
   // A way already chosen that it can't open is un-chosen (it says so long before step 2).
   useEffect(() => {
@@ -113,7 +149,15 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const couponOn = couponStatus === "valid"; // this checkout's coupon, or the saved order's own (kept)
   // Each piece's amount, what they add up to, and what the coupon takes off: the server works them
   // out with the same sums (src/lib/couponSize.js), so what is shown here is what is charged.
-  const prices = items.map(itemPrice);
+  const kept = items.map(itemPrice);
+  const told = !saved && shop?.key === pieces ? shop : null;
+  const prices = told?.prices ?? kept;
+  // Said once, calmly, above the step: a price changed since the piece went in the cart, or a piece sold.
+  const newPrices = items.flatMap((i, n) => kept[n] > 0 && kept[n] !== prices[n] ? [`“${i.title}” is ${moneyWords(prices[n])} now`] : []);
+  const soldNow = told ? told.sold.map(s => s.line) : [];
+  const news = saved ? [] : [...soldNow,
+    ...(newPrices.length ? [`A price changed since you filled your cart: ${newPrices.join(", and ")}.`] : []),
+    ...(couponOff ? ["Your coupon can't be used for this order any more, so it's been taken off."] : [])];
   const basePrice = couponPrices(prices, []).total;
   const cut = couponPrices(prices, couponOn ? sizesOf(sizes, discount) : []);
   const itemsLabel = items.length === 1 ? items[0].title : `${items.length} items`;
@@ -137,6 +181,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const memo = items.length === 1 ? items[0].title : `${items[0]?.title} + ${items.length - 1} more`;
 
   // The steps ask one thing each: 1, where to send it; 2, how to pay; 3, the payment.
+  const backToDetails = () => { stopLooking(); setCheckoutError(""); setStep(1); };
   const detailsMissing = () => !fullName ? "Please enter your first and last name."
     : !customer.email.includes("@") ? "Please enter a valid email address." : "";
   const continueDetails = () => {
@@ -150,12 +195,29 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     const missing = detailsMissing();
     if (missing) { setCheckoutError(missing); setStep(1); return; }
     setCheckoutError(""); setRefused("");
-    setStep(3);
     // Card, Klarna or a bank transfer: Stripe's form opens at once, with no page in between (Andy:
     // "jumps into another useless page ... instead of just going into the CC page"). The buyer sees
-    // "Opening the secure card form…" (or "payment form…"), then the form.
-    if (isStripe(method)) startCard();
+    // "Opening the secure card form…" (or "payment form…"), then the form. The server prices it then.
+    if (isStripe(method)) { setStep(3); startCard(); return; }
+    if (saved) setStep(3); // its amounts are the server's
+    else sendByHand();
   };
+  // Zelle, Venmo, Cash App: step 3 says how much to send, and the money then moves where the shop can't
+  // stop it. So the shop is asked once more: a piece sold since is said here, and a price or a coupon
+  // that changed shows as it is now. Out of reach, it goes on as it stands: the server checks the order
+  // all the same, and tells Fonkiart (storeOps.js opOrder).
+  const sendByHand = async () => {
+    const mine = look.current += 1;
+    setLooking(true);
+    const coupon = couponOn ? { couponCode: couponCode.trim().toUpperCase(), email: customer.email.trim() } : {};
+    const now = await inTime(askShop(coupon)).catch((e) => { console.warn("Cart check:", e); return null; });
+    if (mine !== look.current || closed.current || over.current) return; // gone back, or closed, meanwhile
+    setLooking(false);
+    if (now && couponOn && now.sizes === null) { setCouponStatus(null); setCouponCode(""); setSizes(null); setCouponOff(true); }
+    else if (now && couponOn && now.sizes) setSizes(now.sizes);
+    if (!now?.sold.length) setStep(3);
+  };
+  const stopLooking = () => { look.current += 1; setLooking(false); };
 
   const applyCoupon = async () => {
     const code = couponCode.trim().toUpperCase();
@@ -164,28 +226,32 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     setCouponStatus("checking");
     try {
       const { status, sizes: gives } = await storeCall("coupon", { code, email: customer.email });
-      setSizes(gives ?? null);
+      setSizes(gives ?? null); setCouponOff(false);
       // A card payment already started for this cart: its price is the server's, set then, and
       // a coupon can't change it now. Said plainly, and nothing is taken off. (savedNow: it may have
       // been saved while the coupon was asked about.)
       setCouponStatus(savedNow.current && status === "valid" ? "too-late" : status);
-    } catch { setCouponStatus("invalid"); }
+    } catch (e) {
+      // Only the server's own word is "not found". Out of reach, nothing is known about the code.
+      console.warn("Coupon:", e);
+      setCouponStatus(e.status === 400 ? "invalid" : "unchecked");
+    }
   };
 
   // The order as the checkout sends it. For a card payment the server prices every piece itself.
   const orderPayload = () => ({
     customer,
-    orderRef,
     total: cut.total,
     couponCode: couponStatus === "valid" ? couponCode.trim().toUpperCase() : "",
     items: items.map((i, n) => ({ title: i.title, amount: cut.amounts[n] })),
   });
 
-  // The server saves the order, marks the coupon used and sends both emails.
+  // The server saves the order (and gives it its number), marks the coupon used and sends both emails.
   // Returns false if it could not be reached.
   const saveOrder = async () => {
     try {
-      await storeCall("order", orderPayload());
+      const { ref } = await storeCall("order", orderPayload());
+      setOrderRef(ref || "");
       return true;
     } catch (e) {
       console.warn("Order:", e);
@@ -213,7 +279,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     try {
       if (!was) {
         if (await saveOrder()) finish();
-        else if (!mine.left) setCheckoutError(`We couldn't save your order. Please email ${BREVO_SENDER || "us"} with your order number ${orderRef}.`);
+        else if (!mine.left) setCheckoutError(`We couldn't save your order just now. Please tap the button again in a moment, or email ${BREVO_SENDER || "us"} and we'll finish it for you.`);
         return;
       }
       const out = await storeCall("cart-other", { ...cardOrderBody(keepTyped(), items), customer, method });
@@ -377,7 +443,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const stepBack = useEffectEvent(() => {
     if (!done && cardCheck === "checking") return true; // a moment: the payment is being confirmed
     if (!done && !cardCheck && step === 3) { leavePayment(); return true; }
-    if (!done && !cardCheck && step === 2) { setCheckoutError(""); setStep(1); return true; }
+    if (!done && !cardCheck && step === 2) { backToDetails(); return true; }
     onClose();
     return false;
   });
@@ -565,6 +631,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
         <div ref={stepsBox} className={`checkout-steps${stepsH ? " is-measured" : ""}`} style={stepsH ? { "--steps-h": `${stepsH}px` } : undefined}>
           <p className="checkout-eyebrow">Purchase · Step {step} of 3</p>
           {wayBack}
+          {news.map(line => <p key={line} className="pay-calm" role="status">{line}</p>)}
           {step === 1 && (
             <>
               {fullPage && <button type="button" className="tap checkout-back" onClick={onClose}>← Back to Cart</button>}
@@ -600,6 +667,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
                 {/* A started card payment's own coupon: its saving is in the server's prices beside it, so no sum is made here. */}
                 {couponOn                     && <p style={{fontSize:16,color:"var(--ok)",marginTop:6}}>✓ {offInDollars ? `${offWords} applied` : `${offAmount} discount applied`}{saved ? null : <> — you save {moneyWords(cut.off)}</>}</p>}
                 {couponStatus==="too-late"    && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>A coupon can&apos;t be added now: the card payment already started at this price. Please contact Fonkiart to use it.</p>}
+                {couponStatus==="unchecked"   && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>We couldn&apos;t check that code just now. Please try again in a moment.</p>}
                 {couponStatus==="invalid"     && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>Code not found. Check the spelling and try again.</p>}
                 {couponStatus==="used"        && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>This coupon has already been used.</p>}
                 {couponStatus==="need-email"  && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>Enter your email address first, then apply the coupon.</p>}
@@ -612,11 +680,11 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
 
           {step === 2 && (
             <>
-              <button type="button" className="tap checkout-back" onClick={() => { setCheckoutError(""); setStep(1); }}>← Back</button>
+              <button type="button" className="tap checkout-back" onClick={backToDetails}>← Back</button>
               <h2 className="checkout-q">How would you like to pay?</h2>
               {refused && <p className="pay-calm" role="status">{refused}</p>}
-              <PayRows rows={rows} value={method} onChoose={(id) => { setMethod(id); if (isStripe(id)) stripeJsReady(); }} />
-              <button className="confirm-btn checkout-go" style={{ background:canNext?"var(--gold)":"var(--border)" }} onClick={handleContinue}>Continue →</button>
+              <PayRows rows={rows} value={method} onChoose={(id) => { stopLooking(); setMethod(id); if (isStripe(id)) stripeJsReady(); }} />
+              <button className="confirm-btn checkout-go" style={{ background:canNext?"var(--gold)":"var(--border)" }} onClick={handleContinue} disabled={looking}>{looking ? "One moment…" : "Continue →"}</button>
               {checkoutError && <p style={{ fontSize:16, color:"#c0392b", marginTop:8, textAlign:"center" }}>{checkoutError}</p>}
             </>
           )}

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { adminLogin, adminVerify, adminLogout, adminHasToken, requestAdminReset } from "../lib/adminAuth";
+import { keep } from "../lib/keep";
 import PasswordInput from "../components/PasswordInput";
 import AdminPanel from "./AdminPanel";
 import { mouseHover } from "../utils/hover";
@@ -29,7 +30,7 @@ export default function AdminPage({ data, updateData, addArtwork, editArtwork, d
     const ok = await adminLogin(pw);
     setLoggingIn(false);
     if (ok) setAuthed(true);
-    else setErr("Incorrect password");
+    else setErr(ok === null ? "We couldn't check the password just now. Please check your internet and try again." : "Incorrect password");
   };
 
   // If we got here via the auto-login shortcut, BuyerAuthModal already
@@ -41,7 +42,7 @@ export default function AdminPage({ data, updateData, addArtwork, editArtwork, d
 
   // Re-check the stored token against the server on every visit — a token
   // that's expired, forged, or left over from a rotated password fails
-  // here even though it's still sitting in localStorage.
+  // here even though it's still kept in this browser.
   useEffect(() => {
     let cancelled = false;
     adminVerify().then(valid => {
@@ -95,5 +96,5 @@ export default function AdminPage({ data, updateData, addArtwork, editArtwork, d
   );
 
   return <AdminPanel data={data} updateData={updateData} addArtwork={addArtwork} editArtwork={editArtwork} deleteArtwork={deleteArtwork} patchArtwork={patchArtwork} loadArtworks={loadArtworks} onBack={onBack} onViewRoom={onViewRoom} tab={tab} setTab={setTab}
-    onLogout={() => { adminLogout(); localStorage.removeItem("fonkiart-admin-tab"); localStorage.setItem("fonkiart-page","home"); setTab("dashboard"); setAuthed(false); setPw(""); onBack(); }} />;
+    onLogout={() => { adminLogout(); keep.remove("fonkiart-admin-tab"); keep.set("fonkiart-page","home"); setTab("dashboard"); setAuthed(false); setPw(""); onBack(); }} />;
 }

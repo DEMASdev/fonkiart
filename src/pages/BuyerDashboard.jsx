@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { storeCall } from "../lib/store";
 import { ORDER_STATUSES, statusLook } from "../lib/orderStatus";
+import LoadAgain from "../components/LoadAgain";
 
 // Where an order is: a dot for every step of the shared list (lib/orderStatus.js), lit through the
 // order's own step, and each step's word at its dot. On a narrow card the words take turns above and
@@ -45,18 +46,23 @@ export default function BuyerDashboard({ user, onLogout, onBack }) {
   const [orders, setOrders] = useState([]);
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false); // not loaded: said so, never "No orders yet"
+  const [tries, setTries] = useState(0);
 
   const firstName = user?.user_metadata?.name?.split(" ")[0] || user?.email?.split("@")[0] || "there";
 
   // The server checks the signed-in buyer, returns only their orders and profile,
   // and creates the profile row on first login after signup.
   useEffect(() => {
-    if (!user?.email) return;
+    if (!user?.email) return undefined;
+    let gone = false;
     storeCall("buyer", {}, { signedIn: true })
-      .then(r => { setOrders(r.orders || []); setClient(r.client || null); })
-      .catch(e => console.warn("Account load:", e))
-      .finally(() => setLoading(false));
-  }, [user]);
+      .then(r => { if (!gone) { setOrders(r.orders || []); setClient(r.client || null); setFailed(false); } })
+      .catch(e => { console.warn("Account load:", e); if (!gone) setFailed(true); })
+      .finally(() => { if (!gone) setLoading(false); });
+    return () => { gone = true; };
+  }, [user, tries]);
+  const again = () => { setLoading(true); setTries(n => n + 1); };
 
   return (
     <div style={{ minHeight:"100vh", background:"var(--cream)", fontFamily:"'DM Sans',sans-serif" }}>
@@ -93,6 +99,8 @@ export default function BuyerDashboard({ user, onLogout, onBack }) {
 
             {loading ? (
               <p style={{ color:"var(--muted)", fontSize:17 }}>Loading…</p>
+            ) : failed && orders.length === 0 ? (
+              <LoadAgain what="your orders" onAgain={again} />
             ) : orders.length === 0 ? (
               <div style={{ textAlign:"center", padding:"64px 0", background:"#fff", border:"1px solid var(--border)" }}>
                 <div style={{ fontSize:40, marginBottom:16 }}>🎨</div>

@@ -25,7 +25,7 @@ export function invoiceEmail({ invNum, invDate, firstName, itemTitle, notes, due
     + row("Artwork / Item", esc(itemTitle), 18)
     + (notes ? row("Notes", esc(notes)) : "")
     + (dueDate ? row("Due Date", esc(dueDate)) : "")
-    + `<tr><td style="padding:14px 0 0;font-size:17px;font-weight:bold;color:${C.ink};">Total Due</td><td style="padding:14px 0 0;font-family:Georgia,serif;font-size:27px;font-weight:bold;color:${C.gold};text-align:right;">$${money(amount)}</td></tr></table>`
+    + `<tr><td style="padding:14px 0 0;font-size:17px;font-weight:bold;color:${C.ink};">Total Due</td><td style="padding:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:25px;font-weight:bold;color:${C.gold};text-align:right;">$${money(amount)}</td></tr></table>`
     + small("You pay after you confirm. The ways to pay show on the invoice page.")
     + button(link, "Review &amp; Confirm →")
     + small(`Questions? Reply to this email or contact us at ${contact(sender)}.`);

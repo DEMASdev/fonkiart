@@ -23,6 +23,7 @@ function fakeDb(tables = {}) {
       insert(rows) { op = "insert"; payload = rows; return b; },
       upsert(v) { op = "upsert"; payload = v; return b; },
       eq(k, v) { filters.push([k, v]); return b; },
+      ilike(k, v) { filters.push([k, v.replace(/\\/g, "")]); return b; }, // (no wild card in these emails)
       order() { return b; },
       limit(n) { lim = n; return b; },
       maybeSingle() { single = true; return b; },
@@ -193,8 +194,9 @@ const order = (over = {}) => ({
 });
 
 test("the checkout puts the address on every order it saves; the notes stay exactly as before", async () => {
-  const db = fakeDb({ Settings: [{ id: 1, couponDiscount: 15 }], Orders: [], Clients: [] });
-  assert.deepEqual(await opOrder(db, order(), mailbox()), { ok: true, saved: true });
+  const Artworks = [{ id: 1, title: "Ocean", price: 510, isSold: false }, { id: 2, title: "Palms", price: 200, isSold: false }];
+  const db = fakeDb({ Settings: [{ id: 1, couponDiscount: 15 }], Orders: [], Clients: [], Artworks });
+  assert.deepEqual(await opOrder(db, order(), mailbox()), { ok: true, saved: true, ref: "FA-1720" });
   assert.equal(db.tables.Orders.length, 2);
   for (const row of db.tables.Orders) {
     assert.deepEqual(Object.fromEntries(SHIP_COLUMNS.map(c => [c, row[c]])),
@@ -203,7 +205,7 @@ test("the checkout puts the address on every order it saves; the notes stay exac
     assert.equal(hasShipAddress(row), true);
   }
   // No address typed (it's optional at the checkout): only the name, and the invoice page will ask.
-  const bare = fakeDb({ Orders: [], Clients: [] });
+  const bare = fakeDb({ Orders: [], Clients: [], Artworks });
   await opOrder(bare, order({ customer: { firstName: "Jane", lastName: "Smith", email: "jane@x.co", phone: "305 555 0100" } }), mailbox());
   const row = bare.tables.Orders[0];
   assert.deepEqual(Object.fromEntries(SHIP_COLUMNS.map(c => [c, row[c]])),

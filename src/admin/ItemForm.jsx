@@ -2,11 +2,13 @@ import { useState, useEffect, useRef } from "react";
 import { adminDb as supabase } from "../lib/adminDb";
 import { mouseHover } from "../utils/hover";
 import Pic from "../components/Pic";
+import { useOnce } from "../lib/useOnce";
 export default function ItemForm({ data, updateData, addArtwork, editArtwork, editItem, setEditItem }) {
   const blank = { title:"", description:"", medium:"", dimensions:"", category:data.categories[0]||"", price:"", salePrice:"", images:[], image:"", isNew:false, isSold:false, isChildren:false, isCollectorsOnly:false, isEarlyAccess:false, stripeLink:"" };
   const [form, setForm] = useState(blank);
   const [status, setStatus] = useState("");
   const [uploading, setUploading] = useState(false);
+  const once = useOnce();
   const [newCatInput, setNewCatInput] = useState("");
   const [previewImg, setPreviewImg] = useState(null);
   const multiFileRef = useRef();
@@ -51,15 +53,18 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
     });
   };
 
-  const handleSave = async () => {
+  const handleSave = () => once(async () => {
     if (!form.title || form.images.length === 0) { setStatus("warn"); return; }
     setStatus("saving");
     const entry = { ...form, image: form.images[0]||"", images: form.images, id: editItem ? editItem.id : Date.now().toString() };
-    if (editItem) { await editArtwork(editItem.id, entry); }
-    else { await addArtwork(entry); }
+    // Saved is said only when it was; if not, everything typed stays in the form.
+    try {
+      if (editItem) { await editArtwork(editItem.id, entry); }
+      else { await addArtwork(entry); }
+    } catch (e) { console.error("Artwork save:", e); setStatus("save-error"); return; }
     setForm(blank); setEditItem(null);
     setStatus("ok"); setTimeout(() => setStatus(""), 3000);
-  };
+  });
 
   const f = (k,v) => setForm(fm => ({ ...fm,[k]:v }));
 
@@ -69,6 +74,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
       {status==="ok"           && <div className="ok-msg">✓ {editItem?"Updated":"Added to gallery"}!</div>}
       {status==="warn"         && <div className="warn-msg">⚠ Title and at least one photo are required.</div>}
       {status==="saving"       && <div className="warn-msg" style={{background:"#f0f8ff",borderColor:"#b0d4f0",color:"#1a4a7a"}}>Saving…</div>}
+      {status==="save-error"   && <div className="warn-msg" role="alert">⚠ That wasn&apos;t saved. Everything you typed is still here: please try again.</div>}
       {status==="upload-error" && <div className="warn-msg">⚠ Upload failed. Check that the "artworks" bucket is public in Supabase Storage.</div>}
 
       {previewImg && (

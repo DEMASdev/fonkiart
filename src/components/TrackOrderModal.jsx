@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { storeCall } from "../lib/store";
+import { useOnce } from "../lib/useOnce";
 import { statusLook } from "../lib/orderStatus";
 
 export default function TrackOrderModal({ onClose }) {
@@ -8,15 +9,16 @@ export default function TrackOrderModal({ onClose }) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
 
-  const searchOrders = async () => {
+  const once = useOnce();
+  const searchOrders = () => once(async () => {
     if (!email || !email.includes("@")) { setErr("Enter a valid email."); return; }
     setLoading(true); setErr(""); setOrders(null);
     try {
       const r = await storeCall("track", { email });
       setOrders(r.orders || []);
-    } catch { setErr("Could not load orders."); }
+    } catch { setErr("We couldn't look that up just now. Please try again."); }
     setLoading(false);
-  };
+  });
 
   return (
     <div className="modal-bg" onClick={onClose}>

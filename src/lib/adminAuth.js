@@ -2,8 +2,11 @@
 // browser bundle — /api/admin-login checks it server-side (see that file)
 // and hands back a signed, time-limited token that we just store and relay.
 
+import { keep } from "./keep.js";
+
 const TOKEN_KEY = "fonkiart-admin-authed";
 
+// true, false (not the password), or null: it couldn't be asked.
 export async function adminLogin(password) {
   try {
     const res = await fetch("/api/admin-login", {
@@ -12,24 +15,24 @@ export async function adminLogin(password) {
       body: JSON.stringify({ password }),
     });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok || !body.ok) return false;
-    localStorage.setItem(TOKEN_KEY, body.token);
+    if (!res.ok || !body.ok) return res.status >= 500 ? null : false;
+    keep.set(TOKEN_KEY, body.token);
     return true;
   } catch {
-    return false;
+    return null;
   }
 }
 
 // Re-checks the stored token against the server. A token that's expired,
 // forged, or left over from a rotated password fails here even though it's
-// still sitting in localStorage.
+// still kept in this browser.
 export async function adminVerify() {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = keep.get(TOKEN_KEY);
   if (!token) return false;
   try {
     const res = await fetch(`/api/admin-verify?token=${encodeURIComponent(token)}`);
     const body = await res.json().catch(() => ({}));
-    if (!body.valid) localStorage.removeItem(TOKEN_KEY);
+    if (!body.valid) keep.remove(TOKEN_KEY);
     return !!body.valid;
   } catch {
     return false; // network hiccup: don't trust a token we couldn't verify
@@ -56,17 +59,17 @@ export async function setAdminPassword(token, password) {
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.token) throw new Error(body.error || "Couldn't save the new password. Try again.");
-  localStorage.setItem(TOKEN_KEY, body.token);
+  keep.set(TOKEN_KEY, body.token);
 }
 
 export function adminHasToken() {
-  return !!localStorage.getItem(TOKEN_KEY);
+  return !!keep.get(TOKEN_KEY);
 }
 
 export function adminTokenValue() {
-  return localStorage.getItem(TOKEN_KEY) || "";
+  return keep.get(TOKEN_KEY) || "";
 }
 
 export function adminLogout() {
-  localStorage.removeItem(TOKEN_KEY);
+  keep.remove(TOKEN_KEY);
 }

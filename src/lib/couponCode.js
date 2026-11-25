@@ -1,24 +1,24 @@
 // The size of a coupon code in an email (the welcome coupon, the ones sent from Admin -> Orders and
 // Leads: api/_lib/emails.js codeBox).
-// The code is on ONE line (Andy, 2026-11-01: "make it fit in 1 line plz"), in Georgia bold at 31px
-// with 1px between letters. A code of wide letters (W, M, H...) is wider than that at 31px on a
-// 375px phone, and pushed the whole email past the screen's edge, so it scrolled sideways
-// (measured 2026-11-22 in Chrome: about 1 code in 6, by 3 to 57px). So each code gets the biggest
-// size up to 31px at which it still fits there, worked out from Georgia bold's own letter widths:
-// about 7 codes in 10 keep 31px, most of the rest are 1 to 3px smaller, all on one line.
+// The code is on ONE line (Andy, 2026-11-01: "make it fit in 1 line plz"), in Arial bold at 31px with
+// 1px between letters. Arial, not Georgia: Georgia's numbers are the old kind, some small and some
+// hanging below the line, so a code was hard to read and to type. Each code gets the biggest size up to
+// 31px at which it fits a 375px phone, worked out from Arial bold's own letter widths; only codes of
+// many wide letters (W) come out smaller. In Georgia bold, wider, about 3 codes in 10 did (and before
+// 2026-11-22 they pushed the whole email past the screen's edge).
 export const CODE_PX = 31;
 const SMALLEST_PX = 20;
 // The code's room on a 375px phone, in px: it starts to push the email sideways a little past 274
 // (measured), and 2px are kept to spare for the phone's own drawing of the letters.
 const ROOM_PX = 272;
-// Georgia bold's width of each letter, in em, read from the font file (its hmtx table); anything
-// else counts as wide as W, its widest letter.
+// Arial bold's width of each letter, in em, read from the font file (its hmtx table); the numbers as wide
+// as Roboto bold's, the widest of the faces a phone may use instead. Anything else counts as wide as W.
 const EM = {
-  A: 0.7583, B: 0.7573, C: 0.7153, D: 0.834, E: 0.7212, F: 0.6714, G: 0.8071, H: 0.9131, I: 0.4458,
-  J: 0.5952, K: 0.8169, L: 0.6855, M: 1.0234, N: 0.8394, O: 0.8198, P: 0.7012, Q: 0.8198, R: 0.7974,
-  S: 0.6489, T: 0.6841, U: 0.8335, V: 0.7622, W: 1.1265, X: 0.8086, Y: 0.7319, Z: 0.6895,
-  0: 0.7012, 1: 0.4897, 2: 0.6265, 3: 0.6245, 4: 0.6494, 5: 0.5991, 6: 0.6479, 7: 0.5542, 8: 0.6763,
-  9: 0.6479, "-": 0.3789,
+  A: 0.7222, B: 0.7222, C: 0.7222, D: 0.7222, E: 0.667, F: 0.6108, G: 0.7778, H: 0.7222, I: 0.2778,
+  J: 0.5562, K: 0.7222, L: 0.6108, M: 0.876, N: 0.7222, O: 0.7778, P: 0.667, Q: 0.7778, R: 0.7222,
+  S: 0.667, T: 0.6108, U: 0.7222, V: 0.667, W: 0.9438, X: 0.667, Y: 0.667, Z: 0.6108,
+  0: 0.576, 1: 0.576, 2: 0.576, 3: 0.576, 4: 0.576, 5: 0.576, 6: 0.576, 7: 0.576, 8: 0.576,
+  9: 0.576, "-": 0.4,
 };
 const WIDEST = EM.W;
 

@@ -2,6 +2,7 @@ import { InputError } from "./errors.js";
 import { bearer } from "./adminToken.js";
 import { artPrice } from "./artworks.js";
 import { goodPass } from "./cartPass.js";
+import { withEmail } from "./sameEmail.js";
 // The same rule as Admin -> Orders "Didn't finish paying", imported, never copied.
 import { unfinishedCard, unfinishedThisWeek } from "../../src/lib/orderRow.js";
 
@@ -157,8 +158,7 @@ export async function opRememberCart(db, req, now = new Date()) {
 // What this person has ordered since their cart was saved, by title: theirs already, so it doesn't
 // come back to their cart. A card checkout they didn't finish paying bought nothing.
 async function orderedSince(db, email, at) {
-  const like = email.replace(/[\\%_]/g, "\\$&"); // any capitals, and nothing but this email
-  const { data, error } = await db.from("Orders").select("client_email,item_title,status,notes,created_at").ilike("client_email", like);
+  const { data, error } = await withEmail(db.from("Orders").select("client_email,item_title,status,notes,created_at"), "client_email", email);
   if (error) throw error;
   return new Set((data || []).filter(o => lower(o.client_email) === email && when(o.created_at) >= when(at) && !unfinishedCard(o))
     .map(o => o.item_title).filter(Boolean));

@@ -40,6 +40,7 @@ const Room = await load("pages/CollectorsRoomPage.jsx", {
   "../components/CheckoutModal": { default: function CheckoutModal() { return null; } },
   "../utils/hover": { mouseHover: () => ({}) },
   "../components/Pic": { default: function Pic() { return null; } },
+  "../components/LoadAgain": { default: function LoadAgain() { return null; } },
 });
 const textOf = (n) => n == null || typeof n === "boolean" ? "" : typeof n === "string" || typeof n === "number" ? String(n)
   : Array.isArray(n) ? n.map(textOf).join("") : typeof n.type === "function" ? "" : textOf(n.props.children);
@@ -85,19 +86,18 @@ test("App: the Admin Panel's 🔑 Collectors Room remembers it was opened from A
 
 test("App: where the room was opened from is kept beside the page (a reload in the room still knows), and signing in sets it afresh", () => {
   one(/const ROOM_FROM = "fonkiart-room-from";/, "the key it is kept under");
-  one(/useState\(\(\) => localStorage\.getItem\(ROOM_FROM\) \|\| ""\)/, "read back on load");
-  one(/const setRoomFrom = \(from\) => \{ localStorage\.setItem\(ROOM_FROM, from\); setRoomFromState\(from\); \};/, "kept when set");
+  one(/useState\(\(\) => keep\.get\(ROOM_FROM\) \|\| ""\)/, "read back on load");
+  one(/const setRoomFrom = \(from\) => \{ keep\.set\(ROOM_FROM, from\); setRoomFromState\(from\); \};/, "kept when set");
   // Signing in moves the page to the room: from Admin it is "admin", from the site "". Already in
   // the room (a token refresh, a reload), it is left as it is.
-  const land = one(/const land = \(u\) => \{[\s\S]*?\n {4}\};/, "the sign-in route");
-  assert.match(land, /if \(pageRef\.current !== "collectors-room"\) \{\s*const from = pageRef\.current === "admin" \? "admin" : "";\s*localStorage\.setItem\(ROOM_FROM, from\); setRoomFromState\(from\);/);
-  assert.match(land, /setPage\("collectors-room"\);/);
-  assert.equal((app.match(/land\(u\);/g) || []).length, 2, "both sign-in paths (the session on load, and every change) go through it");
+  const heard = one(/const heard = \(u\) => \{[\s\S]*?\n {4}\};/, "the sign-in route");
+  assert.match(heard, /if \(to === "collectors-room" && pageRef\.current !== to\) setRoomFrom\(pageRef\.current === "admin" \? "admin" : ""\);\s*setPage\(to\);/);
+  assert.equal((app.match(/heard\(session\?\.user \|\| null\)/g) || []).length, 2, "both sign-in paths (the session on load, and every change) go through it");
   assert.doesNotMatch(app, /: "collectors-room"\);/, "no sign-in path into the room that skips it");
 });
 
 test("App: AdminPanel picks its tab from App's own (tab / setTab), so 'orders' set by the way back is the tab it opens on; its default is unchanged", () => {
-  one(/const \[adminTab, setAdminTabState\] = useState\(\(\) => localStorage\.getItem\("fonkiart-admin-tab"\) \|\| "dashboard"\);/, "Admin's tab, default Dashboard");
+  one(/const \[adminTab, setAdminTabState\] = useState\(\(\) => keep\.get\("fonkiart-admin-tab"\) \|\| "dashboard"\);/, "Admin's tab, default Dashboard");
   assert.match(app, /<AdminPage [^\n]*tab=\{adminTab\} setTab=\{setAdminTab\}/);
   assert.match(read("src/admin/AdminPage.jsx"), /<AdminPanel [^\n]*tab=\{tab\} setTab=\{setTab\}/);
   assert.match(read("src/admin/AdminPanel.jsx"), /className=\{`admin-tab\$\{tab==="orders"\?" active":""\}`\}/, "the Orders tab lights up when tab is 'orders'");

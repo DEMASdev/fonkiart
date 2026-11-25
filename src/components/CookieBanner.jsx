@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
+import { keep } from "../lib/keep";
 
 export default function CookieBanner({ onContact }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    if (!localStorage.getItem("fonkiart-cookie-ok")) setVisible(true);
+    if (!keep.get("fonkiart-cookie-ok")) setVisible(true);
   }, []);
   if (!visible) return null;
   return (
@@ -16,7 +17,7 @@ export default function CookieBanner({ onContact }) {
       <button
         className="btn-p"
         style={{ background:"var(--gold)", padding:"10px 22px", fontSize:16, letterSpacing:".1em", whiteSpace:"nowrap", flexShrink:0 }}
-        onClick={() => { localStorage.setItem("fonkiart-cookie-ok","1"); setVisible(false); }}
+        onClick={() => { keep.set("fonkiart-cookie-ok","1"); setVisible(false); }}
       >
         Got it
       </button>

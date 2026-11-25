@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { adminDb as supabase, adminAction } from "../lib/adminDb";
 import ThreadBubble from "../components/ThreadBubble";
+import AskRow from "./AskRow";
 import "../threads.css";
 
 // Requests, phone first: a list of cards; tapping one opens the conversation.
@@ -26,12 +27,14 @@ export default function RequestsTab() {
 
   const patch = (id, fields) => setRequests(list => list.map(r => r.id === id ? { ...r, ...fields } : r));
   const updateStatus = async (id, status) => {
-    await supabase.from("Requests").update({ status }).eq("id", id);
+    const { error } = await supabase.from("Requests").update({ status }).eq("id", id);
+    if (error) { setSetup({ busy: false, note: `The status wasn't saved (${error.message || "unknown error"}). Please try again.` }); return; }
     patch(id, { status });
   };
+  // Asked in the request itself (AskRow): it leaves the list only once the database has deleted it.
   const deleteRequest = async (id) => {
-    if (!window.confirm("Delete this request and its conversation?")) return;
-    await supabase.from("Requests").delete().eq("id", id);
+    const { error } = await supabase.from("Requests").delete().eq("id", id);
+    if (error) throw error;
     setRequests(list => list.filter(r => r.id !== id));
     setOpenId(null);
   };
@@ -85,6 +88,7 @@ function RequestDetail({ request: r, onBack, onStatus, onDelete, onPatch }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState({ ok: false, note: "" });
+  const [asking, setAsking] = useState(false); // "Delete this request …?"
 
   const fetchThread = useCallback(() => adminAction("request-thread", { id: r.id }), [r.id]);
   useEffect(() => {
@@ -121,8 +125,9 @@ function RequestDetail({ request: r, onBack, onStatus, onDelete, onPatch }) {
         <select className="rq-status" value={r.status || "new"} onChange={e => onStatus(r.id, e.target.value)}>
           {STATUS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
         </select>
-        <button className="btn-d" onClick={() => onDelete(r.id)}>Delete</button>
+        <button className="btn-d" onClick={() => setAsking(true)}>Delete</button>
       </div>
+      {asking && <AskRow question="Delete this request and its conversation? This can't be undone." yes="Delete" onYes={() => onDelete(r.id)} onNo={() => setAsking(false)} />}
 
       <div className="rq-thread">
         <ThreadBubble side="theirs" label={`${r.name || "Customer"} · request`} at={r.created_at} body={r.message} />

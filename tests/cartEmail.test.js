@@ -361,13 +361,12 @@ test("Verify my email: an email already on the list is answered as before, with 
   assert.deepEqual([mail.sent.length, db.asked.generateLink.length], [0, 0]);
 });
 
-test("the signed-in buyer lands in My Account, never the Collectors Room; the room is never this link's way in", () => {
-  const app = read("src/App.jsx");
-  const land = app.slice(app.indexOf("const land = (u) =>"), app.indexOf("supabase.auth.getSession()"));
-  assert.ok(land.length > 0, "App.jsx land() is found");
-  const buyer = land.indexOf('if (u.user_metadata?.role === "buyer") { setPage("buyer-dashboard"); return; }');
-  assert.ok(buyer > 0, "a buyer goes to My Account and stops there");
-  assert.ok(buyer < land.indexOf('setPage("collectors-room")'), "before anyone else is sent to the room");
+test("the signed-in buyer lands in My Account, never the Collectors Room; the room is never this link's way in", async () => {
+  const { landing } = await import(new URL("src/lib/landing.js", root).href);
+  const by = (user) => landing({ user, was: undefined, byLink: true, hidden: false, stays: false });
+  assert.equal(by({ id: "u1", user_metadata: { role: "buyer" } }), "buyer-dashboard", "a buyer goes to My Account");
+  assert.equal(by({ id: "u2", user_metadata: {} }), "collectors-room", "control: anyone else, to the room");
+  assert.match(read("src/App.jsx"), /const to = landing\(\{ user: u, was, byLink: BY_SIGN_IN_LINK, hidden: document\.hidden, stays: LINK_PAGES\.has\(pageRef\.current\) \}\);/, "and that is what the site asks");
   // The link is made with role "buyer" only, in one place.
   const link = read("api/_lib/verifyLink.js");
   assert.match(link, /options: \{ data: \{ role: "buyer" \}/);

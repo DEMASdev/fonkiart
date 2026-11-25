@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { storeCall } from "../lib/store";
 import ThreadBubble from "../components/ThreadBubble";
 import Pic from "../components/Pic";
+import LoadAgain from "../components/LoadAgain";
 import "../threads.css";
 
 // fonkiart.com/?thread=<token> — the customer's private copy of their conversation
@@ -28,6 +29,8 @@ export default function ThreadPage({ token, embedded = false, artworks = [] }) {
   const [thread, setThread] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [unread, setUnread] = useState(false); // out of reach: said so, never "invalid or expired"
+  const [tries, setTries] = useState(0);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState({ ok: false, note: "" });
@@ -40,11 +43,16 @@ export default function ThreadPage({ token, embedded = false, artworks = [] }) {
   useEffect(() => {
     let live = true;
     fetchThread()
-      .then(t => { if (live) { setThread(t); lastChange.current = Date.now(); } })
-      .catch(() => { if (live) setNotFound(true); })
+      .then(t => { if (live) { setThread(t); setUnread(false); lastChange.current = Date.now(); } })
+      .catch((e) => {
+        if (!live) return;
+        // Only the shop's own word makes the link a bad one.
+        if (e.status === 404 || e.status === 400) setNotFound(true);
+        else { console.warn("Conversation:", e); setUnread(true); }
+      })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [fetchThread]);
+  }, [fetchThread, tries]);
 
   // Keep it current: check every 15 s while the page is on screen, and at once when
   // the customer comes back to the tab. Hidden tabs don't ask.
@@ -119,6 +127,11 @@ export default function ThreadPage({ token, embedded = false, artworks = [] }) {
     : <div className="invoice-page">{content}</div>;
 
   if (loading) return shell(<p className="rq-muted" style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 20 }}>Loading…</p>);
+  if (unread && !thread) return shell(
+    <div className="invoice-card">
+      <LoadAgain what="your conversation" onAgain={() => { setLoading(true); setTries(n => n + 1); }} />
+    </div>
+  );
   if (notFound) return shell(
     <div className="invoice-card" style={{ textAlign: "center" }}>
       {logo}

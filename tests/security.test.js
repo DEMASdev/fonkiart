@@ -22,7 +22,7 @@ function fakeDb(tables = {}, { user = null, fail = {}, users = [] } = {}) {
   const writes = [];
   function from(table) {
     let op = "select", payload = null, lim = null, single = null;
-    const filters = [];
+    const filters = [], likes = [];
     const b = {
       select() { return b; },
       insert(rows) { op = "insert"; payload = rows; return b; },
@@ -30,13 +30,15 @@ function fakeDb(tables = {}, { user = null, fail = {}, users = [] } = {}) {
       delete() { op = "delete"; return b; },
       upsert(v) { op = "upsert"; payload = v; return b; },
       eq(k, v) { filters.push([k, v]); return b; },
+      // As Postgres does it: "%" any letters, "_" any one, a backslash makes the next one itself; no capitals.
+      ilike(k, v) { likes.push([k, new RegExp(`^${String(v).replace(/\\[\s\S]|[%_]|[^\w]/g, c => c === "%" ? "[\\s\\S]*" : c === "_" ? "[\\s\\S]" : `\\${c.at(-1)}`)}$`, "i")]); return b; },
       order() { return b; },
       limit(n) { lim = n; return b; },
       single() { single = "one"; return b; },
       maybeSingle() { single = "maybe"; return b; },
       then(resolve, reject) { return Promise.resolve().then(run).then(resolve, reject); },
     };
-    const match = (r) => filters.every(([k, v]) => String(r[k]) === String(v));
+    const match = (r) => filters.every(([k, v]) => String(r[k]) === String(v)) && likes.every(([k, re]) => re.test(String(r[k])));
     function run() {
       if (fail[table]) return { data: null, error: fail[table] };
       const rows = (tables[table] ||= []);
@@ -185,7 +187,7 @@ test("order: saves the order, creates the client, marks a valid coupon used, ema
   const db = fakeDb({ Settings: [{ id: 1, couponDiscount: 15 }], Leads: [{ id: 7, email: "jane@x.co", coupon_code: "FK-1111-2222", coupon_used: false }], Orders: [], Clients: [] });
   const mail = mailbox();
   const out = await store.opOrder(db, order(), mail);
-  assert.deepEqual(out, { ok: true, saved: true });
+  assert.deepEqual(out, { ok: true, saved: true, ref: "FA-1720" });
   assert.equal(db.tables.Orders.length, 1);
   assert.equal(db.tables.Orders[0].item_title, "Ocean");
   assert.match(db.tables.Orders[0].notes, /Order Ref: FA-1720 · Jane Smith · 1 Main, Miami, FL, 33101, USA · 15% coupon applied/);

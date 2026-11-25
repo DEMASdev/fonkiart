@@ -4,6 +4,8 @@ import { hashPassword } from "../utils/helpers";
 import PasswordInput from "../components/PasswordInput";
 import PasswordRules from "../components/PasswordRules";
 import { pwRulesMet } from "../lib/pwRules";
+import AskRow from "./AskRow";
+import { useOnce } from "../lib/useOnce";
 export default function ClientsTab() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -11,7 +13,11 @@ export default function ClientsTab() {
   const [adding, setAdding] = useState(false);
   const [editClient, setEditClient] = useState(null);
   const [expandedClientId, setExpandedClientId] = useState(null);
+  const [asking, setAsking] = useState(null);   // the client being asked about: "Delete …?"
+  const [saveErr, setSaveErr] = useState("");
+  const once = useOnce();
   const [clientOrders, setClientOrders] = useState({});
+  const [historyErr, setHistoryErr] = useState({});
   const blank = { name:"", email:"", phone:"", address:"", city:"", state:"", zip:"", country:"", notes:"", password:"" };
   const [form, setForm] = useState(blank);
   const f = (k,v) => setForm(fm=>({...fm,[k]:v}));
@@ -24,7 +30,7 @@ export default function ClientsTab() {
     finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
-  const save = async () => {
+  const save = () => once(async () => {
     if (!form.name||!form.email) return;
     if (form.password && !pwRulesMet(form.password)) return;
     const payload = { ...form };
@@ -33,27 +39,35 @@ export default function ClientsTab() {
     } else if (editClient) {
       delete payload.password; // keep existing hash if field left blank while editing
     }
-    if (editClient) {
-      await supabase.from("Clients").update(payload).eq("id", editClient.id);
-    } else {
-      await supabase.from("Clients").insert([payload]);
-    }
+    // The email as a sign-in has it, so this client and their orders find each other.
+    payload.email = payload.email.trim().toLowerCase();
+    setSaveErr("");
+    const { error } = editClient
+      ? await supabase.from("Clients").update(payload).eq("id", editClient.id)
+      : await supabase.from("Clients").insert([payload]);
+    // The form closes only once it is saved.
+    if (error) { setSaveErr(`That wasn't saved (${error.message || "unknown error"}). Please try again.`); return; }
     setForm(blank); setAdding(false); setEditClient(null); load();
-  };
+  });
   const toggleHistory = async (client) => {
     if (expandedClientId === client.id) { setExpandedClientId(null); return; }
     setExpandedClientId(client.id);
     if (!clientOrders[client.id]) {
-      const { data } = await supabase.from("Orders").select("*").eq("client_email", client.email).order("created_at", { ascending:false });
-      setClientOrders(prev => ({...prev, [client.id]: data || []}));
+      // Theirs in any capitals ("Ana@…" is "ana@…"), and nobody else's.
+      const email = String(client.email || "").trim().toLowerCase();
+      const { data, error } = await supabase.from("Orders").select("*").ilike("client_email", email.replace(/[\\%_]/g, "\\$&")).order("created_at", { ascending:false });
+      setClientOrders(prev => ({...prev, [client.id]: error ? null : (data || []).filter(o => String(o.client_email || "").trim().toLowerCase() === email)}));
+      setHistoryErr(prev => ({...prev, [client.id]: !!error}));
     }
   };
   const startEdit = (c) => { setEditClient(c); setForm({...blank,...c, password:""}); setAdding(true); };
-  const cancelForm = () => { setAdding(false); setEditClient(null); setForm(blank); };
+  const cancelForm = () => { setAdding(false); setEditClient(null); setForm(blank); setSaveErr(""); };
+  // Asked on the row itself (AskRow): they leave the list only once the database has deleted them.
   const deleteClient = async (id) => {
-    if (!window.confirm("Delete this client?")) return;
-    await supabase.from("Clients").delete().eq("id",id);
-    setClients(clients.filter(c=>c.id!==id));
+    const { error } = await supabase.from("Clients").delete().eq("id",id);
+    if (error) throw error;
+    setAsking(null);
+    setClients(list => list.filter(c=>c.id!==id));
   };
   const filtered = clients.filter(c =>
     c.name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -86,6 +100,7 @@ export default function ClientsTab() {
             <button className="btn-p" onClick={save} disabled={!!form.password && !pwRulesMet(form.password)}>{editClient ? "Update Client" : "Save Client"}</button>
             <button className="btn-s" onClick={cancelForm}>Cancel</button>
           </div>
+          {saveErr && <p role="alert" style={{color:"#c0392b",fontSize:16,lineHeight:1.5,marginTop:10}}>{saveErr}</p>}
         </div>
       )}
       <input className="crm-search" placeholder="Search by name or email…" value={search} onChange={e=>setSearch(e.target.value)} />
@@ -108,15 +123,22 @@ export default function ClientsTab() {
                         {expandedClientId===c.id ? "▲ Hide" : "▼ Orders"}
                       </button>
                       <button className="btn-s" style={{padding:"4px 10px"}} onClick={()=>startEdit(c)}>Edit</button>
-                      <button className="btn-d" onClick={()=>deleteClient(c.id)}>Delete</button>
+                      <button className="btn-d" onClick={()=>setAsking(c.id)}>Delete</button>
                     </div>
                   </td>
                 </tr>
+                {asking===c.id && (
+                  <tr className="crm-detail crm-ask"><td colSpan={7}>
+                    <AskRow question={`Delete ${c.name || c.email}? This can't be undone. Their orders stay.`} yes="Delete" onYes={()=>deleteClient(c.id)} onNo={()=>setAsking(null)} />
+                  </td></tr>
+                )}
                 {expandedClientId===c.id && (
                   <tr className="crm-detail">
-                    <td colSpan={6} style={{background:"#fafafa",padding:"12px 14px 16px",borderTop:"none"}}>
+                    <td colSpan={7} style={{background:"#fafafa",padding:"12px 14px 16px",borderTop:"none"}}>
                       <p style={{letterSpacing:".1em",textTransform:"uppercase",color:"var(--muted)",marginBottom:10}}>Order History</p>
-                      {!clientOrders[c.id]
+                      {historyErr[c.id]
+                        ? <p style={{color:"#c0392b"}} role="alert">Their orders couldn&apos;t be loaded just now. Close this and open it again.</p>
+                        : !clientOrders[c.id]
                         ? <p style={{color:"var(--muted)"}}>Loading…</p>
                         : clientOrders[c.id].length === 0
                           ? <p style={{color:"var(--muted)"}}>No orders yet.</p>

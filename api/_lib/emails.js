@@ -85,8 +85,8 @@ const small = (html) => `<p style="margin:0 0 12px;font-size:16px;line-height:1.
 const link = (href, label) => `<a href="${e(href)}" style="color:${C.gold};">${label}</a>`;
 const signoff = small("— Fonkiart");
 const button = (href, label) => `<p style="text-align:center;margin:8px 0 24px;"><a href="${e(href)}" style="display:inline-block;background:${C.gold};color:#ffffff;padding:14px 30px;text-decoration:none;font-family:${SANS};font-size:16px;font-weight:bold;letter-spacing:.14em;text-transform:uppercase;">${label}</a></p>`;
-// The code on one line, as big as fits a phone (src/lib/couponCode.js).
-const codeBox = (code, note) => `<div style="background:#ffffff;border:2px dashed ${C.line};padding:18px 12px;text-align:center;margin:0 0 20px;"><div style="font-family:${SERIF};font-size:${codePx(code)}px;font-weight:bold;letter-spacing:1px;white-space:nowrap;color:${C.ink};">${code}</div>${note ? `<div style="font-size:16px;color:${C.muted};margin-top:6px;">${note}</div>` : ""}</div>`;
+// The code on one line, as big as fits a phone (src/lib/couponCode.js), in a face whose numbers stand level.
+const codeBox = (code, note) => `<div style="background:#ffffff;border:2px dashed ${C.line};padding:18px 12px;text-align:center;margin:0 0 20px;"><div style="font-family:${SANS};font-size:${codePx(code)}px;font-weight:bold;letter-spacing:1px;white-space:nowrap;color:${C.ink};">${code}</div>${note ? `<div style="font-size:16px;color:${C.muted};margin-top:6px;">${note}</div>` : ""}</div>`;
 const panel = (label, html) => `<div style="border:1px solid ${C.line};padding:18px 22px;margin:0 0 20px;"><p style="margin:0 0 10px;font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:${C.muted};">${label}</p>${html}</div>`;
 const field = (label, html) => `<p style="margin:0 0 6px;font-size:17px;"><strong>${label}:</strong> ${html}</p>`;
 const footnote = `<p style="margin:20px 0 0;font-size:16px;color:${C.muted};">Sent from fonkiart.com</p>`;
@@ -252,7 +252,7 @@ export function orderBuyer({ firstName, orderRef, items, total, applied, addr, s
   const rows = items.map(i => `<p style="margin:0 0 4px;font-size:19px;">${e(i.title)}${i.amount ? ` — $${money(i.amount)}` : ""}</p>`).join("");
   const summary = (orderRef ? `<p style="margin:0 0 8px;font-size:16px;color:${C.muted};">Reference: <strong style="font-family:monospace;letter-spacing:.05em;color:${C.ink};">${e(orderRef)}</strong></p>` : "")
     + rows
-    + (total ? `<p style="margin:8px 0 0;font-family:${SERIF};font-size:25px;color:${C.gold};">Total: $${money(total)}${applied ? ` &nbsp;<span style="font-family:${SANS};font-size:16px;color:${C.ok};">✓ ${e(applied)}</span>` : ""}</p>` : "")
+    + (total ? `<p style="margin:8px 0 0;font-family:${SANS};font-size:23px;font-weight:bold;color:${C.gold};">Total: $${money(total)}${applied ? ` &nbsp;<span style="font-size:16px;font-weight:normal;color:${C.ok};">✓ ${e(applied)}</span>` : ""}</p>` : "")
     + (addr ? `<p style="margin:10px 0 0;font-size:16px;color:${C.muted};"><strong>Ship to:</strong> ${e(addr)}</p>` : "");
   return frame(`Thank you, ${e(firstName)}!`,
     p("Your order has been received. Fonkiart will confirm and reach out about shipping within 24–48 hours.")
@@ -314,11 +314,13 @@ export function adminFrame(heading, content, pieces, unsubscribe) {
 
 // ── to the shop ──────────────────────────────────────────────
 
-export function orderStore({ orderRef, items, total, applied, fullName, email, phone, addr, saveFailed }) {
+// flags: what to check before taking the money (storeOps.js opOrder), each on its own line at the top.
+export function orderStore({ orderRef, items, total, applied, fullName, email, phone, addr, saveFailed, flags = [] }) {
   const rows = items.map(i => `<p style="margin:0 0 4px;font-size:17px;">${e(i.title)}${i.amount ? ` — $${money(i.amount)}` : ""}</p>`).join("");
   const warning = saveFailed ? `<p style="margin:0 0 16px;font-size:17px;color:${C.red};"><strong>⚠ This order could not be saved to the database. Add it by hand in the admin.</strong></p>` : "";
+  const check = flags.map(f => `<p style="margin:0 0 16px;font-size:17px;color:${C.red};"><strong>⚠ ${e(f)}. Please check before you confirm it.</strong></p>`).join("");
   return frame("New Order Received",
-    warning
+    warning + check
     + (orderRef ? `<p style="margin:0 0 16px;font-family:monospace;font-size:17px;color:${C.gold};">${e(orderRef)}</p>` : "")
     + rows
     + (total ? `<p style="margin:6px 0 12px;font-size:17px;"><strong>Total:</strong> $${money(total)}${applied ? ` (${e(applied)})` : ""}</p>` : "")

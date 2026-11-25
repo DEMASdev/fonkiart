@@ -592,10 +592,10 @@ test("the site around it: the link opens its own page, with no popup over it, ne
   assert.match(app, /const \[unsubToken\]\s+= useState\(\(\) => readUnsubscribe\(window\.location\.search\)\);/);
   assert.match(app, /cardReturn \? "card-return" : unsubToken \? "unsubscribe" : resetLink/, "its page, first");
   assert.match(app, /const LINK_PAGES = new Set\(\["conversation", "invoice", "unsubscribe", "card-return"\]\);/);
-  assert.match(app, /if \(!LINK_PAGES\.has\(page\)\) localStorage\.setItem\("fonkiart-page", page\);/);
-  assert.match(app, /if \(!u \|\| LINK_PAGES\.has\(pageRef\.current\)\) return;/, "someone signed in stays on it");
+  assert.match(app, /if \(!LINK_PAGES\.has\(page\)\) keep\.set\("fonkiart-page", page\);/);
+  assert.match(app, /const to = landing\(\{ [^\n]*stays: LINK_PAGES\.has\(pageRef\.current\) \}\);/, "someone signed in stays on it (src/lib/landing.js, tests/signedIn.test.js)");
   assert.match(app, /quiet=\{LINK_PAGES\.has\(page\)\}/, "no 5-minute box over it");
-  assert.match(app, /!cardReturn && !unsubToken && !sessionStorage\.getItem\("fonkiart-welcome-seen"\)/, "nor the welcome popup");
+  assert.match(app, /!cardReturn && !unsubToken && !keepTab\.get\("fonkiart-welcome-seen"\)/, "nor the welcome popup");
   assert.match(app, /if \(!unsubToken \|\| page === "unsubscribe"\) return;\n\s*window\.history\.replaceState\(window\.history\.state, "", window\.location\.pathname \+ withoutUnsubscribe\(window\.location\.search\) \+ window\.location\.hash\);/);
   assert.match(app, /unsubscribe:"Coupon Emails — Fonkiart"/);
   assert.match(app, /page === "unsubscribe" \? \{ label: "Coupons", Icon: Mail \}/, "short: the phone's top bar cut a longer one");
@@ -667,6 +667,7 @@ test("Admin -> Leads: 'Unsubscribed' on their row, and '+ Create Coupon' says wh
     const Leads = await component("src/admin/LeadsTab.jsx", {
       "../lib/adminDb": { adminDb: { from: () => query }, adminAction: async (kind, body) => { asked.push([kind, body]); if (kind === "unsubscribed") return { emails: ["Ana.Test@example.com"] }; if (gift instanceof Error) throw gift; return gift; } },
       "../utils/helpers": { generateCouponCode: () => "FK-MADE-0001" }, "../lib/couponSize": await load("src/lib/couponSize.js"),
+      "./AskRow": { default: () => null }, "../lib/useOnce": { useOnce: () => (work) => work() },
     });
     const screen = draw(Leads, { discount: 15 });
     await settle();

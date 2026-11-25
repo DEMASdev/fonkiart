@@ -240,16 +240,18 @@ function freshWorld({ orderFails = false, cardOn = true, pk = true } = {}) {
     asked: (op) => calls.filter(c => c.op === op).map(c => c.payload),
     async call(op, payload) {
       calls.push({ op, payload });
-      if (world.hold && op !== "next-ref") await world.hold;
+      if (world.hold && op !== "cart-check") await world.hold;
       // lose: the server does all of it, and the answer never reaches the browser.
       if (world.lose === op) { world.lose = null; await self.answer(op, payload); throw new Error("the answer never arrived"); }
       return self.answer(op, payload);
     },
     async answer(op, payload) {
-      if (op === "next-ref") return { ref: "FA-1739" };
+      // What the cart comes to now: the shop's own prices, what is sold, and a coupon that no longer counts
+      // (api/_lib/storeOps.js opCartCheck; tests/orderAmounts.test.js has the real one).
+      if (op === "cart-check") return { prices: null, sold: [], ...world.check };
       // Which of Stripe's ways it can open (src/lib/payWays.js): by default as today's server, which says nothing.
       if (op === "card-setup") return world.setup || { card: true, form: true, why: null };
-      if (op === "order") { if (orderFails) throw new Error("Store 500"); world.emails += 2; return { ok: true }; }
+      if (op === "order") { if (orderFails) throw new Error("Store 500"); world.emails += 2; return { ok: true, saved: true, ref: "FA-1739" }; }
       if (op === "cart-card") {
         if (!world.cardOn) throw failed(409, CARD_SOON);
         if (noForm(payload)) throw failed(409, CARD_FORM_DOWN);
@@ -538,7 +540,7 @@ test("Cart page: after the order is placed, the thank-you screen names the order
 
   const saved = server.orders();
   assert.equal(saved.length, 1);
-  assert.equal(saved[0].orderRef, "FA-1739");
+  assert.equal("orderRef" in saved[0], false, "the order's number is the shop's to give: it comes back with the answer");
   assert.deepEqual(saved[0].items, [{ title: "Test Print Z", amount: 1111 }, { title: "Test Print Y", amount: 120 }]);
   const text = screen(root);
   assert.match(text, /Thank you!/);
@@ -597,9 +599,10 @@ test("Cart page: if the order can't be saved, there's no thank-you, the cart is 
       assert.deepEqual(log.pages, []);
       assert.deepEqual([opened, assigned], [[], []], `${method}: no card page opened`);
       assert.equal(kept(), null, `${method}: nothing kept to pay again`);
-      // Zelle: said after "I've Sent the Payment", with the number to write to the shop with. Card:
-      // before paying, so no number (the card form never opened).
-      assert.deepEqual(alerts(root).map(textOf), [pay ? "We couldn't save your order. Please email shop@example.com with your order number FA-1739." : NOT_NOW], method);
+      // Zelle: said after "I've Sent the Payment", with the way to reach the shop. Card: before paying.
+      // Neither says an order number: an order that wasn't saved has none.
+      assert.deepEqual(alerts(root).map(textOf), [pay ? "We couldn't save your order just now. Please tap the button again in a moment, or email shop@example.com and we'll finish it for you." : NOT_NOW], method);
+      assert.doesNotMatch(screen(root), /FA-\d/, method);
       if (!pay) assert.doesNotMatch(screen(root), NOT_BEFORE, "card: no order number before paying");
     }
   });
@@ -657,7 +660,7 @@ test("NO JUMP: the server can't offer the card form (its public key missing or m
     assert.doesNotMatch(screen(root), /Secure Credit Card via Stripe|securely by card, through Stripe|Pay Securely/, "no page in between: Continue asked for the card form itself");
 
     const [asked] = server.asked("cart-card");
-    assert.deepEqual([asked.embedded, "site" in asked, asked.orderRef], [true, false, "FA-1739"], "Stripe.js was ready, so the server was asked (no return address: the server gives Stripe the shop's own)");
+    assert.deepEqual([asked.embedded, "site" in asked, "orderRef" in asked], [true, false, false], "Stripe.js was ready, so the server was asked (no return address: the server gives Stripe the shop's own)");
     assert.deepEqual([server.world.orders, server.world.emails], [[], 0], "no order saved, no email");
     assert.equal(kept(), null, "nothing kept");
     assert.deepEqual(statuses(root), [CARD_FORM_DOWN], "said calmly, in place");
@@ -1167,7 +1170,7 @@ test("NO JUMP: Stripe.js didn't load (a blocker, no network, too slow): the serv
     const { root, log } = openShop([PRINT, PRINT2]);
     click(button(root, "Checkout →")); await settle();
     await fillIn(root, "Card");
-    assert.deepEqual(server.calls.map(c => c.op).filter(op => op !== "next-ref" && op !== "card-setup"), [], "the server was never asked: nothing saved, nothing emailed");
+    assert.deepEqual(server.calls.map(c => c.op).filter(op => op !== "cart-check" && op !== "card-setup"), [], "the server was never asked: nothing saved, nothing emailed");
     assert.deepEqual(statuses(root), [CARD_FORM_DOWN]);
     assert.deepEqual(alerts(root), []);
     assert.deepEqual(buttons(root), ["✕", "← Choose another way to pay", "Try Again", "Choose Another Way to Pay"]);
@@ -1694,7 +1697,7 @@ const InvoicePage = await load("pages/InvoicePage.jsx", {
   "../lib/orderStatus": await import("../src/lib/orderStatus.js"), "../lib/tracking": await import("../src/lib/tracking.js"),
   "../lib/shipAddress": await import("../src/lib/shipAddress.js"), "../lib/invoiceNumber": await import("../src/lib/invoiceNumber.js"),
   "../components/Pic": { default: Pic }, "../components/CopyButton": { default: function CopyButton() { return null; } },
-  "../components/CardCheckout": { default: CardCheckout }, "../components/PayRows": { default: PayRows },
+  "../components/CardCheckout": { default: CardCheckout }, "../components/PayRows": { default: PayRows }, "../components/LoadAgain": { default: function LoadAgain() { return null; } },
   "../lib/stripeJs": stripeJs, "../lib/cartOrder": cartOrder, "../lib/payWays": payWays,
   "../lib/payTries": payTries, "../lib/backInside": backInside,
 });
@@ -2335,7 +2338,7 @@ test("COUPON SIZE, one piece: $300 off shows on it, on step 1 and for Zelle, and
   assert.match(textOf(steps(root)), /Send via Zelle\$811✓ \$300 coupon applied/);
   click(button(root, "✓ I've Sent the Payment")); await settle();
   assert.deepEqual(sentOrder(), { total: 811, amounts: [811], couponCode: "FK-TEST-0300" });
-  assert.deepEqual(Object.keys(server.orders()[0]).sort(), ["couponCode", "customer", "items", "orderRef", "total"], "only the code goes to the server, never how much it gives");
+  assert.deepEqual(Object.keys(server.orders()[0]).sort(), ["couponCode", "customer", "items", "total"], "only the code goes to the server, never how much it gives");
 });
 
 test("COUPON SIZE, several pieces: $300 comes off the ORDER, said once under the total; the prices shown add up to it, and are what is sent", async () => {
@@ -2451,6 +2454,141 @@ test("control: the Collectors Room's checkout (no onSuccess) still shows its own
   click(button(root, "Close"));
   assert.equal(closed, 1);
   assert.equal(server.orders().length, 1);
+});
+
+// ── what the shop says before the money moves (op "cart-check", api/_lib/storeOps.js; tests/orderAmounts.test.js) ──
+// A cart keeps each piece as it was the day it went in. The checkout asks the shop as it opens, and again
+// just before it says how much to send with Zelle, Venmo or Cash App, whose money the shop can't stop.
+const SOLD_LINE = "“Test Print Y” has already been sold. Please remove it from your cart.";
+const openCheckout = async (cart, check, more) => {
+  freshWorld();
+  server.world.check = check;
+  const shop = openShop(cart, more);
+  click(button(shop.root, "Checkout →")); await settle();
+  return shop;
+};
+const asksShop = () => server.asked("cart-check");
+
+test("CART CHECK: a price that changed since: the checkout shows the shop's own, says so calmly, and that is what is sent by Zelle and what the order keeps", async () => {
+  const { root } = await openCheckout([PRINT, PRINT2], { prices: [1200, 120] });
+  assert.deepEqual(asksShop(), [{ items: [{ title: "Test Print Z" }, { title: "Test Print Y" }] }], "titles only, as it opens");
+  assert.match(screen(root), /Test Print Z\$1,200Test Print Y\$120Total\$1,320/);
+  assert.deepEqual(statuses(root), ["A price changed since you filled your cart: “Test Print Z” is $1,200 now."]);
+  await fillIn(root, "Zelle");
+  assert.equal(asksShop().length, 2, "and again, as Continue is tapped");
+  assert.match(textOf(steps(root)), /Send via Zelle\$1,320/);
+  click(button(root, "✓ I've Sent the Payment")); await settle();
+  assert.deepEqual([server.orders()[0].total, server.orders()[0].items.map(i => i.amount)], [1320, [1200, 120]]);
+});
+
+test("CART CHECK: no change, or a shop that can't say: nothing is said and the cart's own amounts stand", async () => {
+  for (const check of [{ prices: [1111, 120] }, { prices: null }, { prices: [0, 120] }, { prices: [1111] }, {}]) {
+    const { root } = await openCheckout([PRINT, PRINT2], check);
+    assert.match(screen(root), /Total\$1,231/, JSON.stringify(check));
+    assert.deepEqual(statuses(root), [], JSON.stringify(check));
+  }
+});
+
+test("CART CHECK: a piece sold since is said BEFORE any money moves: Zelle never says how much to send", async () => {
+  const { root } = await openCheckout([PRINT, PRINT2], { prices: [1111, 120], sold: [{ title: "Test Print Y", line: SOLD_LINE }] });
+  assert.deepEqual(statuses(root), [SOLD_LINE], "as it opens");
+  await fillIn(root, "Zelle");
+  assert.doesNotMatch(screen(root), /Send via Zelle|I've Sent the Payment/);
+  assert.match(screen(root), /How would you like to pay\?/);
+  assert.deepEqual(statuses(root), [SOLD_LINE]);
+  assert.deepEqual(server.orders(), []);
+});
+
+test("CART CHECK: sold while the buyer was filling it in: the second question catches it, and one that is for sale goes on", async () => {
+  const { root } = await openCheckout([PRINT, PRINT2], {});
+  assert.deepEqual(statuses(root), []);
+  server.world.check = { sold: [{ title: "Test Print Y", line: SOLD_LINE }] };
+  await fillIn(root, "Venmo");
+  assert.deepEqual(statuses(root), [SOLD_LINE]);
+  assert.doesNotMatch(screen(root), /Send via Venmo/);
+  server.world.check = {};
+  click(button(root, "Continue →")); await settle();
+  assert.match(textOf(steps(root)), /Send via Venmo/, "control: for sale, it goes on");
+});
+
+test("CART CHECK: while it asks, the button says so and can't be tapped twice; Back, or another way to pay, stops waiting for it", async () => {
+  for (const [leave, where] of [["Back", /Where should we send it\?/], ["Cash App", /How would you like to pay\?/]]) {
+    const { root } = await openCheckout([PRINT], {});
+    const call = server.call;
+    let answer;
+    server.call = (op, payload) => op === "cart-check" ? (server.calls.push({ op, payload }), new Promise((ok) => { answer = () => ok({ prices: null, sold: [] }); })) : call(op, payload);
+    await fillIn(root, "Zelle");
+    const wait = button(root, "One moment…");
+    assert.equal(wait.props.disabled, true);
+    assert.equal(asksShop().length, 2, "asked once more, not twice");
+    if (leave === "Back") click(button(root, "← Back")); else click(payOption(root, leave));
+    await settle();
+    answer(); await settle();
+    assert.match(screen(root), where, `${leave}: the late answer moves nothing`);
+    assert.doesNotMatch(screen(root), /Send via/, leave);
+    server.call = call;
+  }
+});
+
+test("CART CHECK: the shop out of reach: the checkout goes on as it stands (the server checks the order all the same)", async () => {
+  await quiet(async () => {
+    const { root } = await openCheckout([PRINT], {});
+    const call = server.call;
+    server.call = async (op, payload) => { if (op === "cart-check") throw new Error("no internet"); return call(op, payload); };
+    await fillIn(root, "Zelle");
+    assert.match(textOf(steps(root)), /Send via Zelle\$1,111/);
+    click(button(root, "✓ I've Sent the Payment")); await settle();
+    assert.match(screen(root), /Thank you!/);
+    server.call = call;
+  });
+});
+
+test("CART CHECK: a coupon that no longer counts is taken off before the buyer is told how much to send, and said", async () => {
+  const root = await withCoupon([PRINT], [{ dollars: 300, of: 1111 }]);
+  assert.match(screen(root), /Test Print Z\$811/);
+  server.world.check = { sizes: null };
+  await choose(root, "Zelle");
+  assert.deepEqual(asksShop().at(-1), { items: [{ title: "Test Print Z" }], couponCode: "FK-TEST-0300", email: "jane@example.com" });
+  assert.match(textOf(steps(root)), /Send via Zelle\$1,111/, "the full price");
+  assert.deepEqual(statuses(root), ["Your coupon can't be used for this order any more, so it's been taken off."]);
+  click(button(root, "✓ I've Sent the Payment")); await settle();
+  assert.deepEqual(sentOrder(), { total: 1111, amounts: [1111], couponCode: "" });
+  // One that gives something else now: that is what comes off.
+  const again = await withCoupon([PRINT], [{ dollars: 300, of: 1111 }]);
+  server.world.check = { sizes: [{ percent: 10 }] };
+  await choose(again, "Zelle");
+  assert.match(textOf(steps(again)), /Send via Zelle\$1,000✓ 10% coupon applied/);
+  assert.deepEqual(statuses(again), []);
+});
+
+test("CART CHECK: a card, Klarna or bank order isn't asked about again: the server prices it as the form opens", async () => {
+  const { root } = await openCheckout([PRINT, PRINT2], {});
+  fakeStripeJs();
+  await fillIn(root, "Card");
+  assert.equal(asksShop().length, 1, "only as it opened");
+  assert.equal(server.asked("cart-card").length, 1);
+});
+
+test("a coupon the shop can't be asked about is never called 'not found'", async () => {
+  await quiet(async () => {
+    const { root } = await openCheckout([PRINT], {});
+    const call = server.call;
+    const apply = async (answer) => {
+      server.call = async (op, payload) => { if (op === "coupon") return answer(); return call(op, payload); };
+      typeIn(couponField(root), "FK-TEST-0001"); await settle();
+      click(button(root, "Apply")); await settle();
+      return screen(root);
+    };
+    await details(root);
+    for (const e of [new Error("Failed to fetch"), Object.assign(new Error("Store 500"), { status: 500 })]) {
+      const said = await apply(() => { throw e; });
+      assert.match(said, /We couldn't check that code just now\. Please try again in a moment\./);
+      assert.doesNotMatch(said, /Code not found/);
+    }
+    assert.match(await apply(() => { throw Object.assign(new Error("Bad code"), { status: 400 }); }), /Code not found\. Check the spelling and try again\./, "control: the server's own word");
+    assert.match(await apply(() => ({ status: "invalid" })), /Code not found/);
+    server.call = call;
+  });
 });
 
 test("no browser pop-ups in the checkout, the Cart page or the card payment", () => {
