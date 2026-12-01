@@ -1,0 +1,73 @@
+# =============================================================================
+#  Key care -- daily check of every key in .github/keys.json. Added 2026-12-01.
+# =============================================================================
+#  Andy, 2026-12-01: "all old and new keys need to be checked in a x amount of
+#  time period and checked to make sure they are needed first , automatically
+#  no claude needed !"
+#
+#  Per key: still NEEDED by the code? -> keep it ALIVE if it dies when idle
+#  (Brevo: 90 days; we call every 30) -> warn before a DATE expiry -> flag NEW
+#  key names nobody registered. Every alert is ONE GitHub issue, never repeated.
+#  All the logic and the reasons are in .github/key-care.cjs -- read its header.
+#
+#  ONE PATTERN FOR EVERY REPO: this file, key-care-alarm.yml and key-care.cjs
+#  are byte-identical everywhere. Only .github/keys.json differs per repo.
+#
+#  NO SECRETS. Keep-alives call the site, and the site uses its own key. The
+#  job can read code, list artifacts and write issues -- nothing else.
+#
+#  (!) key-care-alarm.yml watches this workflow BY NAME. Rename one, rename both.
+#  GitHub's 60-day schedule shut-off only applies to PUBLIC repos (GitHub docs,
+#  checked 2026-12-01). In a public repo with no commit for 60 days GitHub
+#  switches this schedule off and emails the owner; the fix is one click:
+#  Actions -> Key care -> Enable workflow.
+# =============================================================================
+
+name: Key care
+
+on:
+  schedule:
+    - cron: '41 10 * * *'   # daily 10:41 UTC (off the hour = less queueing)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Keep-alive every needed key NOW, even if it was used under 30 days ago'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read    # read the code: is each key still used?
+  actions: read     # list the last-use marker artifacts
+  issues: write     # file the one-time alerts
+
+concurrency:
+  group: key-care
+  cancel-in-progress: false
+
+jobs:
+  care:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check every key
+        id: care
+        uses: actions/github-script@v7
+        env:
+          FORCE: ${{ inputs.force }}
+        with:
+          script: |
+            const keyCare = require('./.github/key-care.cjs');
+            await keyCare({ github, context, core });
+
+      - name: Record which keys were used (last-use marker, kept 90 days)
+        if: steps.care.outputs.used != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: keycare-used--${{ steps.care.outputs.used }}
+          path: ${{ steps.care.outputs.marker }}
+          retention-days: 90
+          if-no-files-found: error

@@ -1,0 +1,160 @@
+{
+  "_readme": "Every key Fonkiart code uses, checked daily by .github/workflows/key-care.yml (logic: .github/key-care.cjs, identical in every DEMASdev repo). neededIf = the REAL use in code. keepalive = keys that switch off when idle. Added 2026-12-01.",
+  "scan": [
+    "api",
+    "src",
+    "scripts"
+  ],
+  "notKeys": [],
+  "keys": [
+    {
+      "id": "brevo-fonkiart",
+      "name": "Brevo API key \"fonkiart-site\"",
+      "env": [
+        "BREVO_API_KEY"
+      ],
+      "lives": "Brevo -> Settings -> SMTP & API -> API Keys & MCP -> \"fonkiart-site\". Its value is in Vercel -> fonkiart -> Settings -> Environment Variables -> BREVO_API_KEY.",
+      "dies": "Brevo switches an API key off after 90 days without a successful API call. Then Fonkiart's request emails, replies and admin emails stop.",
+      "neededIf": {
+        "paths": [
+          "api"
+        ],
+        "pattern": "fetch\\(\\s*['\"]https://api\\.brevo\\.com/v3/smtp/email"
+      },
+      "keepalive": {
+        "url": "https://fonkiart.com/api/keepalive?what=brevo",
+        "everyDays": 30
+      },
+      "expires": null,
+      "fixClick": "Brevo -> Settings -> SMTP & API -> API Keys & MCP -> find \"fonkiart-site\". If Deactivated: three dots -> Activate API key. If gone: Generate API key (Restricted, Transactional email = All; also Webhooks if the inbound-reply setup must still run), paste into Vercel -> fonkiart -> Settings -> Environment Variables -> BREVO_API_KEY, Redeploy. Then Actions -> Key care -> Run workflow with force ticked.",
+      "removeClick": "Brevo -> API Keys & MCP -> \"fonkiart-site\" -> Delete; then Vercel -> fonkiart -> Settings -> Environment Variables -> BREVO_API_KEY -> Remove.",
+      "renewClick": "Brevo -> API Keys & MCP -> Generate API key, paste into Vercel -> fonkiart -> Settings -> Environment Variables -> BREVO_API_KEY, Redeploy, delete the old \"fonkiart-site\" key."
+    },
+    {
+      "id": "brevo-smtp-supabase-auth",
+      "name": "Brevo SMTP key \"supabase-auth\" (Supabase's own emails: sign-up codes, collectors' sign-in links)",
+      "env": [],
+      "lives": "Brevo -> Settings -> SMTP & API -> SMTP -> \"supabase-auth\". It is typed into supabase.com -> FonkiArt's Project -> Authentication -> Emails -> SMTP Settings (host smtp-relay.brevo.com, port 587).",
+      "dies": "Brevo switches an SMTP key off after 90 days with no email sent through it. Then new buyers get no sign-up code and collectors get no sign-in email.",
+      "neededIf": {
+        "paths": [
+          "src"
+        ],
+        "pattern": "supabase\\.auth\\.(signUp|signInWithOtp|resend)\\("
+      },
+      "keepalive": {
+        "url": "https://fonkiart.com/api/keepalive?what=auth",
+        "everyDays": 30
+      },
+      "expires": null,
+      "fixClick": "Brevo -> Settings -> SMTP & API -> SMTP -> find \"supabase-auth\". If it is off or gone: Generate a new SMTP key, then supabase.com -> FonkiArt's Project -> Authentication -> Emails -> SMTP Settings -> paste it as the password -> Save. Then Actions -> Key care -> Run workflow with force ticked. (The check emails Andy's test login, the Vercel variable KEYCARE_TEST_EMAIL; at most one every 20 days.)",
+      "removeClick": "Only if Fonkiart stops using Supabase's own emails: supabase.com -> Authentication -> Emails -> SMTP Settings -> turn custom SMTP off; then Brevo -> SMTP -> \"supabase-auth\" -> Delete.",
+      "renewClick": "Brevo -> SMTP -> Generate a new SMTP key, paste it into supabase.com -> Authentication -> Emails -> SMTP Settings as the password, Save, then delete the old \"supabase-auth\" key."
+    },
+    {
+      "id": "supabase-fonkiart",
+      "name": "Supabase project \"FonkiArt's Project\" (aynesillxtejdvxucxdr) and its service-role key",
+      "env": [
+        "SUPABASE_SERVICE_ROLE_KEY"
+      ],
+      "lives": "supabase.com -> org DEMAS -> FonkiArt's Project. The key is in Vercel -> fonkiart -> Settings -> Environment Variables -> SUPABASE_SERVICE_ROLE_KEY.",
+      "dies": "Supabase pauses a Free project after 7 days without activity. Then Fonkiart's login and data go down.",
+      "neededIf": {
+        "paths": [
+          "api/_lib/supabaseAdmin.js"
+        ],
+        "pattern": "createClient\\("
+      },
+      "keptAliveBy": "the daily reminders cron in vercel.json (/api/cron/reminders, 13:00 UTC), which reads the orders and requests every day",
+      "expires": null,
+      "removeClick": "Only if Fonkiart no longer uses Supabase: Vercel -> fonkiart -> Settings -> Environment Variables -> SUPABASE_SERVICE_ROLE_KEY -> Remove, then pause the project on supabase.com."
+    },
+    {
+      "id": "supabase-anon-fonkiart",
+      "name": "Supabase public (anon) key for Fonkiart",
+      "env": [
+        "VITE_SUPABASE_ANON_KEY",
+        "SUPABASE_ANON_KEY"
+      ],
+      "lives": "Vercel -> fonkiart -> Settings -> Environment Variables -> VITE_SUPABASE_ANON_KEY.",
+      "dies": "Does not switch off by itself.",
+      "neededIf": {
+        "paths": [
+          "src",
+          "api"
+        ],
+        "pattern": "SUPABASE_ANON_KEY"
+      },
+      "expires": null,
+      "removeClick": "Vercel -> fonkiart -> Settings -> Environment Variables -> VITE_SUPABASE_ANON_KEY -> Remove."
+    },
+    {
+      "id": "admin-password-fonkiart",
+      "name": "Fonkiart ADMIN_PASSWORD",
+      "env": [
+        "ADMIN_PASSWORD"
+      ],
+      "lives": "Vercel -> fonkiart -> Settings -> Environment Variables -> ADMIN_PASSWORD.",
+      "dies": "Our own value: it does not switch off or expire by itself.",
+      "neededIf": {
+        "paths": [
+          "api"
+        ],
+        "pattern": "process\\.env\\.ADMIN_PASSWORD"
+      },
+      "expires": null,
+      "removeClick": "Vercel -> fonkiart -> Settings -> Environment Variables -> ADMIN_PASSWORD -> Remove."
+    },
+    {
+      "id": "stripe-secret-fonkiart",
+      "name": "Stripe restricted key \"fonkiart.com\" (the Cart's card form)",
+      "env": [
+        "STRIPE_SECRET_KEY"
+      ],
+      "lives": "Stripe -> Developers -> API keys -> Restricted keys -> \"fonkiart.com\". Its value is in Vercel -> fonkiart -> Settings -> Environment Variables -> STRIPE_SECRET_KEY.",
+      "dies": "Does not switch off when idle. It stops only if it is rolled or deleted in Stripe; then the Cart's card form can't open.",
+      "neededIf": {
+        "paths": [
+          "api"
+        ],
+        "pattern": "process\\.env\\.STRIPE_SECRET_KEY"
+      },
+      "expires": null,
+      "removeClick": "Stripe -> Developers -> API keys -> \"fonkiart.com\" -> Delete; then Vercel -> fonkiart -> Settings -> Environment Variables -> STRIPE_SECRET_KEY -> Remove."
+    },
+    {
+      "id": "stripe-publishable-fonkiart",
+      "name": "Stripe publishable key (pk_live, public by design)",
+      "env": [
+        "STRIPE_PUBLISHABLE_KEY"
+      ],
+      "lives": "Stripe -> Developers -> API keys -> Publishable key. Its value is in Vercel -> fonkiart -> Settings -> Environment Variables -> STRIPE_PUBLISHABLE_KEY.",
+      "dies": "Does not switch off by itself.",
+      "neededIf": {
+        "paths": [
+          "api"
+        ],
+        "pattern": "process\\.env\\.STRIPE_PUBLISHABLE_KEY"
+      },
+      "expires": null,
+      "removeClick": "Vercel -> fonkiart -> Settings -> Environment Variables -> STRIPE_PUBLISHABLE_KEY -> Remove."
+    },
+    {
+      "id": "cron-secret-fonkiart",
+      "name": "Fonkiart CRON_SECRET (guards the daily reminders run)",
+      "env": [
+        "CRON_SECRET"
+      ],
+      "lives": "Vercel -> fonkiart -> Settings -> Environment Variables -> CRON_SECRET (optional: when it is not set, the reminders run is not guarded).",
+      "dies": "Our own value: it does not switch off or expire by itself.",
+      "neededIf": {
+        "paths": [
+          "api"
+        ],
+        "pattern": "process\\.env\\.CRON_SECRET"
+      },
+      "expires": null,
+      "removeClick": "Vercel -> fonkiart -> Settings -> Environment Variables -> CRON_SECRET -> Remove."
+    }
+  ]
+}

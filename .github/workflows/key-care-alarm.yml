@@ -1,0 +1,102 @@
+# =============================================================================
+#  Key care ALARM -- added 2026-12-01.
+#  Pattern copied from DEMASdev/starthere vercel-prune-alarm.yml (2026-10-08).
+# =============================================================================
+#  Key care files its OWN alerts (one issue per finding). This file only
+#  catches the case where Key care itself could not run: it crashed, or an
+#  alert could not be filed. Then that run is RED and this opens ONE issue,
+#  quoting the run's error lines. While that issue is open it stays quiet --
+#  no daily repeats.
+#
+#  WHY A SEPARATE FILE: if the check itself is broken, it cannot be trusted to
+#  report that it is broken. No secrets here.
+#
+#  (!) RENAME TRAP: `workflows:` must match key-care.yml's `name:` byte for
+#  byte, or this silently never fires.
+#
+#  HOW TO PROVE IT WITHOUT BOTHERING ANDY (his rule 2026-10-09: "i do not want
+#  things bothering me that are not nessesary"):
+#  1. WIRING: `gh run list --workflow=key-care-alarm.yml` shows a "skipped" run
+#     after every Key care run. Empty list = disconnected.
+#  2. WRITE PATH: hand-run THIS workflow. It creates/confirms the label (a real
+#     repo write), reads open issues, shows the body it would post, CREATES
+#     NOTHING.
+#  The `conclusion == 'failure'` line is byte-identical to the starthere alarm,
+#  proven end-to-end 2026-10-08 (run 37836551187 -> issue #1).
+# =============================================================================
+
+name: Key care alarm
+
+on:
+  workflow_run:
+    workflows: ['Key care']
+    types: [completed]
+  workflow_dispatch:   # self-check: proves the write path, posts nothing
+
+permissions:
+  contents: read
+  issues: write
+  actions: read    # read the failed run's jobs
+  checks: read     # read its error lines, so the issue says WHAT failed
+
+jobs:
+  alarm:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open the failure issue (once)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const label = 'key-care-broken';
+            const selfCheck = context.eventName === 'workflow_dispatch';
+            const run = context.payload.workflow_run || null;
+            const when = new Date(run ? run.updated_at : Date.now()).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+
+            // The failed run's own error lines, so the issue names the problem.
+            let errors = [];
+            if (run) {
+              try {
+                const jobs = await github.rest.actions.listJobsForWorkflowRun({ ...context.repo, run_id: run.id });
+                for (const j of jobs.data.jobs) {
+                  const a = await github.rest.checks.listAnnotations({ ...context.repo, check_run_id: j.id });
+                  errors.push(...a.data.filter((x) => x.annotation_level === 'failure').map((x) => `- ${x.message}`));
+                }
+              } catch (e) { errors.push(`- (could not read the error lines: ${e.message})`); }
+            }
+
+            const body = [
+              '**The daily Key care check could not finish.**',
+              '',
+              `- When: ${when}`,
+              `- Full log: ${run ? run.html_url : '(none -- self-check)'}`,
+              '',
+              '**Error lines from that run:**',
+              ...(errors.length ? errors.slice(0, 10) : ['- (none recorded)']),
+              '',
+              'While this is broken, nothing is checking whether this repo\'s keys are still needed',
+              'or kept alive. No key has been harmed yet: Brevo allows 90 days and the check',
+              'acts at 30, so there are weeks of margin. Give this issue to the session that owns',
+              'this repo. Re-run: Actions -> Key care -> Run workflow. Green = fixed; close this.',
+            ].join('\n');
+
+            try {
+              await github.rest.issues.createLabel({ ...context.repo, name: label, color: 'B60205', description: 'The daily key-care check itself failed' });
+            } catch (e) { /* already exists */ }
+            const open = await github.rest.issues.listForRepo({ ...context.repo, state: 'open', labels: label, per_page: 1 });
+
+            if (selfCheck) {
+              core.notice(`SELF-CHECK OK. Label '${label}' present (a real repo write). Open alarm issues: ${open.data.length}. Nothing was created.`);
+              await core.summary.addHeading('Key care alarm - self-check', 2)
+                .addRaw(`Write path proven. Open alarm issues: **${open.data.length}**. Nothing was created.`)
+                .addHeading('The issue body this would post on a real failure', 3)
+                .addCodeBlock(body, 'markdown').write();
+              return;
+            }
+            if (open.data.length > 0) {
+              core.notice(`Already alerted in #${open.data[0].number}; staying quiet (no repeats).`);
+              return;
+            }
+            const made = await github.rest.issues.create({ ...context.repo, title: `Key care check failed — ${when}`, body, labels: [label] });
+            core.notice(`Opened issue #${made.data.number}`);
