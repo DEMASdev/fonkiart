@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
 import { keep } from "../lib/keep";
 
-export default function CookieBanner({ onContact }) {
+// The strip at the bottom until "Got it". It says only what is true (Andy, 2026-12-01, with the Privacy
+// page): the cart and the page you were on stay in this browser, and Stripe's cookies stop fraud. Nothing
+// here remembers anyone's taste, so the strip no longer says so.
+export default function CookieBanner({ onPrivacy }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!keep.get("fonkiart-cookie-ok")) setVisible(true);
@@ -10,9 +13,8 @@ export default function CookieBanner({ onContact }) {
   return (
     <div className="cookie-banner">
       <p>
-        Fonkiart uses cookies to remember your preferences and taste.
-        By continuing to browse, you agree to this.{" "}
-        <a href="#" onClick={e => { e.preventDefault(); onContact?.(); }}>Questions? Contact Us Here!</a>
+        Fonkiart keeps your cart and your place in this browser, and Stripe uses cookies to stop fraud.{" "}
+        <a href="#" onClick={e => { e.preventDefault(); onPrivacy?.(); }}>How we treat your details</a>
       </p>
       <button
         className="btn-p"

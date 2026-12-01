@@ -1,5 +1,7 @@
 // Privacy (Andy, 2026-11-23, "3bc yes"): one short page in plain words, linked at the bottom of the site:
-// what the shop keeps, why, and how to ask it to erase it.
+// what the shop keeps, why, and how to ask it to erase it. 2026-12-01 (Andy: "dig deeper something is off,
+// check other ART selling sites"): who we are, every visit, how long, safety, children, Do Not Track and
+// changes were added, the parts other art shops and California's privacy law expect.
 //  1. The page: its words, and "Write to us".
 //  2. The site around it: the link at the bottom, its title, and a reload stays on it.
 //  3. What it says is what the code does: the 30 days, the Unsubscribe link, no ads or ad trackers, and
@@ -45,18 +47,18 @@ test("the page: what we keep and why, who helps, and how to ask us to erase it",
   const went = [];
   const p = await privacy({ setPage: (x) => went.push(x) });
   assert.deepEqual(p.find((n) => n.type === "h1").map((n) => p.words(n)), ["Privacy"]);
-  assert.deepEqual(p.find((n) => n.type === "h2").map((n) => p.words(n)), ["What we keep, and why", "What we never see", "Who helps us", "What we don't do", "Coupons by email", "See it, fix it or erase it"]);
+  assert.deepEqual(p.find((n) => n.type === "h2").map((n) => p.words(n)), ["Who we are", "What we keep, and why", "What every visit shares", "What we never see", "Who helps us", "What we don't do", "How long we keep it", "Keeping it safe", "Coupons by email", "Children", "Do Not Track", "When this page changes", "See it, fix it or erase it"]);
   assert.deepEqual(p.find((n) => n.type === "h3").map((n) => p.words(n)), ["When you buy", "When you write to us", "When you get a coupon or join us", "When you leave art in your cart", "When you make an account", "In your own browser"]);
   for (const li of p.find((n) => n.type === "li")) assert.ok(p.words(li).length > 60, "each says what and why");
   assert.match(p.words(), /We'll show you what we keep about you, fix it or erase it\./);
-  assert.match(p.words(), /Last updated [A-Z][a-z]+ 20\d\d$/);
+  assert.match(p.words(), /Last updated (January|February|March|April|May|June|July|August|September|October|November|December) [1-9]\d?, 20\d\d$/, "a full date, as California's law asks");
   p.press("Write to us");
   assert.deepEqual(went, ["contact"], "to the Contact page");
 });
 
 test("the page: one short page, in plain words", async () => {
   const all = (await privacy()).words();
-  assert.ok(all.split(" ").length < 420, `${all.split(" ").length} words`);
+  assert.ok(all.split(" ").length < 700, `${all.split(" ").length} words`);
   assert.doesNotMatch(all, /—|third part|data subject|processing|pursuant|hereby|personal information/i);
 });
 
@@ -73,7 +75,9 @@ test("the bottom of the site: Privacy, beside Track my order", async () => {
 test("the site: the link opens the page, it has its own title, and a reload stays on it", () => {
   const app = read("src/App.jsx");
   assert.match(app, /onPrivacy=\{\(\) => goToPage\("privacy"\)\}/);
-  assert.match(app, /\{page === "privacy"\s+&& <PrivacyPage setPage=\{goToPage\} \/>\}/);
+  assert.match(app, /\{page === "privacy"\s+&& <PrivacyPage setPage=\{goToPage\} email=\{mergedData\.settings\?\.zelleContact\} \/>\}/);
+  assert.match(read("src/pages/ContactPage.jsx"), /\{data\.settings\.zelleContact\}/, "the same email the Contact page shows");
+  assert.match(app, /<CookieBanner onPrivacy=\{\(\) => goToPage\("privacy"\)\} \/>/, "the cookie strip leads here");
   assert.match(app, /privacy:"Privacy — Fonkiart"/);
   assert.match(app, /page === "privacy" \? \{ label: "Privacy", Icon: Lock \}/);
   assert.doesNotMatch(app.match(/const LINK_PAGES = .*/)[0], /privacy/, "remembered, as any page is");
@@ -86,7 +90,52 @@ test("the page's words are 16px or more", () => {
   for (const tag of ["p", "h2", "h3"]) assert.ok(css.some((l) => l.startsWith(`.privacy ${tag} {`) && /font-size:/.test(l)), tag);
 });
 
+test("who we are, and how to reach us: with the shop's email, and without one", async () => {
+  const p = await privacy({ email: "shop@example.com" });
+  const [who] = p.find((n) => n.type === "section" && n.props.className === "privacy-who");
+  assert.match(p.words(who), /^Who we are Fonkiart is the art studio of Aliana Fonseca in Isla Morada, in the Florida Keys, USA\. For anything about your details, write to shop@example\.com or use the button at the end of this page\.$/);
+  assert.deepEqual(p.find((n) => n.type === "a").map((a) => a.props.href), ["mailto:shop@example.com"]);
+  const none = await privacy({});
+  assert.doesNotMatch(none.words(), /write to (undefined|null)/);
+  assert.match(none.words(), /For anything about your details, use the button at the end of this page\./);
+  assert.match(read("index.html"), /by Aliana Fonseca, an artist in Isla Morada, Florida Keys/, "the site says the same about itself");
+});
+
+test("the cookie strip says what is true, and leads to this page", async () => {
+  const went = [];
+  const Banner = await component("src/components/CookieBanner.jsx", { react: { useState: () => [true, () => {}], useEffect: () => {} }, "../lib/keep": { keep: { get: () => null, set: () => {} } } });
+  const b = draw(Banner, { onPrivacy: () => went.push("privacy") });
+  assert.equal(b.words(), "Fonkiart keeps your cart and your place in this browser, and Stripe uses cookies to stop fraud. How we treat your details Got it");
+  assert.doesNotMatch(b.words(), /taste|preferences|agree/i);
+  const [a] = b.find((n) => n.type === "a");
+  a.props.onClick({ preventDefault() {} });
+  assert.deepEqual(went, ["privacy"]);
+});
+
 // ── 3. what it says is what the code does ───────────────────────
+
+test("how long: the cart's own days, and a sale's record for taxes", async () => {
+  const all = (await privacy()).words();
+  assert.match(all, new RegExp(`Art left in a cart: ${CART_DAYS} days\\.`));
+  assert.match(all, /The record of a sale: as long as tax law asks\./);
+});
+
+test("Stripe loads only where the page says: looking at a piece, and paying", () => {
+  const loads = code.filter((f) => /^src\/.*\.jsx?$/.test(f) && f !== "src/lib/stripeJs.js" && /from "\.\.\/lib\/stripeJs"/.test(read(f)));
+  assert.deepEqual(loads.sort(), ["src/components/CheckoutModal.jsx", "src/components/KlarnaLine.jsx", "src/pages/InvoicePage.jsx"]);
+  assert.match(read("src/components/ArtworkModal.jsx"), /KlarnaLine/, "the Klarna line sits in a piece's window");
+});
+
+test("our records open only for the people who run Fonkiart: every table locked, two read rules", () => {
+  const lock = read("db/2026-10-31-lock-part2.sql");
+  assert.match(lock, /execute format\('alter table public\.%I enable row level security', t\.tablename\)/, "every table gets row security");
+  const rules = [...lock.matchAll(/create policy "([^"]+)" on public\."?([A-Za-z_]+)"? for (\w+)/g)].map((m) => `${m[2]} ${m[3]}`);
+  assert.deepEqual(rules, ["Settings select", "Artworks select"], "the public may only read the art and the settings");
+});
+
+test("Do Not Track: nothing here follows anyone to other websites", async () => {
+  assert.match((await privacy()).words(), /We don't follow you to other websites, so a browser's Do Not Track setting changes nothing here\./);
+});
 
 test("the 30 days are the shop's own", async () => {
   assert.match((await privacy()).words(), new RegExp(`After ${CART_DAYS} days we let them go\\.`));

@@ -433,7 +433,7 @@ export default function App() {
           onSubmit={async (pw) => { const r = await storeCall("reset-set", { token: resetLink.token, password: pw }); setLoginNotice({ email: r.email, text: "Password changed. Sign in with your new password." }); }}
           onDone={() => { setResetLink(null); setLoginModal(true); }} />}
         {loginModal && <BuyerAuthModal initialEmail={loginNotice?.email} notice={loginNotice?.text} onClose={() => { setLoginModal(false); setLoginNotice(null); }}onAdminLogin={() => { setAdminAuthed(true); setPage("admin"); setLoginModal(false); setSidebarOpen(false); }} onClientLogin={(client) => { setCollectorsClient(client); setPage("collectors"); setLoginModal(false); setSidebarOpen(false); }} />}
-        <CookieBanner onContact={() => setPage("contact")} />
+        <CookieBanner onPrivacy={() => goToPage("privacy")} />
         <MarqueeStrip settings={data.settings} />
 
         {page === "home"     && <HomePage setPage={goToPage} data={mergedData} />}
@@ -449,7 +449,7 @@ export default function App() {
         {page === "new"      && <NewCollectionsPage data={mergedData} addToCart={addToCart} cart={cart} onCheckout={goCheckout} />}
         {page === "specials" && <SpecialsPage data={mergedData} addToCart={addToCart} cart={cart} onCheckout={goCheckout} />}
         {page === "about"    && <AboutPage />}
-        {page === "privacy"  && <PrivacyPage setPage={goToPage} />}
+        {page === "privacy"  && <PrivacyPage setPage={goToPage} email={mergedData.settings?.zelleContact} />}
         {page === "archive"  && <SoldPage data={mergedData} />}
         {page === "children" && <ChildrenPage setPage={goToPage} />}
         {page === "conversation" && threadToken && <ThreadPage token={threadToken} embedded artworks={mergedData.items} />}
