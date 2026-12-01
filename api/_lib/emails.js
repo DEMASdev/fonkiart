@@ -4,6 +4,7 @@ import { paidWords } from "./stripe.js";
 import { cartsLink, unfinishedLink } from "../../src/lib/adminLink.js";
 import { codePx } from "../../src/lib/couponCode.js";
 import { MAX_ROWS } from "./reminderRows.js";
+import { statusLook } from "../../src/lib/orderStatus.js";
 
 // Every Fonkiart email, built on the server so a visitor can't choose the
 // recipient, subject or markup. Everything a visitor typed is escaped.
@@ -227,6 +228,45 @@ export function welcomeCoupon({ code, discount, verifyLink, unsubscribe }) {
     + small("Enter this code at checkout. Valid on original art and prints. One use per customer.")
     + (verifyLink ? button(verifyLink, "Verify my email") + small("Tapping it confirms your email and signs you in to your Fonkiart account. No password needed.") : "")
     + signoff, undefined, unsubscribeLine(unsubscribe));
+}
+
+// The welcome window or the 5-minute box, asked again by an email that has its code already (Andy,
+// 2026-12-01: the code goes to the inbox, never onto the screen). words: what it gives ("15% off").
+export function welcomeAgain({ code, words, verifyLink, unsubscribe }) {
+  return frame("Your welcome code",
+    p("You asked for your Fonkiart welcome code. Here it is:")
+    + codeBox(e(code), `${e(words)} your first purchase`)
+    + small("Enter this code at checkout with this email address. One use only.")
+    + (verifyLink ? button(verifyLink, "Verify my email") + small("Tapping it confirms your email and signs you in to your Fonkiart account. No password needed.") : "")
+    + small("Didn't ask for this? Someone typed your email on fonkiart.com. Nobody else was shown your code, and you can ignore this email.")
+    + signoff, undefined, unsubscribeLine(unsubscribe));
+}
+
+// The same, when that code was used already: no code in it, only that, and a thank-you.
+export function welcomeUsed() {
+  return frame("Your welcome code",
+    p("You asked for your Fonkiart welcome code. It has already been used. Thank you for your purchase!")
+    + button(SITE, "Visit Fonkiart")
+    + small("Didn't ask for this? Someone typed your email on fonkiart.com. Nobody else was shown anything, and you can ignore this email.")
+    + signoff);
+}
+
+// Track My Order (Andy, 2026-12-01): the orders go to the inbox, never onto the screen. orders: their
+// rows, newest first (item_title, status, amount, created_at). Each: the piece, where it is, the price
+// and the day, in the shop's own time. Their pieces big, as in every buyer's own email.
+const trackDay = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" }); };
+export function trackOrders({ orders }) {
+  const rows = orders.map(o => `<div style="border-top:1px solid ${C.line};padding:14px 0;">`
+    + `<p style="margin:0 0 4px;font-size:19px;color:${C.ink};">${e(o.item_title || "Your order")}</p>`
+    + `<p style="margin:0;font-size:16px;color:${C.muted};"><strong style="color:${C.ink};letter-spacing:.06em;text-transform:uppercase;">${e(statusLook(o.status).label || "Received")}</strong>`
+    + (o.amount ? ` &middot; <span style="font-family:${SANS};font-weight:bold;color:${C.ink};">$${money(o.amount)}</span>` : "")
+    + (trackDay(o.created_at) ? ` &middot; ${trackDay(o.created_at)}` : "") + `</p></div>`).join("");
+  return frame("Your orders",
+    p(`You asked to see your Fonkiart order${orders.length === 1 ? "" : "s"}. Here ${orders.length === 1 ? "it is" : "they are"}:`)
+    + `<div style="border-bottom:1px solid ${C.line};margin:0 0 22px;">${rows}</div>`
+    + small("Questions about one? Reply to this email.")
+    + small("Didn't ask for this? Someone typed your email on fonkiart.com. Nobody else was shown your orders, and you can ignore this email.")
+    + signoff, { big: orders.map(o => o.item_title) });
 }
 
 // The coupon to a buyer who started a Cart checkout and didn't finish paying (Andy, 2026-11-22:

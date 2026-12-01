@@ -18,7 +18,8 @@ import { buyerSignInLink } from "./verifyLink.js";
 import { opCartSaving, opMyCart, opRememberCart } from "./cartMemory.js";
 import { makePass } from "./cartPass.js";
 import { opUnsubscribe, sendCouponEmail } from "./unsubscribe.js";
-import { appliedWords, couponPrices, moneyWords, ownSizes, sizesOf, sizeWords } from "../../src/lib/couponSize.js";
+import { appliedWords, couponPrices, moneyWords, ownSizes, sizesOf, sizesWords, sizeWords } from "../../src/lib/couponSize.js";
+import { couldNotSend, markEmailed, mayEmailAgain } from "./emailOnly.js";
 
 // Every public action the shop needs, run on the server with the service key, so the
 // database itself can stay locked to the public key. Each one does exactly what the
@@ -94,22 +95,45 @@ export async function leadCoupon(db, email, source) {
   return { code, used: false, made: true, fresh: !existing, size: null };
 }
 
-export async function opWelcome(db, body, mail) {
+// The welcome window and the 5-minute box (Andy, 2026-12-01, "fix yes of course !"): the code goes to
+// the email and NEVER onto the screen, and the answer never says whether that email was on the list:
+// anyone can type anyone's email. { sent: true }, plus a pass for the browser that gave a brand-new
+// email (below). What goes to the inbox (emailOnly.js: once every 10 minutes at most for one already
+// on the list, a stranger may be the one asking):
+//  - a new code: the welcome email, as before;
+//  - their code, not used yet: the same code again, with what it gives (its own size, if it has one);
+//  - their code, used: a short note saying so, with no code in it.
+// Not to someone who asked for no more coupons (unsubscribe.js): nothing with a code goes to them.
+// "Verify my email" beside the code: it signs them in as a buyer (verifyLink.js), or is null.
+export async function opWelcome(db, body, mail, now = new Date()) {
   const email = emailField(body.email).toLowerCase();
   const { code, used, made, fresh, size } = await leadCoupon(db, email, "welcome-popup");
-  // Their own code back: with what it gives when that is not the shop's %, so the popup says the truth.
-  const sizes = used ? [] : ownSizes(size);
-  if (!made) return { returning: true, code, used, ...(sizes.length ? { sizes } : {}) };
   const discount = await couponDiscount(db);
-  // Not to someone who asked for no more coupons (unsubscribe.js): their code is on the screen then,
-  // and the site doesn't say it was emailed. "Verify my email" beside the code in the email: it signs
-  // them in as a buyer (verifyLink.js), or is null.
-  const out = await sendCouponEmail(db, mail, { to: email, subject: `Your ${discount}% Welcome Coupon — Fonkiart`,
-    html: async (unsubscribe) => T.welcomeCoupon({ code, discount, verifyLink: await buyerSignInLink(db, email), unsubscribe }) });
-  // The browser that gave this email first may save its cart with it (cartPass.js). An email that
-  // was on the list already gets no pass: a stranger may be the one typing it.
-  const pass = fresh ? makePass(email, code) : null;
-  return { returning: false, code, ...(!out.sent && { emailed: false }), ...(pass && { pass }) };
+  // Who asked for no more coupon emails gets none, and the screen says the same as for anyone; when
+  // that can't be checked, nothing goes and the screen says so (unsubscribe.js whyNoCoupon).
+  if (made) {
+    const out = await sendCouponEmail(db, mail, { to: email, subject: `Your ${discount}% Welcome Coupon — Fonkiart`,
+      html: async (unsubscribe) => T.welcomeCoupon({ code, discount, verifyLink: await buyerSignInLink(db, email), unsubscribe }) });
+    if (out.why === "unchecked") throw couldNotSend();
+    // The browser that gave this email first may save its cart with it (cartPass.js). An email that
+    // was on the list already gets no pass: a stranger may be the one typing it.
+    const pass = fresh ? makePass(email, code) : null;
+    return { sent: true, ...(pass && { pass }) };
+  }
+  if (await mayEmailAgain(db, "welcome-again", email, now)) {
+    if (used) {
+      await mail.send({ to: email, subject: "Your Fonkiart welcome code", htmlContent: T.welcomeUsed() });
+      await markEmailed(db, "welcome-again", email, now);
+    } else {
+      const sizes = ownSizes(size);
+      const words = sizes.length ? sizesWords(sizes, { upTo: true }) : `${discount}% off`;
+      const out = await sendCouponEmail(db, mail, { to: email, subject: "Your Fonkiart welcome code",
+        html: async (unsubscribe) => T.welcomeAgain({ code, words, verifyLink: await buyerSignInLink(db, email), unsubscribe }) });
+      if (out.why === "unchecked") throw couldNotSend();
+      if (out.sent) await markEmailed(db, "welcome-again", email, now);
+    }
+  }
+  return { sent: true };
 }
 
 export async function opCollectors(db, body) {
@@ -665,12 +689,23 @@ export async function opInvoiceApprove(db, body, mail) {
   return { ok: true };
 }
 
-export async function opTrack(db, body) {
+// Track My Order (Andy, 2026-12-01, "fix yes of course !"): the orders go to the email, never onto the
+// screen, and the answer is the same whether that email has orders or not: anyone can type anyone's
+// email. { sent: true }. An email with orders gets them in its inbox, at most once every 10 minutes
+// (emailOnly.js); one with none gets nothing. Signed-in buyers see theirs under My Account as before.
+export async function opTrack(db, body, mail, now = new Date()) {
   const email = text(body.email, 254, "email", { required: true }).toLowerCase();
   if (!email.includes("@")) throw new InputError("Invalid email");
+  // Asked first, for every email, so a note that can't be read answers the same with or without orders.
+  const may = await mayEmailAgain(db, "track", email, now);
   const { data, error } = await withEmail(db.from("Orders").select("id,item_title,status,amount,created_at,client_email"), "client_email", email).order("created_at", { ascending: false });
   if (error) throw error;
-  return { orders: onlyTheirs(data, "client_email", email).map(({ client_email: _email, ...order }) => order) };
+  const orders = onlyTheirs(data, "client_email", email);
+  if (orders.length && may) {
+    await mail.send({ to: email, subject: "Your Fonkiart orders", htmlContent: T.trackOrders({ orders }) });
+    await markEmailed(db, "track", email, now);
+  }
+  return { sent: true };
 }
 
 export async function opLegacyLogin(db, body) {
@@ -757,7 +792,7 @@ export const STORE_OPS = {
   // Public by design, like the key the card form gets (cart-card, card-checkout). Never logged.
   // card-setup above stays key-free.
   "klarna-line": () => ({ publishableKey: publishableKey() }),
-  "track": (db, req) => opTrack(db, req.body || {}),
+  "track": (db, req, mail) => opTrack(db, req.body || {}, mail),
   "legacy-login": (db, req) => opLegacyLogin(db, req.body || {}),
   "buyer": (db, req) => opBuyer(db, req),
   "reset-request": (db, req, mail) => opCustomerResetRequest(db, req.body || {}, mail, siteUrl()),

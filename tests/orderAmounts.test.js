@@ -42,6 +42,12 @@ function fakeDb(tables = {}, { fail = {}, nextId = 1000 } = {}) {
   };
   return { from, tables, writes, asked, auth: { getUser: async (t) => ({ data: { user: tables.signedIn?.[t] || null }, error: null }) } };
 }
+// The server's small private notes (systemNote.js), none written yet: Track My Order and the welcome
+// gift note when they last emailed someone (api/_lib/emailOnly.js).
+const noNotes = () => { const files = {}; return { files, from: () => ({
+  download: async (f) => (f in files ? { data: { text: async () => files[f] }, error: null } : { data: null, error: { statusCode: "404", message: "not found" } }),
+  upload: async (f, blob) => { files[f] = await blob.text(); return { error: null }; },
+}) }; };
 const mailbox = () => { const sent = []; return { sender: "shop@fonkiart.com", sent, send: async (m) => { sent.push(m); } }; };
 const ART = [
   { id: 1, title: "Ocean", price: 950, salePrice: null, isSold: false }, { id: 2, title: "Palms", price: "350", salePrice: "300", isSold: false },
@@ -156,7 +162,12 @@ test("an email is the same email in any capitals: the order keeps it as a sign-i
     Clients: [{ id: 9, email: "Ana@example.com", name: "Ana", password: s.sha256hex("pw") }],
     signedIn: { jwt: { email: "Ana@Example.com", email_confirmed_at: "2026-01-01" } },
   });
-  assert.deepEqual((await s.opTrack(old, { email: "ANA@example.com" })).orders.map((o) => [o.item_title, "client_email" in o]), [["Mine", false], ["Mine too", false]], "Track My Order, and no email in the answer");
+  old.storage = noNotes();
+  const told = mailbox();
+  assert.deepEqual(await s.opTrack(old, { email: "ANA@example.com" }, told), { sent: true }, "Track My Order: nothing about them on the screen (Andy, 2026-12-01)");
+  assert.deepEqual(told.sent.map((m) => m.to), ["ana@example.com"], "her orders go to her inbox");
+  const html = told.sent[0].htmlContent;
+  assert.ok(html.includes(">Mine<") && html.includes(">Mine too<") && !html.includes("Not mine"), "both of hers, whatever the capitals, and nobody else's");
   assert.deepEqual((await s.opBuyer(old, { headers: { authorization: "Bearer jwt" } })).orders.map((o) => o.id), [1, 2], "My Account");
   assert.deepEqual(await s.opLegacyLogin(old, { email: "ana@EXAMPLE.com", password: "pw" }), { ok: true, client: { id: 9, name: "Ana", email: "Ana@example.com" } });
   await s.clientOnce(old, { email: "ana@example.com", fullName: "Ana" });
@@ -167,7 +178,11 @@ test("...and nothing but that email: letters a search reads as wild cards find n
   const people = ["a_b@x.co", "aXb@x.co", "a%@x.co", "anyone@x.co", "a*c@x.co", "aQQc@x.co", "aQc@x.co"];
   for (const email of ["a_b@x.co", "a%@x.co", "a*c@x.co"]) {
     const db = shop({ Orders: people.map((e, n) => ({ id: n + 1, client_email: e.toUpperCase(), item_title: e })) });
-    assert.deepEqual((await s.opTrack(db, { email })).orders.map((o) => o.item_title), [email], email);
+    db.storage = noNotes();
+    const told = mailbox();
+    assert.deepEqual(await s.opTrack(db, { email }, told), { sent: true });
+    const html = told.sent[0].htmlContent;
+    assert.deepEqual(people.filter((p) => html.includes(`>${p}<`)), [email], email);
     const asked = db.asked.find(([t]) => t === "Orders");
     assert.doesNotMatch(asked[3].replace(/\\./g, ""), /%|\*/, `${email}: neither goes to the database as a wild card for any number of letters (${asked[3]})`);
   }
@@ -176,7 +191,45 @@ test("orders that can't be read are an error, never 'you bought nothing'", async
   const s = await store();
   const signedIn = { jwt: { email: "ana@example.com", email_confirmed_at: "2026-01-01" } };
   await assert.rejects(s.opBuyer(shop({ signedIn }, { fail: { "Orders.select": "down" } }), { headers: { authorization: "Bearer jwt" } }), (e) => e.message === "down");
-  await assert.rejects(s.opTrack(shop({}, { fail: { "Orders.select": "down" } }), { email: "ana@example.com" }), (e) => e.message === "down");
+  const down = shop({}, { fail: { "Orders.select": "down" } });
+  down.storage = noNotes();
+  await assert.rejects(s.opTrack(down, { email: "ana@example.com" }, mailbox()), (e) => e.message === "down");
+});
+
+test("Track My Order: one answer for every email; the orders go only to their own inbox, at most once in 10 minutes; a note that can't be read says so for every email alike", async () => {
+  // Andy, 2026-12-01 ("fix yes of course !"): anyone could type anyone's email and read their orders.
+  const s = await store();
+  const db = shop({ Orders: [
+    { id: 1, client_email: "ana@example.com", item_title: "Ocean", status: "paid", amount: 950, created_at: "2026-11-20T15:00:00Z" },
+    { id: 2, client_email: "bo@example.com", item_title: "Palms", status: "shipped", amount: 300, created_at: "2026-11-21T15:00:00Z" },
+  ] });
+  db.storage = noNotes();
+  const mail = mailbox();
+  const at = (min) => new Date(Date.parse("2026-12-01T15:00:00Z") + min * 60000);
+  for (const email of ["ana@example.com", "nobody@example.com"]) assert.deepEqual(await s.opTrack(db, { email }, mail, at(0)), { sent: true }, email);
+  assert.deepEqual(mail.sent.map((m) => [m.to, m.subject]), [["ana@example.com", "Your Fonkiart orders"]], "control: hers to her inbox; nothing to an email with none");
+  const html = mail.sent[0].htmlContent;
+  assert.ok(html.includes(">Ocean<") && !html.includes("Palms"), "her order, and nobody else's");
+  assert.match(html, /\$950/);
+  assert.match(html, /November 20, 2026/);
+  for (const min of [1, 9.9]) assert.deepEqual(await s.opTrack(db, { email: " ANA@example.com" }, mail, at(min)), { sent: true }, `${min} minutes later`);
+  assert.equal(mail.sent.length, 1, "pressed again inside 10 minutes: the same answer, and no second email");
+  await s.opTrack(db, { email: "ana@example.com" }, mail, at(10));
+  assert.equal(mail.sent.length, 2, "control: 10 minutes on, once more");
+  assert.ok(Object.keys(db.storage.files).every((f) => !/ana|example/.test(f)), "the notes are named by a fingerprint, never the email");
+  // The notes can't be read: nothing goes, and every email gets the same "couldn't send", orders or not.
+  const blind = shop({ Orders: db.tables.Orders });
+  blind.storage = { from: () => ({ download: async () => ({ data: null, error: { statusCode: "500", message: "Storage is down" } }) }) };
+  const warn = console.warn; const said = [];
+  console.warn = (...a) => said.push(a.join(" "));
+  try {
+    for (const email of ["ana@example.com", "nobody@example.com"]) {
+      await assert.rejects(s.opTrack(blind, { email }, mail, at(30)), (e) => e.status === 503 && e.message === "We couldn't send that just now. Please try again.", email);
+    }
+  } finally { console.warn = warn; }
+  assert.equal(mail.sent.length, 2);
+  assert.equal(said.length, 2, "the log says why, once each");
+  assert.ok(said.every((l) => !/ana@|nobody@/.test(l)), "and never the email");
 });
 
 test("a cart shows today's price, title and picture; one that changed nothing is the very same cart", async () => {

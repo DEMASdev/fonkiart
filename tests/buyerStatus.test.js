@@ -10,7 +10,9 @@ import * as status from "../src/lib/orderStatus.js";
 
 const { ORDER_STATUSES } = status;
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
-const VIEWS = { "My Account": "src/pages/BuyerDashboard.jsx", "Track my order": "src/components/TrackOrderModal.jsx" };
+// Track my order shows no order on the screen since 2026-12-01 (Andy: "fix yes of course !"): its
+// orders go to the email, and that email reads the same table (api/_lib/emails.js trackOrders).
+const VIEWS = { "My Account": "src/pages/BuyerDashboard.jsx" };
 const look = (s) => {
   assert.equal(typeof status.statusLook, "function", "lib/orderStatus.js gives the buyer screens a statusLook");
   return status.statusLook(s);
@@ -57,6 +59,15 @@ test("My Account and Track my order read the one table: no status colours, names
       assert.ok(!new RegExp(`["'\`]${word}["'\`]`).test(code), `${name} spells the word "${word}" itself`);
     }
   }
+});
+
+test("Track my order: nothing about an order on the screen, and its email reads the one table", () => {
+  const screen = read("src/components/TrackOrderModal.jsx");
+  assert.doesNotMatch(screen, /statusLook|item_title|amount|created_at|orders\.map/, "the screen shows no order");
+  const mail = read("api/_lib/emails.js");
+  assert.match(mail, /import \{ statusLook \} from "\.\.\/\.\.\/src\/lib\/orderStatus\.js";/);
+  assert.match(mail, /statusLook\(o\.status\)\.label/, "each order's word comes from the table");
+  for (const [s, word] of ORDER_STATUSES) assert.ok(!new RegExp(`["'\`]${word}["'\`]`).test(mail.slice(mail.indexOf("export function trackOrders"), mail.indexOf("export function trackOrders") + 2000)), `the email spells "${word}" (${s}) itself`);
 });
 
 test("My Account's line walks the shared list: a dot and a word for every status, Paid included", () => {

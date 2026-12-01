@@ -454,17 +454,26 @@ test("paying another way after all, and coming back with new details: the $ word
   assert.deepEqual(saved(db).map(r => r.notes), THREE.map(() => "Order Ref: FA-2710 · Sara Test · 9 Ocean Dr, Miami, FL, 33101, USA · $1,200 coupon applied · Paying by Zelle"));
 });
 
-test("the welcome popup's answer: their own code back, with what it gives when that isn't the shop's %", async () => {
-  assert.deepEqual(await opWelcome(shop([lead(SARA, KEPT)]), { email: SARA }, mailbox()), { returning: true, code: "FK-TEST-AAAA", used: false, sizes: [{ percent: 15 }, DOLLARS] });
-  // Nothing more for anyone else: no size, none any more, or no real one.
-  for (const over of [{}, { coupon_size: null }, { coupon_size: [] }, { coupon_size: "x" }]) assert.deepEqual(await opWelcome(shop([lead(SARA, over)]), { email: SARA }, mailbox()), { returning: true, code: "FK-TEST-AAAA", used: false });
-  assert.deepEqual(await opWelcome(shop([lead(SARA, { ...KEPT, coupon_used: true })]), { email: SARA }, mailbox()), { returning: true, code: "FK-TEST-AAAA", used: true });
+test("the welcome popup: an email on the list gets its own code again BY EMAIL, with what it gives when that isn't the shop's %; the screen gets nothing about it", async () => {
+  // Since 2026-12-01 (Andy, "fix yes of course !"): anyone can type anyone's email, so the code only goes to that inbox.
+  const again = async (over) => {
+    const mail = mailbox();
+    assert.deepEqual(await opWelcome(shop([lead(SARA, over)]), { email: SARA }, mail), { sent: true }, JSON.stringify(over));
+    assert.deepEqual(mail.sent.map((m) => m.to), [SARA], JSON.stringify(over));
+    return mail.sent[0].htmlContent;
+  };
+  const html = await again(KEPT);
+  assert.ok(html.includes("FK-TEST-AAAA") && html.includes("15% off or up to $300 off your first purchase"), "control: their code and its own size");
+  // The shop's % for anyone else: no size, none any more, or no real one.
+  for (const over of [{}, { coupon_size: null }, { coupon_size: [] }, { coupon_size: "x" }]) assert.ok((await again(over)).includes("15% off your first purchase"), JSON.stringify(over));
+  const used = await again({ ...KEPT, coupon_used: true });
+  assert.ok(/already been used/.test(used) && !used.includes("FK-TEST-AAAA"), "used: said so, and no code in it");
 });
 
 test("control: until the database change has run, the checkout, the card, Zelle and the popup work to the dollar as before", async () => {
   const before = (over = {}) => shop([lead(SARA, over)], { leads: BEFORE });
   assert.equal((await opCoupon(before(), { code: "FK-TEST-AAAA", email: SARA })).status, "valid");
-  assert.deepEqual(await opWelcome(before(), { email: SARA }, mailbox()), { returning: true, code: "FK-TEST-AAAA", used: false });
+  assert.deepEqual(await opWelcome(before(), { email: SARA }, mailbox()), { sent: true });
   const c = await leadCoupon(before(), SARA, "welcome-popup");
   assert.deepEqual([c.code, c.used, c.made], ["FK-TEST-AAAA", false, false]);
   const pages = fakeStripe();
@@ -703,19 +712,19 @@ test("Admin -> Leads: a code with a size of its own shows it after the code; eve
   assert.match(read("src/admin/LeadsTab.jsx"), /Generate a unique \{discount\}% off coupon code for any email\./, "+ Create Coupon stays as it is");
 });
 
-test("the welcome popup tells the truth to someone coming back for a code with a size of its own", async () => {
+test("the welcome popup: the same words on the screen whatever comes back; what a code gives is in its email, never here", async () => {
   const said = async (answer) => {
     const Welcome = await component("src/components/WelcomeModal.jsx", { "../lib/store": { storeCall: async () => answer }, "../lib/cartMemory": { remember() {} }, "./Pic": { default: () => null }, "./SignInLine": { default: () => null } });
     const screen = draw(Welcome, { onClose() {}, discount: 15, artworks: [] });
     screen.one("email box", n => n.type === "input").props.onChange({ target: { value: SARA } });
     await screen.one("button", n => n.type === "button" && screen.text(n) === "Get My Coupon →").props.onClick();
     await settle();
-    return /One use only · (.+?) · tied to your email\./.exec(screen.text())?.[1];
+    return screen.text();
   };
-  const back = { returning: true, code: "FK-TEST-AAAA", used: false };
-  assert.equal(await said({ ...back, sizes: [{ percent: 15 }, DOLLARS] }), "15% off or up to $300 off");
-  assert.equal(await said({ ...back, sizes: [{ percent: 20 }] }), "20% off");
-  for (const sizes of [undefined, null, [], "x", [{ percent: 400 }]]) assert.equal(await said({ ...back, sizes }), "15% off", `the shop's %: ${JSON.stringify(sizes)}`);
+  const plain = await said({ sent: true });
+  assert.match(plain, /One use only · tied to your email\./, "control: the shop's words");
+  for (const answer of [{ sent: true, returning: true, code: "FK-TEST-AAAA", used: false, sizes: [{ percent: 15 }, DOLLARS] }, { sent: true, pass: "p" }]) assert.equal(await said(answer), plain, JSON.stringify(answer));
+  assert.doesNotMatch(read("src/components/WelcomeModal.jsx"), /couponSize|sizesWords/, "it no longer works out a size");
 });
 
 test("the welcome popup: Enter pressed again while it is on its way is still one; one that failed can be tried again", async () => {
@@ -731,10 +740,10 @@ test("the welcome popup: Enter pressed again while it is on its way is still one
   try { enter(); enter(); await settle(); } finally { console.error = keep; }
   assert.deepEqual(asked, [["welcome", SARA]], "two presses, one");
   assert.match(screen.text(), /Error: not now/);
-  answer = { returning: false, code: "FK-TEST-AAAA", used: false };
+  answer = { sent: true };
   const { onKeyDown } = screen.one("email box", n => n.type === "input").props;
   onKeyDown({ key: "Enter" }); onKeyDown({ key: "Enter" }); onKeyDown({ key: "a" });
   await settle();
   assert.equal(asked.length, 2, "tried again, once");
-  assert.match(screen.text(), /Check your inbox! Your unique coupon is also right here:/);
+  assert.match(screen.text(), /Check your inbox! Your welcome code is on its way to sara\.test@example\.com ?\./);
 });

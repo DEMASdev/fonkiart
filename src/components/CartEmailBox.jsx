@@ -11,7 +11,9 @@ import "../cartBox.css";
 // same email as the welcome window (the store action "welcome"), whose email also carries "Verify
 // my email". The email is remembered AT ONCE (src/lib/cartMemory.js). It says plainly that the code
 // is sent, and, only while cart saving is on (saving: the store action "cart-saving"), that the
-// pieces are remembered with the email; only then is the cart saved with it. An email that was on
+// pieces are remembered with the email; only then is the cart saved with it. The code goes to the
+// email, never onto this screen, and the words after sending are the same for everyone (Andy,
+// 2026-12-01, "fix yes of course !"; api/_lib/storeOps.js opWelcome). An email that was on
 // the list already is answered with no pass, so its cart is saved only once they sign in, and that
 // is what it says then (SignInLine, onSignIn). Closed with the X, "No thanks", Escape or a tap
 // outside it. The pieces are shown whole.
@@ -22,7 +24,7 @@ export default function CartEmailBox({ cart, percent, saving, onSignIn, onClose 
   const [email, setEmail] = useState("");
   const [err, setErr] = useState("");
   const [sending, setSending] = useState(false);
-  const [done, setDone] = useState(null); // { code, returning, used, email, emailed: it was sent, kept: its cart is saved with it }
+  const [done, setDone] = useState(null); // { email, kept: its cart is saved with it }
   const box = useRef(null);
 
   useEffect(() => { box.current?.focus(); }, []);
@@ -41,7 +43,7 @@ export default function CartEmailBox({ cart, percent, saving, onSignIn, onClose 
     try {
       const r = await storeCall("welcome", { email: v });
       remember(v, { told: saving, pass: r.pass }); // told: the words above said the pieces are remembered
-      setDone({ code: r.code, returning: !!r.returning, used: !!r.used, email: v, emailed: r.emailed !== false, kept: toldEmail() === v });
+      setDone({ email: v, kept: toldEmail() === v });
     } catch {
       setErr("That didn't go through. Please try again.");
     }
@@ -60,7 +62,7 @@ export default function CartEmailBox({ cart, percent, saving, onSignIn, onClose 
 
         <h2 id="cart-box-title" className="cart-box-title">
           {!done ? <>Leave your email and get <span className="cart-box-pct">{percent}%</span> off these pieces</>
-            : done.used ? "Thank you for coming back" : done.returning ? "Welcome back" : done.emailed === false ? "Here is your code" : "Your code is on its way"}
+            : "Your code is on its way"}
         </h2>
         <div className="cart-box-pieces">
           {pieces.map((p) => (
@@ -87,30 +89,13 @@ export default function CartEmailBox({ cart, percent, saving, onSignIn, onClose 
   );
 }
 
-// After sending: the code (or that it was used), "Verify my email" for someone new (emailed: false:
-// they asked for no more coupons by email, so nothing says it was sent), and, only
-// while cart saving is on, that the pieces are saved with the email, or how they would be.
+// After sending: where it went, the same words for everyone, and, only while cart saving is on, that
+// the pieces are saved with the email, or how they would be.
 export function BoxSent({ done, saving, onSignIn, onClose }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    navigator.clipboard?.writeText(done.code)
-      .then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })
-      .catch(() => {});
-  };
   return (
     <div role="status">
-      {done.used ? (
-        <p className="cart-box-text">Your welcome code has already been used.</p>
-      ) : (
-        <>
-          {done.returning && <p className="cart-box-text">Your welcome code is still waiting for you:</p>}
-          <div className="cart-box-code">
-            <span className="cart-box-code-text">{done.code}</span>
-            <button type="button" className="cart-box-copy" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
-          </div>
-          {!done.returning && done.emailed !== false && <p className="cart-box-text">We sent it to your email, with a &ldquo;Verify my email&rdquo; button that signs you in. No password needed.</p>}
-        </>
-      )}
+      <p className="cart-box-text">Check your inbox at <strong style={{ overflowWrap:"anywhere" }}>{done.email}</strong>. Your code comes with a &ldquo;Verify my email&rdquo; button that signs you in. No password needed.</p>
+      <p className="cart-box-text">For your privacy, codes only go to their own email, and never to one that turned off coupon emails.</p>
       {saving && done.kept && <p className="cart-box-text">Your pieces are saved with your email.</p>}
       {saving && !done.kept && <SignInLine email={done.email} onSignIn={onSignIn && ((v) => { onClose(); onSignIn(v); })} />}
       <button type="button" className="cart-box-send" onClick={onClose}>Keep shopping</button>

@@ -188,14 +188,16 @@ test("3bb the welcome gift hands the pass only to whoever gives an email FIRST: 
   const db = fakeDb({ leads: [LEAD(), LEAD({ id: 8, email: "cart@example.com", coupon_code: null, cart: cartOf(12), cart_at: ago(HOUR) })] });
   const mail = mailbox();
   const { out, said } = await logsOf(() => opWelcome(db, { email: " New@Example.com " }, mail));
-  assert.equal(out.returning, false);
-  assert.equal(goodPass(out.pass, "new@example.com", out.code), true, "control: someone new gets one, good for their email and code");
-  // Typed again (a stranger, or them on another device): today's answer, and no pass.
-  assert.deepEqual(await opWelcome(db, { email: "new@example.com" }, mail), { returning: true, code: out.code, used: false });
-  assert.deepEqual(await opWelcome(db, { email: "ana@example.com" }, mail), { returning: true, code: "FK-AAAA-BBBB", used: false });
-  // On the list with no code (their cart was saved signed in): a code as today, and no pass to that cart.
+  assert.equal(out.sent, true);
+  assert.ok(!("code" in out), "the code goes to the email, never onto the screen (Andy, 2026-12-01)");
+  const code = db.tables.Leads.find((r) => r.email === "new@example.com").coupon_code;
+  assert.equal(goodPass(out.pass, "new@example.com", code), true, "control: someone new gets one, good for their email and code");
+  // Typed again (a stranger, or them on another device): the same answer as anyone, and no pass.
+  assert.deepEqual((await logsOf(() => opWelcome(db, { email: "new@example.com" }, mail))).out, { sent: true });
+  assert.deepEqual((await logsOf(() => opWelcome(db, { email: "ana@example.com" }, mail))).out, { sent: true });
+  // On the list with no code (their cart was saved signed in): a code by email as today, and no pass to that cart.
   const { out: coded } = await logsOf(() => opWelcome(db, { email: "cart@example.com" }, mail));
-  assert.deepEqual([coded.returning, typeof coded.code, "pass" in coded], [false, "string", false]);
+  assert.deepEqual([coded.sent, "code" in coded, "pass" in coded], [true, false, false]);
   assert.equal((await leadCoupon(fakeDb(), "x@example.com", "welcome-popup")).fresh, true);
   assert.equal((await leadCoupon(fakeDb({ leads: [LEAD({ email: "x@example.com", coupon_code: null })] }), "x@example.com", "welcome-popup")).fresh, false);
   // Never in an email, never in a log.
@@ -1084,12 +1086,14 @@ test("3bb the words for an email on the list already: 'Sign in and your cart is 
   const base = await given({});
   const signIn = await loadSrc("src/components/SignInLine.jsx", base);
   const box = await loadSrc("src/components/CartEmailBox.jsx", { ...base, "./SignInLine": signIn });
-  const RETURNING = { code: "FK-TEST-0001", returning: true, used: false, email: "ana@example.com", kept: false };
+  // The code goes to the email, never onto the screen, in the same words for everyone (Andy, 2026-12-01).
+  const RETURNING = { email: "ana@example.com", kept: false };
+  const HEAD = "Check your inbox at ana@example.com. Your code comes with a “Verify my email” button that signs you in. No password needed. For your privacy, codes only go to their own email, and never to one that turned off coupon emails.";
   const sent = async (props) => (await drawn(box.BoxSent, { done: RETURNING, saving: true, onSignIn() {}, onClose() {}, ...props })).words;
-  assert.equal(await sent({}), "Your welcome code is still waiting for you: FK-TEST-0001 Copy Sign in and your cart is saved too. Sign in Keep shopping");
-  assert.equal(await sent({ saving: false }), "Your welcome code is still waiting for you: FK-TEST-0001 Copy Keep shopping", "off: today's words");
-  assert.equal(await sent({ onSignIn: undefined }), "Your welcome code is still waiting for you: FK-TEST-0001 Copy Keep shopping", "signed in already");
-  assert.equal(await sent({ done: { ...RETURNING, kept: true } }), "Your welcome code is still waiting for you: FK-TEST-0001 Copy Your pieces are saved with your email. Keep shopping", "this browser's own email, with its pass");
+  assert.equal(await sent({}), `${HEAD} Sign in and your cart is saved too. Sign in Keep shopping`);
+  assert.equal(await sent({ saving: false }), `${HEAD} Keep shopping`, "off: today's words");
+  assert.equal(await sent({ onSignIn: undefined }), `${HEAD} Keep shopping`, "signed in already");
+  assert.equal(await sent({ done: { ...RETURNING, kept: true } }), `${HEAD} Your pieces are saved with your email. Keep shopping`, "this browser's own email, with its pass");
   // What the button does: the box closes, then the sign-in window opens with that email.
   const did = [];
   const tree = box.BoxSent.toString(); // (its own source: the two in that order)
@@ -1107,7 +1111,7 @@ test("3bb the words for an email on the list already: 'Sign in and your cart is 
   const all = (node, pick, out = []) => { for (const n of [].concat(node ?? [])) if (Array.isArray(n)) all(n, pick, out); else if (n?.props) { if (pick(n)) out.push(n); all(n.props.children, pick, out); } return out; };
   const gave = [];
   const lib = { ...base["../lib/cartMemory"], remember: (...a) => { gave.push(a); return true; }, toldEmail: () => (gave.at(-1)?.[1].pass ? gave.at(-1)[0] : "") };
-  for (const [answer, kept, saving] of [[{ code: "FK-1", returning: false, pass: "pass-1" }, true, true], [{ code: "FK-1", returning: true, used: false }, false, true], [{ code: "FK-1", returning: true, used: false }, false, false]]) {
+  for (const [answer, kept, saving] of [[{ sent: true, pass: "pass-1" }, true, true], [{ sent: true }, false, true], [{ sent: true }, false, false]]) {
     const files = { ...base, react: { ...react, useRef: () => ({ current: null }) }, "../lib/store": { storeCall: async () => answer }, "../lib/cartMemory": lib };
     globalThis.window = new EventTarget();
     const { default: Box } = await loadSrc("src/components/CartEmailBox.jsx", { ...files, "./SignInLine": signIn });

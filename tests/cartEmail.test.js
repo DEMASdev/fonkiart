@@ -102,6 +102,12 @@ function fakeDb({ leads = [], artworks = [], settings = { couponDiscount: 15 }, 
   const storage = { from: () => ({ download: async () => ({ data: null, error: { message: "Object not found", statusCode: "404" } }) }) };
   return { from, auth, storage, writes, asked, tables };
 }
+// The server's small private notes (systemNote.js), none written yet: the welcome gift notes when it
+// last emailed someone their code again (api/_lib/emailOnly.js).
+const noNotes = () => { const files = {}; return { files, from: () => ({
+  download: async (f) => (f in files ? { data: { text: async () => files[f] }, error: null } : { data: null, error: { statusCode: "404", message: "not found" } }),
+  upload: async (f, blob) => { files[f] = await blob.text(); return { error: null }; },
+}) }; };
 const mailbox = () => { const sent = []; return { sender: "shop@fonkiart.com", sent, send: async (m) => { sent.push(m); } }; };
 const req = (body, token) => ({ body, headers: token ? { authorization: `Bearer ${token}` } : {} });
 // What the code logs while fn runs: the link signs someone in, so it must never be there.
@@ -314,10 +320,10 @@ test("Verify my email: someone new gets Supabase's own sign-in link, made as a B
   const html = mail.sent[0].htmlContent;
   assert.match(html, /Verify my email/);
   assert.ok(html.includes(`href="${LINK.replace(/&/g, "&amp;")}"`), "the button carries the link");
-  assert.ok(html.includes(out.code), "the code is in the same email");
+  assert.ok(html.includes(db.tables.Leads.find((r) => r.email === "new@example.com").coupon_code), "the code is in the same email");
   assert.match(html, /20% off/);
-  // The link signs someone in: never back to the browser, never in a log.
-  assert.deepEqual(Object.keys(out).sort(), ["code", "pass", "returning"]);
+  // The link signs someone in: never back to the browser, never in a log. The code is never on the screen (Andy, 2026-12-01).
+  assert.deepEqual(Object.keys(out).sort(), ["pass", "sent"]);
   assert.doesNotMatch(JSON.stringify(out), /tok-123|verify/);
   assert.doesNotMatch(said.join("\n"), /tok-123|supabase\.co|new@example\.com/i);
   assert.equal(db.asked.updateUserById + db.asked.deleteUser, 0, "nobody's sign-in is changed");
@@ -343,23 +349,32 @@ test("Verify my email: a buyer gets their own link; a collector's sign-in (or an
     fakeDb({ link: "http://plain.example/verify" }), { ...fakeDb(), auth: {} }]) {
     const mail = mailbox();
     const { out, said } = await logsOf(() => store.opWelcome(db, { email: "new@example.com" }, mail));
-    assert.equal(out.returning, false);
+    assert.equal(out.sent, true);
     assert.equal(mail.sent.length, 1);
     assert.doesNotMatch(mail.sent[0].htmlContent, /Verify my email/);
-    assert.ok(mail.sent[0].htmlContent.includes(out.code));
+    assert.ok(mail.sent[0].htmlContent.includes(db.tables.Leads.find((r) => r.email === "new@example.com").coupon_code));
     assert.doesNotMatch(said.join("\n"), /new@example\.com|plain\.example/);
   }
 }));
 
-test("Verify my email: an email already on the list is answered as before, with no new email (nobody can flood an inbox by typing it again)", async () => {
+test("Verify my email: an email already on the list gets the same answer as anyone, and its code again by email at most once in 10 minutes (nobody can flood an inbox by typing it again)", () => withPass(async () => {
   const v = await load("api/_lib/verifyLink.js");
   assert.ok(v, "api/_lib/verifyLink.js is there");
   const store = await import(new URL("api/_lib/storeOps.js", root).href);
   const db = fakeDb({ leads: [LEAD()] });
+  db.storage = noNotes();
   const mail = mailbox();
-  assert.deepEqual(await store.opWelcome(db, { email: "ana@example.com" }, mail), { returning: true, code: "FK-AAAA-BBBB", used: false });
-  assert.deepEqual([mail.sent.length, db.asked.generateLink.length], [0, 0]);
-});
+  const at = (min) => new Date(Date.parse("2026-12-01T15:00:00Z") + min * 60000);
+  assert.deepEqual(await store.opWelcome(db, { email: "ana@example.com" }, mail, at(0)), { sent: true });
+  assert.deepEqual(mail.sent.map((m) => [m.to, m.subject]), [["ana@example.com", "Your Fonkiart welcome code"]], "control: her code goes to her own inbox");
+  assert.ok(mail.sent[0].htmlContent.includes("FK-AAAA-BBBB") && /Didn&#39;t ask for this\?|Didn't ask for this\?/.test(mail.sent[0].htmlContent));
+  for (const min of [1, 9.9]) assert.deepEqual(await store.opWelcome(db, { email: "ANA@example.com " }, mail, at(min)), { sent: true }, `${min} minutes later`);
+  assert.equal(mail.sent.length, 1, "typed again inside 10 minutes: the same words on the screen, and no second email");
+  assert.deepEqual(await store.opWelcome(db, { email: "ana@example.com" }, mail, at(10)), { sent: true });
+  assert.equal(mail.sent.length, 2, "control: 10 minutes on, once more");
+  assert.deepEqual(Object.keys(db.storage.files).length, 1, "one small note for her, named by a fingerprint");
+  assert.doesNotMatch(Object.keys(db.storage.files)[0], /ana|example/);
+}));
 
 test("the signed-in buyer lands in My Account, never the Collectors Room; the room is never this link's way in", async () => {
   const { landing } = await import(new URL("src/lib/landing.js", root).href);
@@ -644,15 +659,17 @@ test("the words that say a cart is saved show only while cart saving is on (draw
   // only when it is (kept: its pass was handed over). An email on the list already has none: signing
   // in is what saves its cart, and that is what it says.
   const sent = (saving, done, onSignIn = () => {}) => draw(box.BoxSent, { done, saving, onSignIn, onClose() {} });
-  const NEW = { code: "FK-TEST-0001", returning: false, used: false, email: "ana@example.com", kept: true };
+  // Since 2026-12-01 (Andy, "fix yes of course !"): where the code went, the same words for every
+  // email, and never the code itself.
+  const NEW = { email: "ana@example.com", kept: true };
   for (const saving of [false, true]) {
-    assert.match(sent(saving, NEW), /FK-TEST-0001/);
-    assert.match(sent(saving, NEW), /We sent it to your email, with a “Verify my email” button that signs you in\. No password needed\./);
+    assert.match(sent(saving, NEW), /^Check your inbox at ana@example\.com\. Your code comes with a “Verify my email” button that signs you in\. No password needed\. For your privacy, codes only go to their own email, and never to one that turned off coupon emails\./);
+    assert.doesNotMatch(sent(saving, { ...NEW, code: "FK-TEST-0001" }), /FK-/, "no code on the screen, even one handed over");
   }
   assert.doesNotMatch(sent(false, NEW), /saved/i, "off: no saved line");
   assert.match(sent(true, NEW), /Your pieces are saved with your email\./, "control: on, the line is there");
   assert.doesNotMatch(sent(true, NEW), /Sign in/, "saved already: no need to sign in");
-  for (const done of [{ ...NEW, returning: true, kept: false }, { ...NEW, returning: true, used: true, kept: false }]) {
+  for (const done of [{ ...NEW, kept: false }]) {
     assert.doesNotMatch(sent(false, done), /saved|Sign in/i, JSON.stringify(done));
     assert.doesNotMatch(sent(true, done), /Your pieces are saved/, JSON.stringify(done));
     assert.match(sent(true, done), /Sign in and your cart is saved too\. Sign in Keep shopping$/, JSON.stringify(done));

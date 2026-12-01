@@ -27,7 +27,7 @@ test("useOnce: a second press while the first is being answered does nothing; af
   assert.equal(n, 3);
 });
 
-test("Track My Order: Enter held down asks once; out of reach is said, never 'no orders'", async () => {
+test("Track My Order: Enter held down asks once; the same words for every email; out of reach is said", async () => {
   await quiet(async () => {
     const asked = [];
     let answer;
@@ -38,12 +38,15 @@ test("Track My Order: Enter held down asks once; out of reach is said, never 'no
     let say; answer = () => new Promise((ok) => { say = ok; });
     for (let i = 0; i < 4; i++) box().props.onKeyDown({ key: "Enter" });
     assert.equal(asked.length, 1, "once");
-    say({ orders: [] }); await settle();
-    assert.match(screen.text(), /No orders found for this email\./, "control: the shop's own word");
+    say({ sent: true }); await settle();
+    // Andy, 2026-12-01 ("fix yes of course !"): the orders go to the email, never onto the screen, and the
+    // words are the same whether that email has orders or not.
+    assert.match(screen.text(), /If there are orders for ana@example\.com ?, they're on their way to that inbox now\./, `control: the shop's own words (${screen.text()})`);
+    assert.doesNotMatch(screen.text(), /No orders found|Pending|Paid|Shipped|\$/, "nothing about any order");
     answer = NO_NET;
     box().props.onKeyDown({ key: "Enter" }); await settle();
-    assert.match(screen.text(), /We couldn't look that up just now\. Please try again\./);
-    assert.doesNotMatch(screen.text(), /No orders found/);
+    assert.match(screen.text(), /We couldn't send that just now\. Please try again\./);
+    assert.doesNotMatch(screen.text(), /on their way/);
   });
 });
 

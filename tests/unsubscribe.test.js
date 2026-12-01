@@ -321,25 +321,33 @@ test("and no coupon goes any other way: each builder is only ever called inside 
   assert.deepEqual("await mail.send({ htmlContent: T.couponGift({ code }) })".match(calls), ["T.couponGift("]);
 });
 
-test("the welcome gift: someone who asked still gets their code on the screen, no email, and nothing says one went", async () => {
+test("the welcome gift: someone who asked gets no email and no code on the screen, and the same answer as anyone; when it can't be checked, nothing goes and the screen says so", async () => {
+  // Since 2026-12-01 (Andy, "fix yes of course !") the code is never on the screen: anyone can type anyone's email.
   const u = await unsub();
   const { opWelcome } = await load("api/_lib/storeOps.js");
   const db = shop(), mail = mailbox();
   const first = await quiet(() => opWelcome(db, { email: "Cy.Test@example.com" }, mail));
-  assert.deepEqual([mail.sent.length, "emailed" in first], [1, false], "control: as before");
+  assert.deepEqual([mail.sent.length, first.sent, "code" in first], [1, true, false], "control: someone new gets the email");
   assert.equal(u.emailOf(tokenIn(mail.sent[0].htmlContent)), CY);
   assert.match(mail.sent[0].htmlContent, /Verify my email/);
-  // Asked, and their row deleted since: typed again, it is a new row.
+  // Asked, and their row deleted since: typed again, it is a new row, and nothing goes.
   await asks(db, CY);
   db.tables.Leads.length = 0; db.links.length = 0;
   const again = await quiet(() => opWelcome(db, { email: CY }, mail));
-  assert.deepEqual([again.returning, again.emailed, typeof again.pass], [false, false, "string"]);
-  assert.equal(again.code, db.lead(CY).coupon_code);
+  assert.deepEqual([again.sent, "code" in again, typeof again.pass], [true, false, "string"], "the same answer as anyone new");
+  assert.ok(db.lead(CY).coupon_code, "their row keeps its code");
   assert.deepEqual([mail.sent.length, db.links], [1, []], "no email, and no sign-in link made for nothing");
-  // It can't be checked: the same, for anyone.
+  // Asked, and on the list: typed again, still nothing, and the same answer.
+  assert.deepEqual(await quiet(() => opWelcome(db, { email: CY }, mail)), { sent: true });
+  assert.equal(mail.sent.length, 1);
+  // It can't be checked: nothing goes, and the screen is told it couldn't send, new or on the list alike.
   db.down = "Storage is down";
-  const blind = await quiet(() => opWelcome(db, { email: "dee.test@example.com" }, mail));
-  assert.deepEqual([blind.emailed, typeof blind.code, mail.sent.length], [false, "string", 1]);
+  for (const email of ["dee.test@example.com", CY]) {
+    const { out, said } = await logsOf(() => opWelcome(db, { email }, mail).then(() => "answered", (e) => [e.status, e.message]));
+    assert.deepEqual(out, [503, "We couldn't send that just now. Please try again."], email);
+    assert.match(said, /not sent/, `${email}: the log says why`);
+  }
+  assert.equal(mail.sent.length, 1);
 });
 
 test("Admin -> Orders, both lists: to someone who asked nothing is made, saved, sent or noted, and the answer says so", async () => {
@@ -610,7 +618,7 @@ test("the site around it: the link opens its own page, with no popup over it, ne
   assert.doesNotMatch(read("src/pages/UnsubscribePage.jsx"), /alert\(|confirm\(|prompt\(|useEffect/, "no browser pop-up, and nothing that runs by itself");
 });
 
-test("the two popups: nothing says the code was emailed when it wasn't", async () => {
+test("the two popups: never a code on the screen, and their words hold for anyone, one who turned off coupon emails too", async () => {
   const say = async (answer) => {
     const Welcome = await component("src/components/WelcomeModal.jsx", { "../lib/store": { storeCall: async () => answer }, "../lib/cartMemory": { remember() {}, toldEmail: () => "" }, "./Pic": { default: () => null }, "./SignInLine": { default: () => null }, "../lib/couponSize": await load("src/lib/couponSize.js") });
     const screen = draw(Welcome, { onClose() {}, discount: 15, artworks: [] });
@@ -619,20 +627,18 @@ test("the two popups: nothing says the code was emailed when it wasn't", async (
     await settle();
     return screen.text();
   };
-  const made = { returning: false, code: "FK-TEST-AAAA" };
-  assert.match(await say(made), /Check your inbox! Your unique coupon is also right here: FK-TEST-AAAA/, "control: as before");
-  const without = await say({ ...made, emailed: false });
-  assert.match(without, /Your unique coupon is right here: FK-TEST-AAAA/);
-  assert.doesNotMatch(without, /inbox|emailed|sent/i);
+  const welcome = await say({ sent: true });
+  assert.match(welcome, /Check your inbox! Your welcome code is on its way to ana\.test@example\.com ?\./, "control: the shop's words");
+  assert.match(welcome, /never to one that turned off coupon emails\./, "true for one who did, too");
+  assert.doesNotMatch(await say({ sent: true, returning: true, code: "FK-TEST-AAAA" }), /FK-TEST-AAAA|Welcome back|right here/, "an old answer with a code: still not on the screen");
   const box = async (done) => {
     const BoxSent = await component("src/components/CartEmailBox.jsx", { "lucide-react": { X: () => null }, "../lib/store": {}, "../lib/cartMemory": {}, "../lib/couponSize": {}, "./Pic": { default: () => null }, "./SignInLine": { default: () => null }, "../utils/helpers": {} }, "BoxSent");
     return draw(BoxSent, { done, saving: false, onClose() {} }).text();
   };
-  const sent = { code: "FK-TEST-AAAA", email: ANA, returning: false, used: false };
-  assert.match(await box({ ...sent, emailed: true }), /We sent it to your email/, "control: as before");
-  assert.doesNotMatch(await box({ ...sent, emailed: false }), /sent it|your email|Verify/);
-  assert.match(read("src/components/CartEmailBox.jsx"), /done\.emailed === false \? "Here is your code" : "Your code is on its way"/);
-  assert.match(read("src/components/CartEmailBox.jsx"), /emailed: r\.emailed !== false/);
+  const done = { email: ANA, kept: false };
+  assert.match(await box(done), /Check your inbox at ana\.test@example\.com ?\..*never to one that turned off coupon emails\./, "control: the shop's words");
+  assert.doesNotMatch(await box({ ...done, code: "FK-TEST-AAAA" }), /FK-TEST-AAAA/);
+  for (const f of ["src/components/CartEmailBox.jsx", "src/components/WelcomeModal.jsx"]) assert.doesNotMatch(read(f), /\br\.code\b|done\.code|generatedCode|emailed/, f);
 });
 
 test("Admin: someone who asked has a plain line instead of the button, on both lists; a tap that finds out then says so", async () => {

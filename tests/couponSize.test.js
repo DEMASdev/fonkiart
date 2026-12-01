@@ -225,7 +225,8 @@ test("the site, Admin and the server use this one file, which imports nothing", 
   assert.equal(existsSync(new URL("src/lib/couponSize.js", root)), true);
   assert.doesNotMatch(read("src/lib/couponSize.js"), /^\s*import\b|\brequire\(|\bimport\(/m);
   for (const f of ["api/_lib/storeOps.js", "api/_lib/cartCheckout.js", "api/_lib/couponMail.js"]) assert.match(read(f), /from "\.\.\/\.\.\/src\/lib\/couponSize\.js";/, f);
-  for (const f of ["src/components/CheckoutModal.jsx", "src/components/WelcomeModal.jsx", "src/admin/CouponAsk.jsx", "src/admin/LeadsTab.jsx"]) assert.match(read(f), /from "\.\.\/lib\/couponSize";/, f);
+  // The welcome window no longer says what a code gives: the code and its size go to the email (Andy, 2026-12-01).
+  for (const f of ["src/components/CheckoutModal.jsx", "src/admin/CouponAsk.jsx", "src/admin/LeadsTab.jsx"]) assert.match(read(f), /from "\.\.\/lib\/couponSize";/, f);
   // No second copy of the sums: nothing else in the shop takes a % off a price.
   for (const f of ["api/_lib/cartCheckout.js", "api/_lib/storeOps.js", "src/components/CheckoutModal.jsx"]) assert.doesNotMatch(read(f), /1 - \w+ \/ 100/, f);
   assert.match("Math.round(price * (1 - off / 100))", /1 - \w+ \/ 100/, "control: a second copy would be seen");

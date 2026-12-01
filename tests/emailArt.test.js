@@ -100,6 +100,7 @@ const ABOUT_PIECES = {
   "Cart payment received (buyer)": (ts) => CE.cartReceived(cartView(ts)),
   "Bank payment didn't go through (buyer)": (ts) => CE.bankFailed(cartView(ts)),
   "Bank payment didn't go through (shop)": (ts) => CE.bankFailedShop({ ...cartView(ts), who: "Ana Test", email: "ana@example.com", back: "pending", check: ts }),
+  "Track my order (buyer)": (ts) => T.trackOrders({ orders: ts.map(item_title => ({ item_title, status: "paid", amount: 950, created_at: "2026-11-20T15:00:00Z" })) }),
   "Waiting for you (shop reminder)": (ts) => T.reminderStore({ requests: [], orders: ts.map(title => ({ title, amount: 950, email: "ana@example.com", status: "paid", days: 1 })) }),
 };
 const ABOUT_ONE = {
@@ -118,7 +119,7 @@ const ABOUT_ONE = {
 // (Andy, 2026-11-24: "any art that is added to a cart should display the pic nicely exciting even as the
 // customer goes through checkout paying and finally paid and in their email"). Every other email about
 // pieces (to the shop, a question's answer, a bank payment that failed): small, beside the message.
-const BIG = new Set(["Order received (buyer)", "Cart payment received (buyer)", "Payment received, invoice (buyer)", "Invoice (buyer, from Admin -> Orders)", "Order status: shipped, with tracking (buyer)"]);
+const BIG = new Set(["Order received (buyer)", "Track my order (buyer)", "Cart payment received (buyer)", "Payment received, invoice (buyer)", "Invoice (buyer, from Admin -> Orders)", "Order status: shipped, with tracking (buyer)"]);
 const ribbons = (html) => String(html).split('src="https://fonkiart.com/email-stars.gif"').length - 1;
 const build = async (fn, titles) => fn(titles);
 
@@ -209,6 +210,8 @@ test("the emails about no piece keep a random piece of Aliana's art, as before",
     "Reply to a contact message (buyer)": T.requestReply({ name: "Ana", message: "Thanks!", link: "https://fonkiart.com/?thread=x", requestText: "Do you ship to Canada?" }),
     "Reminder with messages only (shop)": T.reminderStore({ requests: [{ name: "Ana", email: "ana@example.com", message: "Do you ship to Canada?", days: 0 }], orders: [] }),
     "Coupon gift (Admin -> Leads)": T.couponGift({ code: "FK-AAAA-BBBB", words: "10% off", unsubscribe: UNSUB }),
+    "Welcome code, asked for again": T.welcomeAgain({ code: "FK-AAAA-BBBB", words: "15% off", verifyLink: null, unsubscribe: UNSUB }),
+    "Welcome code, asked for again, used already": T.welcomeUsed(),
   };
   const eligible = new Set(ART.filter(a => a.image && !a.isChildren).map(a => a.title));
   for (const [name, html] of Object.entries(none)) {
@@ -384,6 +387,6 @@ test("the table: every email the server can build is either about its pieces or 
   // unfinishedCoupon: about its pieces, big (its own test above).
   assert.deepEqual(emails, ["adminReset", "cardPaidShop", "contactBuyer", "contactStore", "couponGift", "customerReset", "inboundUnmatched", "inquiryBuyer",
     "inquiryStore", "invoiceApproved", "orderBuyer", "orderStore", "paymentReceived", "reminderStore", "requestReply", "requestReplyStore",
-    "shipAddressShop", "unfinishedCoupon", "welcomeCoupon"], "a new email? add it to this table and to ABOUT_ONE / ABOUT_PIECES or the no-piece list");
+    "shipAddressShop", "trackOrders", "unfinishedCoupon", "welcomeAgain", "welcomeCoupon", "welcomeUsed"], "a new email? add it to this table and to ABOUT_ONE / ABOUT_PIECES or the no-piece list");
   assert.deepEqual(Object.keys(CE).filter(k => !k.endsWith("Subject")).sort(), ["bankFailed", "bankFailedShop", "cartPaidShop", "cartReceived"]);
 });

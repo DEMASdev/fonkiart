@@ -157,17 +157,28 @@ test("admin email refuses a bad recipient", async () => {
 
 // ── public store ────────────────────────────────────────────
 process.env.SUPABASE_SERVICE_ROLE_KEY = ["made", "up", "for", "tests"].join("-"); // the server's key: a coupon email's Unsubscribe link is sealed with it
-test("welcome: new email gets a fresh code + email; returning email gets its old code, no email", async () => {
+test("welcome: new email gets a fresh code by email; an email on the list gets the same answer, never its code on the screen", async () => {
+  // Since 2026-12-01 (Andy, "fix yes of course !"): anyone can type anyone's email, so the code only goes to that inbox.
   const db = fakeDb({ Settings: [{ id: 1, couponDiscount: 15 }], Leads: [{ id: 1, email: "old@x.co", coupon_code: "FK-AAAA-BBBB", coupon_used: true }] });
+  const files = {};
+  db.storage = { from: () => ({
+    download: async (f) => (f in files ? { data: { text: async () => files[f] }, error: null } : { data: null, error: { statusCode: "404", message: "not found" } }),
+    upload: async (f, blob) => { files[f] = await blob.text(); return { error: null }; },
+  }) };
   const mail = mailbox();
   const fresh = await store.opWelcome(db, { email: "New@X.co" }, mail);
-  assert.equal(fresh.returning, false);
-  assert.match(fresh.code, /^FK-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.equal(fresh.sent, true);
+  assert.ok(!("code" in fresh), "no code on the screen");
+  const code = db.tables.Leads.at(-1).coupon_code;
+  assert.match(code, /^FK-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   assert.equal(db.tables.Leads.at(-1).email, "new@x.co");
   assert.equal(mail.sent.length, 1);
+  assert.ok(mail.sent[0].htmlContent.includes(code), "control: the code is in the email");
   const back = await store.opWelcome(db, { email: "old@x.co" }, mail);
-  assert.deepEqual(back, { returning: true, code: "FK-AAAA-BBBB", used: true });
-  assert.equal(mail.sent.length, 1);
+  assert.deepEqual(back, { sent: true });
+  assert.deepEqual(mail.sent.map((m) => m.to), ["new@x.co", "old@x.co"], "its own inbox is told");
+  assert.match(mail.sent[1].htmlContent, /already been used/);
+  assert.ok(!mail.sent[1].htmlContent.includes("FK-AAAA-BBBB"), "a used code is not sent again");
 });
 
 test("coupon: invalid / used / wrong-email / valid", async () => {
