@@ -9,31 +9,42 @@ import { Gift, MessageCircle, Palette, ShoppingBag, Smartphone, UserRound } from
 // to reach us, every visit's internet address, how long we keep things, safety, children, Do Not Track,
 // what happens when this page changes, and a full date. Change what is kept, or who is sent it, and
 // this page changes too, with the date at the end.
+// 2026-12-02 (Andy: "make sure NONE OF IT can bring us trouble ! acting like a lawyer digging very deep
+// on it"): every sentence checked against the code, and nothing promised that the code can't keep.
+// Supabase is asked on every visit (the art and the shop's details), not only at sign-in. Gmail is the
+// shop's inbox (adminSecret.js ADMIN_EMAIL). A coupon or the collectors form makes a sign-in. A cart's
+// pieces go after about 30 days (a daily job, which skips a day if it fails), the email stays. Invoice and
+// conversation links open their page to whoever holds them. Admin-given Collectors Room passwords are not
+// promised as scrambled. Buyers outside the US get a way to ask for what their own law gives them.
 const UPDATED = "December 2, 2026";
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const KEPT = [
-  [Palette, "When you buy", "Your name, email, phone and address, the art, and how you chose to pay. We keep it once you go on to pay, finished or not, so we can send your art and help you."],
+  [Palette, "When you buy", "Your name, email, phone and address, the art, and how you chose to pay. We keep it once you go on to pay, finished or not, so we can send your art and help you. If you don't finish paying, we may email you a coupon for it."],
   [MessageCircle, "When you write to us", "Your name, email, phone if you give it, what you wrote and what we answered, so we can help you. For a custom piece, your idea and budget too."],
-  [Gift, "When you get a coupon or join us", "Your email and your code, so it works when you pay. If you join our collectors, your email, so you hear about new art first."],
-  [ShoppingBag, "When you leave art in your cart", "If you gave us your email or you're signed in: which pieces, so they wait for you. We may send you a coupon for them. After 30 days we let them go."],
-  [UserRound, "When you make an account", "Your name, email and password, so you can sign in and see your orders. The password you choose is scrambled: nobody here can read it."],
-  [Smartphone, "In your own browser", "Your cart, your email, your name and address once you go on to pay, the page you were on and your sign-in, so you can pick up where you left off. Clear your browser's data and they're gone."],
+  [Gift, "When you get a coupon or join us", "Your email and your code, so it works when you pay, and a note of when we sent it. If you join our collectors, your email, so you hear about new art first. For either one we also make a sign-in for that email, so a link we send can sign you in."],
+  [ShoppingBag, "When you leave art in your cart", "If you gave us your email or you're signed in: which pieces, so they wait for you. We may send you a coupon for them. After about 30 days we let the pieces go. Your email stays with us until you ask us to erase it."],
+  [UserRound, "When you make an account", "Your name, email and password, so you can sign in and see your orders. The password you choose is scrambled before we keep it: nobody here can read it. If we invite you into our Collectors Room, we give you its password and keep it so it works."],
+  [Smartphone, "In your own browser", "Your cart, your email, your coupon code, your name, phone and address once you go on to pay, the page you were on and your sign-in, so you can pick up where you left off. Clear your browser's data and they're gone."],
 ];
 
 const MORE = [
-  ["What every visit shares", "Like on any website, your browser shows its internet address and browser type to the services that send our pages: Vercel for the site, Google for the lettering, Stripe when you look at a piece or pay, Supabase when you sign in. We don't add it to your orders."],
+  ["What every visit shares", "Like on any website, your browser shows its internet address and browser type to the services that send our pages: Vercel for the site, Supabase for the art and the shop's details, Google for the lettering, and Stripe when you look at a piece or pay. They may keep it in their own logs for a while. We don't add it to your orders."],
   ["What we never see", "Your card number. You type it on Stripe's own form and it goes straight to Stripe. Stripe also sets cookies to stop fraud, and they may help it recognise the same device on other shops that use Stripe. With Zelle, Venmo or Cash App you pay in your own app."],
-  ["Who helps us", "Stripe takes card and bank payments, with Klarna if you choose it. Supabase keeps our records and sign-ins. Brevo sends our emails. Vercel runs this site. Google sends its lettering. A delivery company gets your name and address to bring your art. Each gets only what its job needs."],
-  ["What we don't do", "We don't sell your details or share them for ads. There are no ads and no ad trackers here. Apart from the helpers above, we share details only if the law makes us."],
-  ["How long we keep it", "Art left in a cart: 30 days. The record of a sale: as long as tax law asks. Everything else: until you ask us to erase it."],
-  ["Keeping it safe", "Your details travel encrypted, and our records open only for the people who run Fonkiart. No website is perfectly safe: if your details are ever exposed, we'll tell you."],
-  ["Coupons by email", "Each one has an Unsubscribe link with one button: press it and we won't send you another. We keep a coded note of that. Emails about your orders still come."],
+  ["Who helps us", "Stripe takes card and bank payments, with Klarna if you choose it. Supabase keeps our records and sign-ins. Brevo sends our emails, receives your replies, and may note when an email is opened. Gmail, from Google, is our inbox: your orders and messages reach us there. Vercel runs this site. Google sends its lettering. A delivery company gets your name and address to bring your art."],
+  ["What we don't do", "We don't sell your details or share them for ads. There are no ads and no ad trackers here. Apart from the helpers above, we share details only if the law makes us, or with a new owner if Fonkiart is ever sold."],
+  ["How long we keep it", "Art left in a cart: about 30 days. The record of a sale: at least as long as tax law asks. A note that you said no to coupons: for good, so none comes again. Everything else: until you ask us to erase it."],
+  ["Keeping it safe", "Our pages and helpers carry your details encrypted. Our records open only for the people who run Fonkiart and the helpers above. Each invoice and each conversation with us opens with its own private link: keep those links to yourself. An email is only as safe as the services it passes through. No website is perfectly safe: if your details are ever exposed, we'll tell you, as the law asks."],
+  ["Coupons by email", "Our coupon emails each have an Unsubscribe link with one button: press it and we won't send you another. We keep a coded note of that. Emails about your orders still come."],
   ["Children", "Fonkiart is for adults buying art. We don't knowingly keep details of anyone under 13, and if we learn we have, we erase them."],
   ["Do Not Track", "We don't follow you to other websites, so a browser's Do Not Track setting changes nothing here."],
+  ["If you live outside the US", "Fonkiart is in the US. Your details may be kept there and in other countries where our helpers work. If the law where you live, as in Europe or the UK, gives you more say over your details, write to us and we'll honor it. You can also complain to the privacy office where you live."],
   ["When this page changes", "The date below changes too, and a big change gets a note at the top of this page."],
 ];
 
 export default function PrivacyPage({ setPage, email }) {
+  // The shop's Contact email comes from Settings' "Zelle Email or Phone": a phone there must never become a mail link.
+  const mail = EMAIL.test(String(email || "").trim()) ? String(email).trim() : null;
   return (
     <div>
       <div className="page-hero">
@@ -46,8 +57,8 @@ export default function PrivacyPage({ setPage, email }) {
           <h2>Who we are</h2>
           <p>
             Fonkiart is the art studio of Aliana Fonseca in Isla Morada, in the Florida Keys, USA.
-            {email
-              ? <> For anything about your details, write to <a href={`mailto:${email}`}>{email}</a> or use the button at the end of this page.</>
+            {mail
+              ? <> For anything about your details, write to <a href={`mailto:${mail}`}>{mail}</a> or use the button at the end of this page.</>
               : <> For anything about your details, use the button at the end of this page.</>}
           </p>
         </section>

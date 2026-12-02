@@ -6,6 +6,9 @@
 //  2. The site around it: the link at the bottom, its title, and a reload stays on it.
 //  3. What it says is what the code does: the 30 days, the Unsubscribe link, no ads or ad trackers, and
 //     every outside service the code talks to is named on it. A new one fails here until the page says so.
+//     2026-12-02 (Andy: "make sure NONE OF IT can bring us trouble ! acting like a lawyer"): Supabase on
+//     every visit, Gmail as the inbox, the sign-in a coupon makes, private invoice links, and no absolute
+//     the code can't keep.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -47,7 +50,7 @@ test("the page: what we keep and why, who helps, and how to ask us to erase it",
   const went = [];
   const p = await privacy({ setPage: (x) => went.push(x) });
   assert.deepEqual(p.find((n) => n.type === "h1").map((n) => p.words(n)), ["Privacy"]);
-  assert.deepEqual(p.find((n) => n.type === "h2").map((n) => p.words(n)), ["Who we are", "What we keep, and why", "What every visit shares", "What we never see", "Who helps us", "What we don't do", "How long we keep it", "Keeping it safe", "Coupons by email", "Children", "Do Not Track", "When this page changes", "See it, fix it or erase it"]);
+  assert.deepEqual(p.find((n) => n.type === "h2").map((n) => p.words(n)), ["Who we are", "What we keep, and why", "What every visit shares", "What we never see", "Who helps us", "What we don't do", "How long we keep it", "Keeping it safe", "Coupons by email", "Children", "Do Not Track", "If you live outside the US", "When this page changes", "See it, fix it or erase it"]);
   assert.deepEqual(p.find((n) => n.type === "h3").map((n) => p.words(n)), ["When you buy", "When you write to us", "When you get a coupon or join us", "When you leave art in your cart", "When you make an account", "In your own browser"]);
   for (const li of p.find((n) => n.type === "li")) assert.ok(p.words(li).length > 60, "each says what and why");
   assert.match(p.words(), /We'll show you what we keep about you, fix it or erase it\./);
@@ -58,7 +61,8 @@ test("the page: what we keep and why, who helps, and how to ask us to erase it",
 
 test("the page: one short page, in plain words", async () => {
   const all = (await privacy()).words();
-  assert.ok(all.split(" ").length < 700, `${all.split(" ").length} words`);
+  // 2026-12-02: complete and true beats short (Andy: make sure NONE OF IT can bring us trouble)
+  assert.ok(all.split(" ").length < 950, `${all.split(" ").length} words`);
   assert.doesNotMatch(all, /—|third part|data subject|processing|pursuant|hereby|personal information/i);
 });
 
@@ -98,6 +102,12 @@ test("who we are, and how to reach us: with the shop's email, and without one", 
   const none = await privacy({});
   assert.doesNotMatch(none.words(), /write to (undefined|null)/);
   assert.match(none.words(), /For anything about your details, use the button at the end of this page\./);
+  // Settings' field is "Zelle Email or Phone": a phone there must not become a mail link (2026-12-02).
+  const phone = await privacy({ email: "305-555-0100" });
+  assert.deepEqual(phone.find((n) => n.type === "a"), [], "no mail link to a phone number");
+  assert.doesNotMatch(phone.words(), /305-555-0100/);
+  assert.match(phone.words(), /For anything about your details, use the button at the end of this page\./);
+  assert.match(read("src/admin/SettingsForm.jsx"), /<label>Zelle Email or Phone<\/label><input value=\{s\.zelleContact\}/, "why: the field can hold a phone");
   assert.match(read("index.html"), /by Aliana Fonseca, an artist in Isla Morada, Florida Keys/, "the site says the same about itself");
 });
 
@@ -105,8 +115,14 @@ test("the cookie strip says what is true, and leads to this page", async () => {
   const went = [];
   const Banner = await component("src/components/CookieBanner.jsx", { react: { useState: () => [true, () => {}], useEffect: () => {} }, "../lib/keep": { keep: { get: () => null, set: () => {} } } });
   const b = draw(Banner, { onPrivacy: () => went.push("privacy") });
-  assert.equal(b.words(), "Fonkiart keeps your cart and your place in this browser, and Stripe uses cookies to stop fraud. How we treat your details Got it");
+  assert.equal(b.words(), "Fonkiart keeps your cart, your details and your place in this browser, and Stripe uses cookies to stop fraud. How we treat your details Got it");
   assert.doesNotMatch(b.words(), /taste|preferences|agree/i);
+  // A "Got it" pressed on the OLD strip (same site: here before, or the old copies at /new/V2 and /new/V3)
+  // must not hide the true words: a new key, so everyone sees them once (2026-12-02).
+  const strip = read("src/components/CookieBanner.jsx");
+  assert.match(strip, /const COOKIE_OK = "fonkiart-cookie-ok-2";/);
+  assert.doesNotMatch(strip, /"fonkiart-cookie-ok"/);
+  for (const v of ["V2", "V3"]) for (const f of walk(`public/new/${v}/assets`).filter((x) => x.endsWith(".js"))) assert.doesNotMatch(read(f), /fonkiart-cookie-ok-2/, `${f} must not share the new key`);
   const [a] = b.find((n) => n.type === "a");
   a.props.onClick({ preventDefault() {} });
   assert.deepEqual(went, ["privacy"]);
@@ -116,8 +132,39 @@ test("the cookie strip says what is true, and leads to this page", async () => {
 
 test("how long: the cart's own days, and a sale's record for taxes", async () => {
   const all = (await privacy()).words();
-  assert.match(all, new RegExp(`Art left in a cart: ${CART_DAYS} days\\.`));
-  assert.match(all, /The record of a sale: as long as tax law asks\./);
+  assert.match(all, new RegExp(`Art left in a cart: about ${CART_DAYS} days\\.`));
+  // "at least": no code ever deletes an order, so the page must not promise it goes when tax law stops asking.
+  assert.match(all, /The record of a sale: at least as long as tax law asks\./);
+  assert.match(all, /A note that you said no to coupons: for good, so none comes again\./);
+});
+
+test("Supabase is asked on every visit, not only at sign-in, and the page says so", async () => {
+  assert.match(read("src/App.jsx"), /await supabase\.from\("Artworks"\)\.select\("\*"\)/, "the art comes from Supabase on every visit");
+  assert.match(read("src/lib/shopSettings.js"), /db\.from\("Settings"\)\.select\("\*"\)/, "and the shop's details");
+  const all = (await privacy()).words();
+  assert.match(all, /Supabase for the art and the shop's details/);
+  assert.doesNotMatch(all, /Supabase when you sign in/);
+});
+
+test("Gmail is the shop's inbox, and the page names it", async () => {
+  assert.match(read("api/_lib/adminSecret.js"), /export const ADMIN_EMAIL = "[^"@]+@gmail\.com";/, "the daily list and the shop's notes go to a Gmail inbox");
+  assert.match((await privacy()).words(), /Gmail, from Google, is our inbox: your orders and messages reach us there\./);
+});
+
+test("a coupon or the collectors form makes a sign-in, and the page says so", async () => {
+  assert.match(read("api/_lib/verifyLink.js"), /admin\.generateLink\(\{ type: "magiclink", email/, "a sign-in link is made for that email");
+  assert.match((await privacy()).words(), /For either one we also make a sign-in for that email, so a link we send can sign you in\./);
+});
+
+test("an invoice opens to whoever holds its link: the page says to keep it private", async () => {
+  assert.match(read("api/_lib/storeOps.js"), /\.from\("Orders"\)\.select\("\*"\)\.eq\("invoice_token", token\)/, "the whole order row, by its link alone");
+  assert.match((await privacy()).words(), /Each invoice and each conversation with us opens with its own private link: keep those links to yourself\./);
+});
+
+test("nothing absolute the code can't keep", async () => {
+  const all = (await privacy()).words();
+  for (const said of [/Each gets only what its job needs/, /Your details travel encrypted/, /open only for the people who run Fonkiart\./, /After \d+ days we let them go/, /Each one has an Unsubscribe link/]) assert.doesNotMatch(all, said, String(said));
+  assert.match(all, /If we invite you into our Collectors Room, we give you its password and keep it so it works\./, "Admin types those, so they are not promised as scrambled");
 });
 
 test("Stripe loads only where the page says: looking at a piece, and paying", () => {
@@ -138,7 +185,8 @@ test("Do Not Track: nothing here follows anyone to other websites", async () => 
 });
 
 test("the 30 days are the shop's own", async () => {
-  assert.match((await privacy()).words(), new RegExp(`After ${CART_DAYS} days we let them go\\.`));
+  // "about": a daily job lets them go, and it skips a day if anything before it fails. The email stays.
+  assert.match((await privacy()).words(), new RegExp(`After about ${CART_DAYS} days we let the pieces go\\. Your email stays with us until you ask us to erase it\\.`));
 });
 
 test("every outside service the code talks to is named on the page", async () => {
@@ -167,7 +215,7 @@ test("no ads and no ad trackers, as it says", async () => {
 });
 
 test("Unsubscribe is in the coupon emails, as it says", async () => {
-  assert.match((await privacy()).words(), /Each one has an Unsubscribe link with one button: press it and we won't send you another\./);
+  assert.match((await privacy()).words(), /Our coupon emails each have an Unsubscribe link with one button: press it and we won't send you another\./);
   assert.match(unsubscribeLink("https://fonkiart.com", "abc"), /^https:\/\/fonkiart\.com\/\?unsubscribe=abc$/);
   assert.match(read("api/_lib/emails.js"), /Unsubscribe/);
 });
@@ -178,8 +226,8 @@ test("what stays in the buyer's own browser is what the page says: a new thing k
   const kept = {
     "fonkiart-cart": "Your cart", "fonkiart-cart-since": "Your cart", "fonkiart-cart-box": "", "fonkiart-cart-sent": "Your cart", "fonkiart-cart-back": "Your cart",
     "fonkiart-cart-email": "your email", "fonkiart-cart-told": "your email", "fonkiart-cart-pass": "your email",
-    "fonkiart-card-order": "your name and address once you go on to pay", "fonkiart-invoice-card:": "", "fonkiart-page": "the page you were on",
-    "fonkiart-collectors-client": "your sign-in", "fonkiart-cookie-ok": "", "fonkiart-welcome-seen": "", "fonkiart-nav-visible": "", "fonkiart-v2": "",
+    "fonkiart-card-order": "your name, phone and address once you go on to pay", "fonkiart-invoice-card:": "", "fonkiart-page": "the page you were on",
+    "fonkiart-collectors-client": "your sign-in", "fonkiart-cookie-ok-2": "", "fonkiart-welcome-seen": "", "fonkiart-nav-visible": "", "fonkiart-v2": "",
     "fonkiart-admin-authed": "", "fonkiart-admin-tab": "", "fonkiart-admin-tasks": "", "fonkiart-open-unfinished": "", "fonkiart-room-from": "",
   };
   const names = new Set(code.filter((f) => /^src\/.*\.jsx?$/.test(f)).flatMap((f) => [...read(f).matchAll(/["'`](fonkiart-[a-z0-9:-]+)(?=["'`$])/g)].map((m) => m[1])));
@@ -190,6 +238,8 @@ test("what stays in the buyer's own browser is what the page says: a new thing k
   const [card] = p.find((n) => n.type === "li").filter((li) => /In your own browser/.test(p.words(li)));
   for (const said of new Set(Object.values(kept))) assert.ok(p.words(card).includes(said), said);
   assert.match(read("src/lib/cartOrder.js"), /const DETAILS = \["firstName", "lastName", "email", "phone", "address", /, "what it keeps of a card payment that isn't finished");
+  assert.match(read("src/lib/cartOrder.js"), /\.\.\.taken\(coupon, couponWords\),/, "and the coupon it used");
+  assert.ok(p.words(card).includes("your coupon code"), "your coupon code");
 });
 
 test("who is kept for a coupon, and who for joining the collectors: both are on the page", async () => {
