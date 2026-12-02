@@ -3,9 +3,13 @@ import { adminDb as supabase } from "../lib/adminDb";
 import { mouseHover } from "../utils/hover";
 import Pic from "../components/Pic";
 import { useOnce } from "../lib/useOnce";
-export default function ItemForm({ data, updateData, addArtwork, editArtwork, editItem, setEditItem }) {
+import { ART_SAVING } from "../lib/artSaving";
+// saving: how Artworks saves (src/lib/artSaving.js); in "button" (a) an edit's button says "Save changes".
+// onUnsaved(n): 1 while the form has something typed that is not saved, else 0.
+export default function ItemForm({ data, updateData, addArtwork, editArtwork, editItem, setEditItem, saving = ART_SAVING, onUnsaved }) {
   const blank = { title:"", description:"", medium:"", dimensions:"", category:data.categories[0]||"", price:"", salePrice:"", images:[], image:"", isNew:false, isSold:false, isChildren:false, isCollectorsOnly:false, isEarlyAccess:false, stripeLink:"" };
   const [form, setForm] = useState(blank);
+  const [opened, setOpened] = useState(blank); // the form as it opened, to tell what is not saved
   const [status, setStatus] = useState("");
   const [uploading, setUploading] = useState(false);
   const once = useOnce();
@@ -16,11 +20,15 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
   useEffect(() => {
     if (editItem) {
       const imgs = editItem.images?.length ? editItem.images : (editItem.image ? [editItem.image] : []);
-      setForm({ ...editItem, images: imgs });
+      setForm({ ...editItem, images: imgs }); setOpened({ ...editItem, images: imgs });
     } else {
-      setForm(blank);
+      setForm(blank); setOpened(blank);
     }
   }, [editItem]);
+  const dirty = JSON.stringify(form) !== JSON.stringify(opened);
+  useEffect(() => { onUnsaved?.(dirty ? 1 : 0); }, [dirty, onUnsaved]);
+  // Gone from the screen: nothing of it is left unsaved.
+  useEffect(() => () => onUnsaved?.(0), [onUnsaved]);
 
   const handleAddPhoto = async (e) => {
     const file = e.target.files[0]; if (!file) return;
@@ -62,16 +70,29 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
       if (editItem) { await editArtwork(editItem.id, entry); }
       else { await addArtwork(entry); }
     } catch (e) { console.error("Artwork save:", e); setStatus("save-error"); return; }
-    setForm(blank); setEditItem(null);
-    setStatus("ok"); setTimeout(() => setStatus(""), 3000);
+    // Said for what was done: once the form is cleared it is no longer an edit, so "Updated" is decided
+    // here (it used to say "Added to gallery!" after an Update).
+    const done = editItem ? "updated" : "added";
+    setForm(blank); setOpened(blank); setEditItem(null);
+    setStatus(done); setTimeout(() => setStatus(""), 3000);
   });
 
   const f = (k,v) => setForm(fm => ({ ...fm,[k]:v }));
+  // "＋ New Category…" saves the shop's list at once; chosen only once it is saved.
+  const addCategory = async () => {
+    const cat = newCatInput.trim();
+    if (!cat || data.categories.includes(cat)) return;
+    try { await updateData({ categories: [...data.categories, cat] }); }
+    catch (e) { console.error("New category:", e); setStatus("cat-error"); return; }
+    f("category", cat); setNewCatInput("");
+  };
 
   return (
     <div>
       <h2>{editItem ? "Edit Artwork" : "Add Artwork"}</h2>
-      {status==="ok"           && <div className="ok-msg">✓ {editItem?"Updated":"Added to gallery"}!</div>}
+      {status==="updated"      && <div className="ok-msg" role="status">✓ Updated!</div>}
+      {status==="added"        && <div className="ok-msg" role="status">✓ Added to gallery!</div>}
+      {status==="cat-error"    && <p className="admin-ask-err" role="alert" style={{marginBottom:12}}>⚠ The new category wasn&apos;t saved. Please try again.</p>}
       {status==="warn"         && <div className="warn-msg">⚠ Title and at least one photo are required.</div>}
       {status==="saving"       && <div className="warn-msg" style={{background:"#f0f8ff",borderColor:"#b0d4f0",color:"#1a4a7a"}}>Saving…</div>}
       {status==="save-error"   && <div className="warn-msg" role="alert">⚠ That wasn&apos;t saved. Everything you typed is still here: please try again.</div>}
@@ -147,18 +168,12 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
               placeholder="Category name…" autoFocus
               onKeyDown={e => {
                 if (e.key === "Enter") {
-                  const cat = newCatInput.trim();
-                  if (!cat || data.categories.includes(cat)) return;
-                  updateData({ categories: [...data.categories, cat] });
-                  f("category", cat); setNewCatInput("");
+                  addCategory();
                 }
               }}
               style={{flex:1,border:"1px solid var(--border)",padding:"8px 12px",outline:"none"}} />
             <button className="btn-p" style={{padding:"8px 16px",flexShrink:0}} onClick={() => {
-              const cat = newCatInput.trim();
-              if (!cat || data.categories.includes(cat)) return;
-              updateData({ categories: [...data.categories, cat] });
-              f("category", cat); setNewCatInput("");
+              addCategory();
             }}>Add</button>
           </div>
         )}
@@ -195,7 +210,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
       </div>
       <div className="fld"><label>Stripe Link (optional)</label><input value={form.stripeLink} onChange={e=>f("stripeLink",e.target.value)} placeholder="https://buy.stripe.com/…" /></div>
       <div className="row-btns">
-        <button className="btn-p" onClick={handleSave}>{editItem?"Update":"Add to Gallery"}</button>
+        <button className="btn-p" onClick={handleSave}>{editItem ? (saving === "button" ? "Save changes" : "Update") : "Add to Gallery"}</button>
         {editItem && <button className="btn-s" onClick={() => { setForm(blank); setEditItem(null); }}>Cancel</button>}
       </div>
     </div>

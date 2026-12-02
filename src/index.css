@@ -1241,6 +1241,16 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .admin-ask button:disabled { opacity:.6;cursor:default; }
 .admin-ask-err { flex-basis:100%;color:#c0392b;font-size:16px;line-height:1.5; }
 .admin-item-ask { grid-column:1 / -1;border-top:1px solid var(--border);padding-top:10px; }
+/* Admin -> Artworks, "Save changes" (src/lib/artSaving.js "button"): what is not saved yet, and asking
+   before leaving with it. White, a gold edge: no cream, no green. */
+.art-unsaved, .art-leave { display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;background:#fff;border:1px solid var(--border);border-left:4px solid var(--gold);padding:12px 16px;font-size:16px;line-height:1.5;color:var(--ink); }
+.art-unsaved { position:sticky;top:0;z-index:5;margin-bottom:14px; }
+.art-unsaved > p { flex-basis:100%;margin:0; }
+.art-unsaved-words, .art-leave > span { flex:1 1 260px; }
+.art-leave { margin:12px 36px 0; }
+.admin-item.is-unsaved { border-left:4px solid var(--gold); }
+.art-unsaved-mark { font-size:16px;font-weight:600;color:#7a4f00;margin-bottom:2px; }
+@media (max-width:768px) { .art-leave { margin:12px 16px 0; } }
 .orders-tab .mark-paid-ask { margin-top:0;gap:8px 10px; }
 .orders-tab .mark-paid-ask > span:first-child { margin-right:4px; }
 .orders-tab .mark-paid-yes, .orders-tab .mark-paid-no, .orders-tab .ask-danger, .orders-tab .track-save, .orders-tab .track-btn { padding:7px 16px;border-radius:999px;font-family:inherit; }

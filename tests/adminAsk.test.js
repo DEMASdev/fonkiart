@@ -162,7 +162,7 @@ test("Requests: Delete asks in the request; a status that wasn't saved is said",
 const PIECE = { id: "a1", title: "Ocean", category: "Art", image: "https://db.example/storage/v1/object/public/artworks/ocean.jpg", isNew: false, isSold: false };
 const list = async (acts) => {
   const db = adminDb({});
-  const List = await component("src/admin/ItemList.jsx", { ...(await bits()), "../lib/supabase": { SUPABASE_URL: "https://db.example" }, "../lib/adminDb": { adminDb: db.adminDb }, "../components/Pic": { default: () => null } });
+  const List = await component("src/admin/ItemList.jsx", { ...(await bits()), "../lib/supabase": { SUPABASE_URL: "https://db.example" }, "../lib/adminDb": { adminDb: db.adminDb }, "../components/Pic": { default: () => null }, "../lib/artSaving": await load("src/lib/artSaving.js") });
   return { db, screen: draw(List, { data: { items: [PIECE] }, deleteArtwork: async () => {}, patchArtwork: async () => {}, onEdit() {}, ...acts }) };
 };
 test("Artworks: Del asks on the piece; the piece goes first and its photo after; one that couldn't be deleted keeps its photo", async () => {
@@ -187,7 +187,7 @@ test("Add or Edit Artwork: 'Added' only when it was; if not, everything typed st
   await quiet(async () => {
     let fail = true;
     const saved = [];
-    const Form = await component("src/admin/ItemForm.jsx", { "../lib/useOnce": await once(), "../lib/adminDb": { adminDb: null }, "../utils/hover": { mouseHover: () => ({}) }, "../components/Pic": { default: () => null } });
+    const Form = await component("src/admin/ItemForm.jsx", { "../lib/useOnce": await once(), "../lib/adminDb": { adminDb: null }, "../utils/hover": { mouseHover: () => ({}) }, "../components/Pic": { default: () => null }, "../lib/artSaving": await load("src/lib/artSaving.js") });
     const editItem = { ...PIECE, images: [PIECE.image], description: "", medium: "", dimensions: "", price: "950", salePrice: "" };
     const screen = draw(Form, { data: { categories: ["Art"], items: [] }, updateData() {}, addArtwork: async () => {}, editArtwork: async (...a) => { if (fail) throw new Error("denied"); saved.push(a); }, editItem, setEditItem() {} });
     const title = () => screen.find((x) => x.type === "input" && x.props.value === "Ocean two");
