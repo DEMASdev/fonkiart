@@ -13,7 +13,7 @@ import PayRows from "./PayRows";
 import Pic from "./Pic";
 import OwnArt from "./OwnArt";
 import Shine from "./Shine";
-import { payRows, stripeRows, isStripe, serverWays } from "../lib/payWays";
+import { payRows, stripeRows, isStripe, serverWays, shopName, cartWays } from "../lib/payWays";
 
 // The card order this cart was paying is gone from the shop (cancelled, or handled by hand): the
 // checkout starts over, with the details still filled in.
@@ -52,9 +52,16 @@ function savedAmounts(order, items) {
 // payments go through the server and Stripe (api/_lib/cartCheckout.js): ONE order per cart,
 // however the buyer retries, and the card form opens inside fonkiart.com or not at all.
 export default function CheckoutModal({ items, settings, onClose, onSuccess, onPaid, fullPage }) {
-  const venmoHandle   = settings.venmoHandle   || "@fonkiart";
-  const cashAppHandle = settings.cashAppHandle || "$fonkiart";
-  const [method, setMethod] = useState(null);
+  // Venmo and Cash App: the shop's own name for each in Admin -> Settings, or none, and then that way
+  // is not offered at all (Settings: "Leave blank to hide ..."), as on the invoice page. A name is
+  // never made up here: it would tell the buyer to send money to whoever owns it (src/lib/payWays.js).
+  const venmoHandle   = shopName(settings.venmoHandle);
+  const cashAppHandle = shopName(settings.cashAppHandle);
+  const shopWays = cartWays(settings);
+  const [picked, setMethod] = useState(null);
+  // The way chosen, only while it is offered: Venmo or Cash App without a name is never the way, so
+  // no step ever says "Send via Venmo" with no one to send it to.
+  const method = (picked === "venmo" && !shopWays.venmo) || (picked === "cashapp" && !shopWays.cashApp) ? null : picked;
   const [step, setStep] = useState(1);
   const [done, setDone] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -601,8 +608,8 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     </section>
   );
   // How to pay: one row each (src/components/PayRows.jsx), Stripe's only for the ways the server
-  // can open right now (src/lib/payWays.js).
-  const rows = payRows({ ways });
+  // can open right now, Venmo and Cash App only with the shop's name for each (src/lib/payWays.js).
+  const rows = payRows({ ...shopWays, ways });
   // Stripe's ways, on the payment step: its heading, and the word while the form opens.
   const stripeQ = { card: "Pay by Card", klarna: "Pay with Klarna", bank: "Pay by Bank Transfer" }[method];
   const opening = method === "card" ? "Opening the secure card form…" : "Opening the secure payment form…";

@@ -1,5 +1,6 @@
 // The ways to pay, as the Cart's checkout (step 2) and the invoice page show them, one row each
-// (src/components/PayRows.jsx). First the shop's own: Zelle, Venmo, Cash App. Then Stripe's, each
+// (src/components/PayRows.jsx). First the shop's own: Zelle, Venmo, Cash App (Venmo and Cash App
+// only with the shop's own name for each in Settings, below: shopName). Then Stripe's, each
 // paid in Stripe's form right on fonkiart.com (src/components/CardCheckout.jsx): a card (and Link,
 // Stripe's saved-card checkout, inside the same form), Klarna, a bank transfer (ACH). Andy,
 // 2026-11-21: "also paying options look what strip offers .. klarma , Secure Link
@@ -29,7 +30,9 @@ export function stripeRows(ways) {
 }
 
 // Every row, in order. zelle, venmo, cashApp, card: whether each is offered here (the invoice
-// page: what the shop ticked on it; the Cart's checkout: all of them). ways: the server's.
+// page: what the shop ticked on it, Venmo and Cash App only with a name in Settings,
+// src/lib/invoiceView.js; the Cart's checkout: Zelle and the card ways always, Venmo and Cash App
+// only with a name in Settings, cartWays below). ways: the server's.
 export function payRows({ zelle = true, venmo = true, cashApp = true, card = true, ways } = {}) {
   return [
     zelle && { id: "zelle", label: "Zelle", sub: "Instant · Free" },
@@ -38,6 +41,15 @@ export function payRows({ zelle = true, venmo = true, cashApp = true, card = tru
     ...(card ? stripeRows(ways) : []),
   ].filter(Boolean);
 }
+
+// The shop's own name for Venmo or Cash App, as typed in Admin -> Settings, trimmed: "" when none is
+// set. Settings says "Leave blank to hide Venmo (Cash App) as a payment option on checkout and
+// invoices", so a way with no name is not offered, and no name is ever made up for it: a made-up
+// one would tell a buyer to send money to whoever owns that name.
+export const shopName = (name) => (typeof name === "string" ? name.trim() : "");
+// Which of the shop's own ways the Cart's checkout offers, as payRows' flags: Venmo and Cash App
+// only with the shop's name for each in Settings (Zelle always, as before).
+export const cartWays = (settings) => ({ venmo: !!shopName(settings?.venmoHandle), cashApp: !!shopName(settings?.cashAppHandle) });
 
 // The server's `ways` from its card-setup answer, or null when it says nothing (an older server)
 // or could not be reached: then the rows are an older server's (WAYS_BEFORE).

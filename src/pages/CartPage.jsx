@@ -1,6 +1,7 @@
 import { useState, useEffect, useEffectEvent } from "react";
 import { storeCall } from "../lib/store";
 import { readCardOrder, dropCardOrder, matchesCart, cardOrderBody } from "../lib/cartOrder";
+import { payRows, cartWays } from "../lib/payWays";
 import ArtworkModal from "../components/ArtworkModal";
 import CheckoutModal from "../components/CheckoutModal";
 import PaidThanks from "../components/PaidThanks";
@@ -64,6 +65,10 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
   // The card payment is in: only now do its pieces leave the cart. The checkout keeps showing
   // the order from this copy until it is closed, as after a Zelle order.
   const paidByCard = (titles) => { setPlaced([...cart]); onPaid?.(titles); };
+  // The shop's own ways the checkout offers, by name ("Zelle, Venmo or Cash App", "Zelle or Cash
+  // App"): Venmo and Cash App only with the shop's name for each in Settings (src/lib/payWays.js).
+  const byHand = payRows({ ...cartWays(settings), card: false }).map(r => r.label);
+  const byHandWords = byHand.length > 1 ? `${byHand.slice(0, -1).join(", ")} or ${byHand.at(-1)}` : byHand[0];
 
   if (back?.state === "paid") return (
     <div className="inv-embed pay-return">
@@ -94,7 +99,7 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
         <div className="cart-notice" role="status">
           <p className="cart-notice-title">No payment was taken</p>
           {back.state === "open" && cart.length > 0
-            ? <p className="cart-notice-text">Your cart is just as you left it. Tap Checkout to pay by card again, or with Zelle, Venmo or Cash App.</p>
+            ? <p className="cart-notice-text">Your cart is just as you left it. Tap Checkout to pay by card again, or with {byHandWords}.</p>
             : cart.length > 0 && <p className="cart-notice-text">Your cart is just as you left it. Tap Checkout whenever you&apos;re ready.</p>}
         </div>
       )}

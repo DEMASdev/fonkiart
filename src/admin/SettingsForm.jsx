@@ -74,7 +74,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       {section === "venmo" && (
         <div className="settings-box">
           <h3>🔵 Venmo</h3>
-          <div className="fld"><label>Venmo Handle</label><input value={s.venmoHandle||""} onChange={e=>setS({...s,venmoHandle:e.target.value})} placeholder="@fonkiart" /></div>
+          <div className="fld"><label>Venmo Handle</label><input value={s.venmoHandle||""} onChange={e=>setS({...s,venmoHandle:e.target.value})} placeholder="Not set: Venmo is hidden" /></div>
           <p style={{color:"var(--muted)",lineHeight:1.7}}>Leave blank to hide Venmo as a payment option on checkout and invoices.</p>
         </div>
       )}
@@ -82,7 +82,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       {section === "cashapp" && (
         <div className="settings-box">
           <h3>💰 Cash App</h3>
-          <div className="fld"><label>Cash App Cashtag</label><input value={s.cashAppHandle||""} onChange={e=>setS({...s,cashAppHandle:e.target.value})} placeholder="$fonkiart" /></div>
+          <div className="fld"><label>Cash App Cashtag</label><input value={s.cashAppHandle||""} onChange={e=>setS({...s,cashAppHandle:e.target.value})} placeholder="Not set: Cash App is hidden" /></div>
           <p style={{color:"var(--muted)",lineHeight:1.7}}>Leave blank to hide Cash App as a payment option on checkout and invoices.</p>
         </div>
       )}

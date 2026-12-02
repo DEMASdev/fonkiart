@@ -5,11 +5,14 @@
 // its card-setup answer names them in `ways` ("card", "link", "klarna", "bank"). A server that names
 // none (one from before `ways`) opens cards and Klarna, never a bank transfer. A row must never
 // promise a way the server can't open. What the buyer sees and taps: tests/checkout-flow.test.js
-// ("WAYS"); where it sits: tests/checkout-layout.test.js.
+// ("WAYS"); where it sits: tests/checkout-layout.test.js. Venmo and Cash App show at the Cart's
+// checkout only with the shop's own name for each in Settings, and no name is ever made up for
+// one ("NO MADE-UP NAME", below and in tests/checkout-flow.test.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { payRows, stripeRows, isStripe, serverWays, STRIPE_WAYS, WAYS_BEFORE } from "../src/lib/payWays.js";
+import * as payWays from "../src/lib/payWays.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const ids = (rows) => rows.map(r => r.id);
@@ -96,4 +99,43 @@ test("the server is asked which ways it opens, and told the way chosen: the Cart
   assert.match(invoice, /storeCall\("card-setup"\)\.then\(\(r\) => \{\s*const can = serverWays\(r\);/);
   assert.match(invoice, /storeCall\("card-checkout", \{ token, embedded: true, way, /);
   assert.match(invoice, /const handleCard = \(way = "card"\) => \{/, "Try Again and an older call: a card, as before");
+});
+
+// ── no made-up name ─────────────────────────────────────────
+// Measured on the live shop 2026-12-02: no Venmo name in Settings, and the Cart's checkout still
+// offered Venmo, telling buyers to pay "@fonkiart", a name nobody entered (CheckoutModal.jsx had
+// `settings.venmoHandle || "@fonkiart"`, and the same for Cash App). Settings promises: "Leave blank
+// to hide Venmo as a payment option on checkout and invoices."
+test("NO MADE-UP NAME: the Cart's checkout offers Venmo and Cash App only with the shop's own name for each in Settings; blank, spaces or none: not offered", () => {
+  const { cartWays, shopName } = payWays;
+  assert.equal(typeof cartWays, "function", "cartWays");
+  assert.equal(typeof shopName, "function", "shopName");
+  for (const none of ["", "   ", undefined, null, 0, {}]) {
+    assert.deepEqual(cartWays({ venmoHandle: none, cashAppHandle: none }), { venmo: false, cashApp: false }, String(JSON.stringify(none)));
+    assert.equal(shopName(none), "", String(JSON.stringify(none)));
+  }
+  for (const settings of [undefined, null, {}]) assert.deepEqual(cartWays(settings), { venmo: false, cashApp: false }, String(JSON.stringify(settings)));
+  assert.deepEqual(cartWays({ venmoHandle: "", cashAppHandle: "$Shop-Cash-Test" }), { venmo: false, cashApp: true }, "as the live shop is: Cash App only");
+  assert.deepEqual(cartWays({ venmoHandle: " @Shop-Venmo-Test ", cashAppHandle: "" }), { venmo: true, cashApp: false });
+  assert.equal(shopName("  @Shop-Venmo-Test "), "@Shop-Venmo-Test", "trimmed, nothing added");
+  assert.deepEqual(ids(payRows({ ...cartWays({ venmoHandle: "", cashAppHandle: "" }), ways: ALL })), ["zelle", "card", "klarna", "bank"]);
+  assert.deepEqual(ids(payRows({ ...cartWays({ venmoHandle: "@V", cashAppHandle: "$C" }), ways: ALL })), ["zelle", "venmo", "cashapp", "card", "klarna", "bank"], "control: with both names, both rows");
+});
+
+test("NO MADE-UP NAME: nowhere in src/ or api/ is a Venmo or Cash App name written in, nor anything put in place of the shop's own when it is blank", () => {
+  const files = ["src", "api"].flatMap(dir => readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true })
+    .filter(f => /\.(js|jsx)$/.test(f)).map(f => `${dir}/${f}`));
+  assert.ok(files.includes("src/components/CheckoutModal.jsx") && files.includes("src/admin/SettingsForm.jsx") && files.includes("api/_lib/cartCheckout.js") && files.length > 50, `control: the scan reads the shop (${files.length} files)`);
+  const MADE_UP = /["'`][@$]fonkiart["'`]/;                                          // a name written in, as a whole
+  const STAND_IN = /(venmoHandle|cashAppHandle)\s*(\|\||\?\?)\s*(["'`])(?!\3)/;       // the shop's name, or some other
+  for (const f of files) {
+    const text = read(f);
+    assert.doesNotMatch(text, MADE_UP, `${f}: a payment name written in`);
+    assert.doesNotMatch(text, STAND_IN, `${f}: a stand-in for the shop's own name`);
+  }
+  assert.match('const venmoHandle   = settings.venmoHandle   || "@fonkiart";', STAND_IN, "control: the scan sees a stand-in");
+  assert.match('settings.cashAppHandle ?? `$fonkiart`', STAND_IN, "control: and with ??");
+  assert.match('placeholder="$fonkiart"', MADE_UP, "control: the scan sees a name written in");
+  assert.doesNotMatch('value={s.venmoHandle||""}', STAND_IN, "control: an empty box for an empty name is not a stand-in");
+  assert.doesNotMatch('placeholder="https://tiktok.com/@fonkiart"', MADE_UP, "control: a social link is not a payment name");
 });

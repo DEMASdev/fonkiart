@@ -179,6 +179,10 @@ const PRINT = { id: "t1", title: "Test Print Z", price: 1111, category: "Prints"
 const PRINT2 = { id: "t2", title: "Test Print Y", price: 120, category: "Prints", image: "https://img.example.test/y.jpg" };
 const PRICES = { "Test Print Z": 1000, "Test Print Y": 120 }; // the shop's own prices, which win over the browser's
 const NO_LINK = { zelleContact: "shop-zelle@example.com", zelleLabel: "email", venmoHandle: "", cashAppHandle: "", stripeLink: "", couponDiscount: 15 };
+// With the shop's own names for Venmo and Cash App, as typed in Admin -> Settings: without one, that
+// way is not offered at all ("NO MADE-UP NAME", below).
+const VENMO = "@Shop-Venmo-Test", CASHAPP = "$Shop-Cash-Test";
+Object.assign(NO_LINK, { venmoHandle: VENMO, cashAppHandle: CASHAPP });
 const ITS_LINK = "https://pay.example.test/one-print";
 const SHOP_LINK = "https://pay.example.test/whole-cart";
 const CARD_SOON = "Card payment is being set up. Please use Zelle or contact Fonkiart directly.";
@@ -430,7 +434,7 @@ const CheckoutModal = await load("components/CheckoutModal.jsx", {
 });
 const CartPage = await load("pages/CartPage.jsx", {
   react: React, "react/jsx-runtime": runtime,
-  "../lib/store": store, "../lib/cartOrder": cartOrder,
+  "../lib/store": store, "../lib/cartOrder": cartOrder, "../lib/payWays": payWays,
   "../components/ArtworkModal": { default: function ArtworkModal() { return null; } },
   "../components/CheckoutModal": { default: CheckoutModal },
   "../components/PaidThanks": { default: PaidThanks },
@@ -2638,6 +2642,96 @@ test("no browser pop-ups in the checkout, the Cart page or the card payment", ()
     assert.doesNotMatch(readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), POPUP, file);
   }
   assert.match(`else alert("${CARD_SOON}");`, POPUP, "control: the check sees a pop-up when there is one");
+});
+
+// ── no made-up name: Venmo and Cash App only with the shop's own name in Settings ──
+// Measured on the live shop 2026-12-02: Settings had no Venmo name, and the Cart's checkout still
+// offered Venmo, telling buyers to send their money to "@fonkiart", a name nobody entered there.
+// Admin -> Settings says "Leave blank to hide Venmo (Cash App) as a payment option on checkout and
+// invoices", and the invoice page already did so (src/lib/invoiceView.js). Now the Cart's checkout
+// does too (src/lib/payWays.js cartWays), and no name is ever made up for a way.
+const MADE_UP = /@fonkiart|\$fonkiart/i;
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// The Cart's checkout on step 2, the shop's Settings being NO_LINK changed by `settings`.
+async function waysWith(settings) {
+  freshWorld();
+  server.world.setup = ALL_WAYS;
+  fakeStripeJs();
+  const { root } = openShop([PRINT], { settings: { ...NO_LINK, ...settings } });
+  click(button(root, "Checkout →")); await settle();
+  await details(root);
+  click(button(root, "Continue →")); await settle();
+  return root;
+}
+
+test("NO MADE-UP NAME: no Venmo or Cash App name in Settings (blank, only spaces, or none at all): no row for it and no word of it; never a name nobody entered", async () => {
+  await quiet(async () => {
+    for (const [what, none] of [["blank", ""], ["only spaces", "   "], ["not there", undefined], ["null", null]]) {
+      const root = await waysWith({ venmoHandle: none, cashAppHandle: none });
+      assert.deepEqual(rowLabels(root), ["Zelle", "Card or Link", "Klarna", "Bank transfer (ACH)"], `${what}: Zelle and Stripe's ways only`);
+      assert.doesNotMatch(screen(root), /Venmo|Cash App/, `${what}: neither is named`);
+      assert.doesNotMatch(screen(root), MADE_UP, `${what}: no made-up name`);
+    }
+    // As the live shop is: no Venmo name, a Cash App one.
+    const root = await waysWith({ venmoHandle: "", cashAppHandle: CASHAPP });
+    assert.deepEqual(rowLabels(root), ["Zelle", "Cash App", "Card or Link", "Klarna", "Bank transfer (ACH)"]);
+    assert.doesNotMatch(screen(root), /Venmo/);
+    await choose(root, "Cash App");
+    assert.match(textOf(steps(root)), new RegExp(`Send via Cash App[\\s\\S]*1\\. Open Cash App → Search ${esc(CASHAPP)}\\n`));
+    assert.doesNotMatch(screen(root), /Venmo/);
+    assert.doesNotMatch(screen(root), MADE_UP);
+  });
+});
+
+test("NO MADE-UP NAME: with the shop's name in Settings, Venmo (and Cash App) is offered, and its step shows exactly that name, trimmed, and nothing else", async () => {
+  await quiet(async () => {
+    for (const [label, key, name] of [["Venmo", "venmoHandle", VENMO], ["Cash App", "cashAppHandle", CASHAPP]]) {
+      for (const typed of [name, `  ${name} `]) {
+        const root = await waysWith({ venmoHandle: "", cashAppHandle: "", [key]: typed });
+        assert.deepEqual(rowLabels(root), ["Zelle", label, "Card or Link", "Klarna", "Bank transfer (ACH)"], `${label} "${typed}": its row, alone of the two`);
+        await choose(root, label);
+        assert.deepEqual(findAll(root.tree, n => n.props.className === "zelle-contact").map(textOf), [name], `${label} "${typed}": the name to send to, exactly`);
+        assert.match(textOf(steps(root)), new RegExp(`^Purchase · Step 3 of 3← Choose another way to paySend via ${label}\\$[\\d,]+${esc(name)}1\\. Open ${label} → Search ${esc(name)}\\n2\\. Send \\$`), `${label} "${typed}": that name, twice`);
+        assert.doesNotMatch(screen(root), MADE_UP);
+        assert.ok(button(root, "✓ I've Sent the Payment"));
+      }
+    }
+  });
+});
+
+test("NO MADE-UP NAME: Venmo chosen, then its name taken out of Settings while the checkout is open: no Venmo step with no one to send to, no 'I've Sent the Payment' for it, and the way back", async () => {
+  await quiet(async () => {
+    freshWorld();
+    let settings = { ...NO_LINK };
+    const room = createRoot(function Room() { return element(CheckoutModal, { items: [PRINT], settings, onClose() {} }); });
+    await settle();
+    await details(room);
+    await choose(room, "Venmo");
+    assert.match(textOf(steps(room)), new RegExp(`Send via Venmo[\\s\\S]*Search ${esc(VENMO)}`), "control: with its name, the Venmo step");
+    settings = { ...NO_LINK, venmoHandle: "" };
+    room.schedule(); await settle();
+    assert.doesNotMatch(screen(room), /Venmo/);
+    assert.doesNotMatch(screen(room), MADE_UP);
+    assert.equal(buttons(room).includes("✓ I've Sent the Payment"), false);
+    click(button(room, "Choose Another Way to Pay")); await settle();
+    assert.deepEqual(rowLabels(room), ["Zelle", "Cash App", "Card", "Klarna"], "the ways it offers now");
+    assert.deepEqual([server.orders(), server.asked("cart-other")], [[], []], "nothing placed");
+  });
+});
+
+test("NO MADE-UP NAME: back from Stripe's own page, the Cart's calm word names only the ways its checkout offers", async () => {
+  for (const [settings, words] of [
+    [{}, "Zelle, Venmo or Cash App"],
+    [{ venmoHandle: "" }, "Zelle or Cash App"],
+    [{ cashAppHandle: "  " }, "Zelle or Venmo"],
+    [{ venmoHandle: undefined, cashAppHandle: "" }, "Zelle"],
+  ]) {
+    freshWorld();
+    savedEarlier([PRINT, PRINT2]);
+    const { root } = openShop([PRINT, PRINT2], { cancelledRef: "FA-1739", settings: { ...NO_LINK, ...settings } });
+    await settle();
+    assert.deepEqual(statuses(root), [`No payment was takenYour cart is just as you left it. Tap Checkout to pay by card again, or with ${words}.`], words);
+  }
 });
 
 test("NO JUMP: nothing in the checkout, the Cart page or the card form can send this tab anywhere", () => {
