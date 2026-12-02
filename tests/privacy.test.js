@@ -15,6 +15,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { transformWithOxc } from "vite";
 import { CART_DAYS } from "../api/_lib/cartMemory.js";
 import { unsubscribeLink } from "../src/lib/unsubscribeLink.js";
+import * as payWays from "../src/lib/payWays.js";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -70,7 +71,7 @@ test("the page: one short page, in plain words", async () => {
 
 test("the bottom of the site: Privacy, beside Track my order", async () => {
   const taps = [];
-  const Footer = await component("src/components/Footer.jsx");
+  const Footer = await component("src/components/Footer.jsx", { "../lib/payWays": payWays });
   const f = draw(Footer, { settings: {}, onTrackOrder: () => taps.push("track"), onPrivacy: () => taps.push("privacy") });
   f.press("Track my order"); f.press("Privacy");
   assert.deepEqual(taps, ["track", "privacy"]);

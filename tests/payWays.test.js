@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { payRows, stripeRows, isStripe, serverWays, STRIPE_WAYS, WAYS_BEFORE } from "../src/lib/payWays.js";
 import * as payWays from "../src/lib/payWays.js";
+import { component, draw } from "./parts/screen.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const ids = (rows) => rows.map(r => r.id);
@@ -138,4 +139,31 @@ test("NO MADE-UP NAME: nowhere in src/ or api/ is a Venmo or Cash App name writt
   assert.match('placeholder="$fonkiart"', MADE_UP, "control: the scan sees a name written in");
   assert.doesNotMatch('value={s.venmoHandle||""}', STAND_IN, "control: an empty box for an empty name is not a stand-in");
   assert.doesNotMatch('placeholder="https://tiktok.com/@fonkiart"', MADE_UP, "control: a social link is not a payment name");
+});
+
+// THE FOOTER. Its Accepted Payments row said "Venmo" while the Cart's checkout, since 1f60725, offers
+// Venmo only with the shop's name for it in Settings, and the live shop had none (2026-12-02). The row
+// now follows the checkout's own rule, cartWays: Venmo and Cash App only with a name; every other badge
+// always. No settings yet (still loading): neither, so a badge never shows for a way that may not exist.
+test("THE FOOTER: Accepted Payments shows Venmo and Cash App exactly when the Cart's checkout offers them; still loading: neither", async () => {
+  const Footer = await component("src/components/Footer.jsx", { "../lib/payWays": payWays });
+  const badges = (settings) => {
+    const f = draw(Footer, { settings, onTrackOrder() {}, onPrivacy() {} });
+    return f.find((n) => n.type === "svg" && n.props["aria-label"]).map((n) => n.props["aria-label"]);
+  };
+  const ALWAYS = ["Visa", "Mastercard", "American Express", "Discover", "UnionPay", "Klarna", "Bank", "Zelle"];
+  const SETTINGS = [
+    [{ venmoHandle: "", cashAppHandle: "$Shop-Cash-Test" }, ["Cash App"], "as the live shop is: no Venmo name, a Cash App one"],
+    [{ venmoHandle: " @Shop-Venmo-Test ", cashAppHandle: "  " }, ["Venmo"], "Venmo only"],
+    [{ venmoHandle: "", cashAppHandle: "" }, [], "no names: neither"],
+    [{ venmoHandle: "@V", cashAppHandle: "$C" }, ["Venmo", "Cash App"], "control: with both names, both badges"],
+    [undefined, [], "still loading: neither"],
+    [null, [], "still loading: neither"],
+  ];
+  for (const [settings, own, why] of SETTINGS) {
+    const shown = badges(settings);
+    assert.deepEqual(shown, [...ALWAYS, ...own], why);
+    const checkout = payRows({ ...payWays.cartWays(settings), card: false }).map((r) => r.label).filter((l) => l === "Venmo" || l === "Cash App");
+    assert.deepEqual(shown.filter((l) => l === "Venmo" || l === "Cash App"), checkout, `${why}: the same as the checkout's rows`);
+  }
 });
