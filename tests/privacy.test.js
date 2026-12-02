@@ -151,6 +151,11 @@ test("Gmail is the shop's inbox, and the page names it", async () => {
   assert.match((await privacy()).words(), /Gmail, from Google, is our inbox: your orders and messages reach us there\./);
 });
 
+test("Brevo may note opens and link presses, and the page says both", async () => {
+  // 2026-12-02, MEASURED: a real shop email arrived with its link rewritten to Brevo's click-tracking address.
+  assert.match((await privacy()).words(), /Brevo sends our emails, receives your replies, and may note when an email is opened or a link in it is pressed\./);
+});
+
 test("a coupon or the collectors form makes a sign-in, and the page says so", async () => {
   assert.match(read("api/_lib/verifyLink.js"), /admin\.generateLink\(\{ type: "magiclink", email/, "a sign-in link is made for that email");
   assert.match((await privacy()).words(), /For either one we also make a sign-in for that email, so a link we send can sign you in\./);

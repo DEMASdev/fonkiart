@@ -16,6 +16,8 @@ import { Gift, MessageCircle, Palette, ShoppingBag, Smartphone, UserRound } from
 // pieces go after about 30 days (a daily job, which skips a day if it fails), the email stays. Invoice and
 // conversation links open their page to whoever holds them. Admin-given Collectors Room passwords are not
 // promised as scrambled. Buyers outside the US get a way to ask for what their own law gives them.
+// Brevo may note a link pressed, not only an email opened (MEASURED: a real shop email's link went
+// through Brevo's click tracking).
 const UPDATED = "December 2, 2026";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -31,7 +33,7 @@ const KEPT = [
 const MORE = [
   ["What every visit shares", "Like on any website, your browser shows its internet address and browser type to the services that send our pages: Vercel for the site, Supabase for the art and the shop's details, Google for the lettering, and Stripe when you look at a piece or pay. They may keep it in their own logs for a while. We don't add it to your orders."],
   ["What we never see", "Your card number. You type it on Stripe's own form and it goes straight to Stripe. Stripe also sets cookies to stop fraud, and they may help it recognise the same device on other shops that use Stripe. With Zelle, Venmo or Cash App you pay in your own app."],
-  ["Who helps us", "Stripe takes card and bank payments, with Klarna if you choose it. Supabase keeps our records and sign-ins. Brevo sends our emails, receives your replies, and may note when an email is opened. Gmail, from Google, is our inbox: your orders and messages reach us there. Vercel runs this site. Google sends its lettering. A delivery company gets your name and address to bring your art."],
+  ["Who helps us", "Stripe takes card and bank payments, with Klarna if you choose it. Supabase keeps our records and sign-ins. Brevo sends our emails, receives your replies, and may note when an email is opened or a link in it is pressed. Gmail, from Google, is our inbox: your orders and messages reach us there. Vercel runs this site. Google sends its lettering. A delivery company gets your name and address to bring your art."],
   ["What we don't do", "We don't sell your details or share them for ads. There are no ads and no ad trackers here. Apart from the helpers above, we share details only if the law makes us, or with a new owner if Fonkiart is ever sold."],
   ["How long we keep it", "Art left in a cart: about 30 days. The record of a sale: at least as long as tax law asks. A note that you said no to coupons: for good, so none comes again. Everything else: until you ask us to erase it."],
   ["Keeping it safe", "Our pages and helpers carry your details encrypted. Our records open only for the people who run Fonkiart and the helpers above. Each invoice and each conversation with us opens with its own private link: keep those links to yourself. An email is only as safe as the services it passes through. No website is perfectly safe: if your details are ever exposed, we'll tell you, as the law asks."],
