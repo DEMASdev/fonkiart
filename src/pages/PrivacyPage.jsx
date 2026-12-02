@@ -9,7 +9,7 @@ import { Gift, MessageCircle, Palette, ShoppingBag, Smartphone, UserRound } from
 // to reach us, every visit's internet address, how long we keep things, safety, children, Do Not Track,
 // what happens when this page changes, and a full date. Change what is kept, or who is sent it, and
 // this page changes too, with the date at the end.
-const UPDATED = "December 1, 2026";
+const UPDATED = "December 2, 2026";
 
 const KEPT = [
   [Palette, "When you buy", "Your name, email, phone and address, the art, and how you chose to pay. We keep it once you go on to pay, finished or not, so we can send your art and help you."],
