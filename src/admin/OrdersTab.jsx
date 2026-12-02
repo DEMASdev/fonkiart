@@ -50,6 +50,16 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const [invSending, setInvSending] = useState(false);
   const [invSent, setInvSent] = useState("");
   const showMsg = (msg) => { setInvSent(msg); setTimeout(() => setInvSent(""), 4000); };
+  // What Send Invoice, Resend or Save Order could not do, said in red until the next try (it used to sit
+  // in the "sent" box, styled as a success, or nowhere, and go away by itself).
+  const [invErr, setInvErr] = useState("");
+  const [addErr, setAddErr] = useState("");
+  const [addBusy, setAddBusy] = useState(false);
+  // The new client this screen already saved, by email: when the order after it fails, the next try
+  // saves the order without saving that client a second time.
+  const savedClient = useRef("");
+  const sameClient = (email) => !!email && savedClient.current === email.toLowerCase();
+  const errText = (e) => e?.message || e?.error_description || e?.details || e?.hint || "";
   const [resending, setResending] = useState({});
   const [statusErr, setStatusErr] = useState("");
   // The one question open on this screen, or null; opening one closes any other. Never a
@@ -150,15 +160,18 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const sendInvoice = async () => {
     const email = inv.clientMode === "new" ? inv.newEmail : inv.client_email;
     const name  = inv.clientMode === "new" ? `${inv.newFirst} ${inv.newLast}`.trim() : (clients.find(c=>c.email===inv.client_email)?.name || "");
+    setInvErr("");
     if (!email || !inv.item_title || !inv.amount) {
-      showMsg("Please select a client and fill in Artwork/Item and Amount.");
+      setInvErr("Please select a client and fill in Artwork/Item and Amount.");
       return;
     }
     setInvSending(true); setInvSent("");
+    let order = null;
     try {
-      if (inv.clientMode === "new" && inv.newFirst && inv.newEmail) {
+      if (inv.clientMode === "new" && inv.newFirst && inv.newEmail && !sameClient(inv.newEmail)) {
         const { error: clientErr } = await supabase.from("Clients").insert([{ name, email:inv.newEmail, phone:inv.newPhone }]);
         if (clientErr) throw clientErr;
+        savedClient.current = inv.newEmail.toLowerCase();
       }
       const token = crypto.randomUUID();
       const link = `${window.location.origin}/?invoice=${token}`;
@@ -173,15 +186,22 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
         payment_methods: methods,
       }]).select().single();
       if (orderErr) throw orderErr;
-      const order = { ...orderData, client_name: name, created_at: orderData?.created_at || new Date().toISOString() };
+      order = { ...orderData, client_name: name, created_at: orderData?.created_at || new Date().toISOString() };
+      savedClient.current = "";
       await sendEmail({ to: email, subject: `Invoice ${invoiceNumber(order)} — ${inv.item_title} · Fonkiart`, ...buildInvoiceEmail(order, link), pieces: [order.item_title] });
       await load();
       setInv(invBlank); setSendingInvoice(false);
       showMsg(`Invoice sent to ${email}`);
     } catch(e) {
       console.warn("Send invoice:", e);
-      const detail = e?.message || e?.error_description || e?.details || e?.hint;
-      showMsg(detail ? `Error sending invoice: ${detail}` : "Error sending invoice. Please try again.");
+      const detail = errText(e);
+      if (order) {
+        // The invoice is saved; only its email failed. Send again from this form would save a second
+        // order, so the form closes and the order's own Resend sends the email.
+        setInv(invBlank); setSendingInvoice(false);
+        setInvErr(`Invoice ${invoiceNumber(order)} was saved, but the email to ${email} didn't go out${detail ? ` (${detail})` : ""}. To try again, press More on that order, then ✉ Resend.`);
+        await load();
+      } else setInvErr(detail ? `Error sending invoice: ${detail}` : "Error sending invoice. Please try again.");
     }
     finally { setInvSending(false); }
   };
@@ -189,30 +209,46 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const resendInvoice = async (order) => {
     if (!order.invoice_token) return;
     setResending(r => ({...r, [order.id]: true}));
+    setInvErr("");
     try {
       const link = `${window.location.origin}/?invoice=${order.invoice_token}`;
       await sendEmail({ to: order.client_email, subject: `Invoice ${invoiceNumber(order)} — ${order.item_title} · Fonkiart`, ...buildInvoiceEmail(order, link), pieces: [order.item_title] });
       showMsg(`Invoice resent to ${order.client_email}`);
-    } catch { showMsg("Error resending invoice."); }
+    } catch { setInvErr("Error resending invoice."); }
     finally { setResending(r => ({...r, [order.id]: false})); }
   };
 
   const missingFields = selectedClient ? ["phone","address","city","state","zip","country"].filter(k => !selectedClient[k]) : [];
+  // Save Order. Each step reads the database's answer (adminDb never throws): what wasn't saved is said
+  // and the form keeps what was typed. Nothing is saved until all it needs is filled in.
   const save = async () => {
-    let email = form.client_email;
-    if (clientMode==="manual") {
-      if (!manual.email||!manual.first) return;
-      email = manual.email;
-      await supabase.from("Clients").insert([{ name:`${manual.first} ${manual.last}`.trim(), email:manual.email, phone:manual.phone, address:manual.address, city:manual.city, state:manual.state, zip:manual.zip, country:manual.country }]);
-    } else if (selectedClient && missingFields.length > 0 && Object.keys(clientUpdate).length > 0) {
-      await supabase.from("Clients").update(clientUpdate).eq("id", selectedClient.id);
+    if (addBusy) return;
+    setAddErr("");
+    const email = clientMode==="manual" ? manual.email : form.client_email;
+    if (clientMode==="manual" ? !manual.email || !manual.first || !form.item_title : !email || !form.item_title) {
+      setAddErr(clientMode==="manual" ? "Please fill in the new client's First Name and Email, and Artwork / Item." : "Please pick a client and fill in Artwork / Item.");
+      return;
     }
-    if (!email||!form.item_title) return;
-    // paid_method only with Paid, once "Paid by:" was answered (statusChange); never empty.
-    const { paid_method, ...rest } = form;
-    await supabase.from("Orders").insert([{...rest, ...statusChange(form.status, paid_method), client_email:email}]);
-    setForm(blank); setManual({first:"",last:"",email:"",phone:"",address:"",city:"",state:"",zip:"",country:""}); setSelectedClient(null); setClientUpdate({}); setAdding(false); setClientMode("select"); load();
-    setAsk(a => a?.id === NEW_ORDER ? null : a);
+    setAddBusy(true);
+    try {
+      if (clientMode==="manual") {
+        if (!sameClient(manual.email)) {
+          const { error } = await supabase.from("Clients").insert([{ name:`${manual.first} ${manual.last}`.trim(), email:manual.email, phone:manual.phone, address:manual.address, city:manual.city, state:manual.state, zip:manual.zip, country:manual.country }]);
+          if (error) { setAddErr(`The new client wasn't saved (${errText(error) || "unknown error"}), so the order wasn't either. Please try again.`); return; }
+          savedClient.current = manual.email.toLowerCase();
+        }
+      } else if (selectedClient && missingFields.length > 0 && Object.keys(clientUpdate).length > 0) {
+        const { error } = await supabase.from("Clients").update(clientUpdate).eq("id", selectedClient.id);
+        if (error) { setAddErr(`The client's details weren't saved (${errText(error) || "unknown error"}), so the order wasn't either. Please try again.`); return; }
+      }
+      // paid_method only with Paid, once "Paid by:" was answered (statusChange); never empty.
+      const { paid_method, ...rest } = form;
+      const { error } = await supabase.from("Orders").insert([{...rest, ...statusChange(form.status, paid_method), client_email:email}]);
+      if (error) { setAddErr(`The order wasn't saved (${errText(error) || "unknown error"}). Please try again.`); return; }
+      savedClient.current = "";
+      setForm(blank); setManual({first:"",last:"",email:"",phone:"",address:"",city:"",state:"",zip:"",country:""}); setSelectedClient(null); setClientUpdate({}); setAdding(false); setClientMode("select"); load();
+      setAsk(a => a?.id === NEW_ORDER ? null : a);
+    } finally { setAddBusy(false); }
   };
   // The client's email for a status (src/lib/adminEmails.js statusEmailFor). Shipped and
   // Delivered carry the live tracking link whenever the order has tracking, so picking Shipped
@@ -753,15 +789,16 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       <div className="crm-header">
         <h2 className="crm-title">Orders <span className="o-count">({shop.length})</span></h2>
         <div className="o-head-btns">
-          <button className="btn-s" onClick={()=>{ setSendingInvoice(i=>!i); setAdding(false); setInvSent(""); }}
+          <button className="btn-s" onClick={()=>{ setSendingInvoice(i=>!i); setAdding(false); setInvSent(""); setInvErr(""); }}
             style={{background:sendingInvoice?"#1e3a52":undefined,color:sendingInvoice?"#fff":undefined}}>
             {sendingInvoice?"Cancel":"✉ Send Invoice"}
           </button>
-          <button className="btn-p" onClick={()=>{ setAdding(a=>!a); setSendingInvoice(false); }}>{adding?"Cancel":"+ Add Order"}</button>
+          <button className="btn-p" onClick={()=>{ setAdding(a=>!a); setSendingInvoice(false); setAddErr(""); }}>{adding?"Cancel":"+ Add Order"}</button>
         </div>
       </div>
 
       {invSent && <div className="ok-msg" style={{marginBottom:12}}>{invSent}</div>}
+      {invErr && <p role="alert" style={{color:"#c0392b",fontSize:17,lineHeight:1.5,margin:"0 0 12px",overflowWrap:"anywhere"}}>⚠ {invErr}</p>}
       {statusErr && <div className="warn-msg" role="alert" style={{marginBottom:12}}>⚠ {statusErr}</div>}
 
       {sendingInvoice && (
@@ -974,7 +1011,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
           </div>
 
           <div style={{borderTop:"1px solid var(--border)",marginTop:24,paddingTop:20}}>
-            <button className="btn-p" onClick={save}>Save Order</button>
+            <button className="btn-p" onClick={save} disabled={addBusy}>{addBusy ? "Saving…" : "Save Order"}</button>
+            {addErr && <p role="alert" style={{color:"#c0392b",fontSize:17,lineHeight:1.5,margin:"12px 0 0",overflowWrap:"anywhere"}}>⚠ {addErr}</p>}
           </div>
         </div>
       )}
