@@ -110,6 +110,13 @@ export const neededFields = (fields, form) => fields.filter(([column, , , requir
 export const CARD_NOTE = " · Paying by card";
 export const unfinishedCard = (order) => !!order && String(order.notes || "").endsWith(CARD_NOTE)
   && (order.status || "pending") === "pending";
+// The orders Admin -> Orders lists, and so counts: every order but those (they have their own small
+// list for a week, then show nowhere). The Orders tab's red number and the Dashboard count these same
+// orders, so a number never names an order the list doesn't show (Andy, 2026-12-02: "2 orders on top,
+// does not go away": two unfinished checkouts stay Pending for good, and the red number counted them).
+export const listedOrders = (orders) => (Array.isArray(orders) ? orders : []).filter(o => o && !unfinishedCard(o));
+// The red number on the Orders tab: the list's Pending chip.
+export const pendingCount = (orders) => listedOrders(orders).filter(o => o.status === "pending").length;
 // It sits in that small list for a week from when the buyer started it, then shows nowhere. It is
 // only hidden: the order stays in the database. An order with no date stays in the list, so
 // nothing is hidden without knowing how old it is.

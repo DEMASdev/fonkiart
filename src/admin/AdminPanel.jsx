@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { adminDb as supabase } from "../lib/adminDb";
+import { pendingCount } from "../lib/orderRow";
 import ErrorBoundary from "../components/ErrorBoundary";
 import DashboardTab from "./DashboardTab";
 import LeadsTab from "./LeadsTab";
@@ -27,13 +28,28 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
   const isCRM = ["dashboard","leads","orders","requests","clients"].includes(tab);
   const SETTINGS_SECTIONS = [...SETTINGS_FORM_SECTIONS, ["tasks","☑️ Pending Tasks"]];
 
+  // The red numbers: the Pending orders the Orders list shows (pendingCount: a card checkout that never
+  // finished paying stays Pending for good but is not in that list, so it is not counted; Andy,
+  // 2026-12-02: "2 orders on top, does not go away"), and the New requests. Read when a tab is picked;
+  // while Orders or Requests is open, that screen says its own count the moment it changes
+  // (onPending, onNew). A count that couldn't be read keeps the number it had.
   useEffect(() => {
     if (!supabase) return;
+    let live = true;
     Promise.all([
-      supabase.from("Orders").select("id", { count:"exact", head:true }).eq("status","pending"),
+      supabase.from("Orders").select("id,status,notes").eq("status","pending"),
       supabase.from("Requests").select("id", { count:"exact", head:true }).eq("status","new"),
-    ]).then(([o, r]) => setBadges({ orders:o.count||0, requests:r.count||0 }));
+    ]).then(([o, r]) => {
+      if (!live) return;
+      setBadges(b => ({
+        orders: o.error || tab === "orders" ? b.orders : pendingCount(o.data),
+        requests: r.error || tab === "requests" ? b.requests : r.count || 0,
+      }));
+    });
+    return () => { live = false; };
   }, [tab]);
+  const onPending = useCallback((n) => setBadges(b => b.orders === n ? b : { ...b, orders: n }), []);
+  const onNewRequests = useCallback((n) => setBadges(b => b.requests === n ? b : { ...b, requests: n }), []);
 
   return (
     <div className="admin-wrap">
@@ -96,8 +112,8 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
           <ErrorBoundary key={tab}>
             {tab==="dashboard" && <DashboardTab goToTab={setTabAndSave} goToSettings={(section) => { setTabAndSave("settings"); setSettingsJumpTo(section); }} />}
             {tab==="leads"    && <LeadsTab discount={data.settings.couponDiscount ?? 15} />}
-            {tab==="orders"   && <OrdersTab data={data} action={ordersAction} onActionHandled={() => setOrdersAction(null)} />}
-            {tab==="requests" && <RequestsTab />}
+            {tab==="orders"   && <OrdersTab data={data} action={ordersAction} onActionHandled={() => setOrdersAction(null)} onPending={onPending} />}
+            {tab==="requests" && <RequestsTab onNew={onNewRequests} />}
             {tab==="clients"  && <ClientsTab />}
           </ErrorBoundary>
         </div>

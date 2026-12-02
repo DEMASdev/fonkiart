@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { adminDb as supabase } from "../lib/adminDb";
 import AdminTasksWidget from "./AdminTasksWidget";
 import { isPaid, ORDER_STATUSES, statusLook } from "../lib/orderStatus";
+import { listedOrders } from "../lib/orderRow";
 
 const Stat = ({ label, value, sub, color }) => (
   <div style={{ background:"#fff", border:"1px solid var(--border)", padding:"24px 28px", borderTop:`3px solid ${color||"var(--gold)"}` }}>
@@ -22,12 +23,18 @@ export default function DashboardTab({ goToTab, goToSettings }) {
     setStats(null); setLoadErr(false);
     Promise.all([
       supabase.from("Leads").select("id", { count:"exact", head:true }),
-      supabase.from("Orders").select("id,status,amount,created_at"),
+      supabase.from("Orders").select("id,status,amount,created_at,notes"),
       supabase.from("Clients").select("id", { count:"exact", head:true }),
       supabase.from("Requests").select("id,status"),
       supabase.from("Leads").select("id,email,created_at").eq("source","collectors-request").order("created_at",{ascending:false}),
     ]).then(([leadsRes, ordersRes, clientsRes, requestsRes, collectorsRes]) => {
-      const orders = ordersRes.data || [];
+      // adminDb answers a failure with { error }, never by throwing: a count that couldn't be read is
+      // said ("Could not load dashboard"), never shown as a 0.
+      const failed = [leadsRes, ordersRes, clientsRes, requestsRes, collectorsRes].find(r => r?.error);
+      if (failed) { console.error("Dashboard load:", failed.error.message); setLoadErr(true); return; }
+      // Counted as Admin -> Orders counts them: a card checkout that never finished paying is not in its
+      // list, so it is not in these counts either (listedOrders, src/lib/orderRow.js).
+      const orders = listedOrders(ordersRes.data);
       const pending   = orders.filter(o => o.status === "pending").length;
       const confirmed = orders.filter(o => o.status === "confirmed").length;
       const paidCount = orders.filter(o => o.status === "paid").length;

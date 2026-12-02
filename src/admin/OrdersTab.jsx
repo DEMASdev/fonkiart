@@ -24,11 +24,16 @@ const DONE_TEXT = { margin:0, fontSize:16, lineHeight:1.5, color:"#5b4a5c" };
 // tap. On a wide screen its column is narrow: how much goes under the date, with no dot (src/index.css
 // o-coupon-said draws both).
 const SENT_LINE = { ...DONE_TEXT, lineHeight:1.25, padding:"5px 0", whiteSpace:"nowrap", textAlign:"center", alignSelf:"center" };
-export default function OrdersTab({ data, action, onActionHandled }) {
+// onPending(n): told the Pending count of the list (its Pending chip) whenever it changes, for the red
+// number on Admin's Orders tab (AdminPanel.jsx).
+export default function OrdersTab({ data, action, onActionHandled, onPending }) {
   const catalog = data?.items || [];
   const [orders, setOrders] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
+  // What couldn't be read, said on the screen (never shown as an empty list), and whether the orders were.
+  const [loadErr, setLoadErr] = useState("");
+  const [ordersRead, setOrdersRead] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [adding, setAdding] = useState(false);
@@ -111,8 +116,13 @@ export default function OrdersTab({ data, action, onActionHandled }) {
         supabase.from("Orders").select("*").order("created_at",{ascending:false}),
         supabase.from("Clients").select("*").order("name",{ascending:true})
       ]);
-      setOrders(ordersRes.data||[]); setClients(clientsRes.data||[]);
-    } catch(e) { console.error("Orders load:", e); }
+      // adminDb answers a failure with { error }; it never throws one. A list that couldn't be read
+      // keeps what was on the screen and says so, instead of showing "No orders".
+      if (!ordersRes.error) { setOrders(ordersRes.data||[]); setOrdersRead(true); }
+      if (!clientsRes.error) setClients(clientsRes.data||[]);
+      setLoadErr([ordersRes.error && `The orders couldn't be loaded just now (${ordersRes.error.message || "unknown error"}).`,
+        clientsRes.error && `The clients' names couldn't be loaded just now (${clientsRes.error.message || "unknown error"}).`].filter(Boolean).join(" "));
+    } catch(e) { console.error("Orders load:", e); setLoadErr(`The orders couldn't be loaded just now (${e?.message || "unknown error"}).`); }
     finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -674,6 +684,8 @@ export default function OrdersTab({ data, action, onActionHandled }) {
   }, [showUnpaid, unpaidIds]);
   const statusCounts = { all:shop.length, ...Object.fromEntries(ORDER_STATUSES.map(([v]) => [v, 0])) };
   shop.forEach(o => { if (statusCounts[o.status] !== undefined) statusCounts[o.status]++; });
+  // The red number on the Orders tab follows the Pending chip, at once (only once the orders were read).
+  useEffect(() => { if (ordersRead) onPending?.(statusCounts.pending); }, [ordersRead, statusCounts.pending, onPending]);
   const shipOrder = shipFor == null ? null : orders.find(o => o.id === shipFor) || null;
   const money = (o) => o.amount ? `$${Number(o.amount).toLocaleString()}` : "—";
   const shortDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"}) : "";
@@ -976,7 +988,9 @@ export default function OrdersTab({ data, action, onActionHandled }) {
           ))}
         </div>
       </div>
+      {loadErr && <p role="alert" style={{color:"#c0392b",fontSize:16,lineHeight:1.5,margin:"0 0 12px"}}>⚠ {loadErr} <button className="btn-s" style={{marginLeft:8}} onClick={()=>{ setLoading(true); load(); }}>Try again</button></p>}
       {loading ? <p className="crm-empty">Loading…</p>
+        : !ordersRead ? null
         : filtered.length===0 ? <p className="crm-empty">No orders match this filter.</p>
         : ordersTable(filtered)}
       {!loading && unpaid.length > 0 && (statusFilter === "all" || statusFilter === "pending") && (

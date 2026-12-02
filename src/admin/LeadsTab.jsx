@@ -15,6 +15,9 @@ const codeSize = (lead) => {
 export default function LeadsTab({ discount = 15 }) {
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
+  // A list that couldn't be read is said, with Try again, never shown as "No leads yet".
+  const [loadErr, setLoadErr] = useState("");
+  const [read, setRead] = useState(false);
   const [search, setSearch] = useState("");
   const [couponFilter, setCouponFilter] = useState("all");
   const [creating, setCreating] = useState(false);
@@ -28,12 +31,13 @@ export default function LeadsTab({ discount = 15 }) {
   const reload = () => {
     if (!supabase) { setLoading(false); return; }
     supabase.from("Leads").select("*").order("created_at", { ascending:false })
-      .then(({ data }) => {
-        setLeads(data||[]); setLoading(false);
+      .then(({ data, error }) => {
+        if (error) { setLoadErr(`The leads couldn't be loaded just now (${error.message || "unknown error"}).`); setLoading(false); return; }
+        setLeads(data||[]); setLoading(false); setRead(true); setLoadErr("");
         const emails = (data||[]).map(l => l.email).filter(Boolean);
         if (emails.length) adminAction("unsubscribed", { emails }).then(r => setOut(new Set(r.emails || []))).catch(e => console.warn("Leads, unsubscribed:", e?.message || e));
       })
-      .catch(e => { console.error("Leads load:", e); setLoading(false); });
+      .catch(e => { console.error("Leads load:", e); setLoadErr(`The leads couldn't be loaded just now (${e?.message || "unknown error"}).`); setLoading(false); });
   };
   useEffect(() => { reload(); }, []);
 
@@ -126,7 +130,9 @@ export default function LeadsTab({ discount = 15 }) {
           ))}
         </div>
       </div>
+      {loadErr && <p role="alert" style={{color:"#c0392b",fontSize:16,lineHeight:1.5,margin:"0 0 12px"}}>⚠ {loadErr} <button className="btn-s" style={{marginLeft:8}} onClick={()=>{ setLoading(true); reload(); }}>Try again</button></p>}
       {loading ? <p className="crm-empty">Loading…</p>
+        : !read ? null
         : filtered.length===0 ? <p className="crm-empty">{leads.length===0 ? "No leads yet. They appear here when customers submit the popup or you create a coupon." : "No leads match this filter."}</p>
         : <table className="crm-table crm-cards">
             <thead><tr><th>Email</th><th>Coupon Code</th><th>Source</th><th>Used</th><th>Date</th><th></th></tr></thead>

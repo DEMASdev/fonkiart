@@ -9,6 +9,9 @@ import { useOnce } from "../lib/useOnce";
 export default function ClientsTab() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
+  // A list that couldn't be read is said, with Try again, never shown as "No clients yet".
+  const [loadErr, setLoadErr] = useState("");
+  const [read, setRead] = useState(false);
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
   const [editClient, setEditClient] = useState(null);
@@ -24,9 +27,10 @@ export default function ClientsTab() {
   const load = async () => {
     if (!supabase) { setLoading(false); return; }
     try {
-      const { data } = await supabase.from("Clients").select("*").order("created_at",{ascending:false});
-      setClients(data||[]);
-    } catch(e) { console.error("Clients load:", e); }
+      const { data, error } = await supabase.from("Clients").select("*").order("created_at",{ascending:false});
+      if (error) { setLoadErr(`The clients couldn't be loaded just now (${error.message || "unknown error"}).`); return; }
+      setClients(data||[]); setRead(true); setLoadErr("");
+    } catch(e) { console.error("Clients load:", e); setLoadErr(`The clients couldn't be loaded just now (${e?.message || "unknown error"}).`); }
     finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -104,7 +108,9 @@ export default function ClientsTab() {
         </div>
       )}
       <input className="crm-search" placeholder="Search by name or email…" value={search} onChange={e=>setSearch(e.target.value)} />
+      {loadErr && <p role="alert" style={{color:"#c0392b",fontSize:16,lineHeight:1.5,margin:"0 0 12px"}}>⚠ {loadErr} <button className="btn-s" style={{marginLeft:8}} onClick={()=>{ setLoading(true); load(); }}>Try again</button></p>}
       {loading ? <p className="crm-empty">Loading…</p>
+        : !read ? null
         : filtered.length===0 ? <p className="crm-empty">No clients yet.</p>
         : <table className="crm-table crm-cards">
             <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Notes</th><th>Login</th><th>Date Added</th><th></th></tr></thead>

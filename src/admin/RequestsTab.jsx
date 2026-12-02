@@ -11,19 +11,30 @@ const STATUS = [["new", "New"], ["in_progress", "In progress"], ["completed", "C
 const statusLabel = (s) => (STATUS.find(([v]) => v === (s || "new")) || STATUS[0])[1];
 const day = (iso) => iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
 
-export default function RequestsTab() {
+// onNew(n): told how many requests are New whenever that changes, for the red number on Admin's
+// Requests tab (AdminPanel.jsx).
+export default function RequestsTab({ onNew }) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  // A list that couldn't be read is said, with Try again, never shown as "No requests yet".
+  const [loadErr, setLoadErr] = useState("");
+  const [read, setRead] = useState(false);
+  const [tries, setTries] = useState(0);
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState(null);
   const [setup, setSetup] = useState({ busy: false, note: "" });
 
   useEffect(() => {
     Promise.resolve(supabase.from("Requests").select("*").order("created_at", { ascending: false }))
-      .then(({ data }) => setRequests(data || []))
-      .catch(e => console.error("Requests load:", e))
+      .then(({ data, error }) => {
+        if (error) { setLoadErr(`The requests couldn't be loaded just now (${error.message || "unknown error"}).`); return; }
+        setRequests(data || []); setRead(true); setLoadErr("");
+      })
+      .catch(e => { console.error("Requests load:", e); setLoadErr(`The requests couldn't be loaded just now (${e?.message || "unknown error"}).`); })
       .finally(() => setLoading(false));
-  }, []);
+  }, [tries]);
+  const newCount = requests.filter(r => (r.status || "new") === "new").length;
+  useEffect(() => { if (read) onNew?.(newCount); }, [read, newCount, onNew]);
 
   const patch = (id, fields) => setRequests(list => list.map(r => r.id === id ? { ...r, ...fields } : r));
   const updateStatus = async (id, status) => {
@@ -60,7 +71,9 @@ export default function RequestsTab() {
       <div className={`rq-layout${open ? " has-open" : ""}`}>
         <div className="rq-list">
           <input className="crm-search" placeholder="Search by name or email…" value={search} onChange={e => setSearch(e.target.value)} />
+          {loadErr && <p className="rq-note" role="alert">⚠ {loadErr} <button className="btn-s" onClick={() => { setLoading(true); setTries(n => n + 1); }}>Try again</button></p>}
           {loading ? <p className="crm-empty">Loading…</p>
+            : !read ? null
             : filtered.length === 0 ? <p className="crm-empty">No requests yet.</p>
             : filtered.map(r => (
               <button key={r.id} className={`rq-card${r.id === openId ? " active" : ""}`} onClick={() => setOpenId(r.id)}>
