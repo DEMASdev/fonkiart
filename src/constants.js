@@ -25,8 +25,8 @@ export const NAV_ITEMS = [
 ];
 
 export const ADMIN_TASKS = [
-  { id:"venmo",      text:"Set your Venmo handle in Settings",                           action: ["settings","zelle"],  note:null },
-  { id:"cashapp",    text:"Set your Cash App cashtag in Settings",                      action: ["settings","zelle"],  note:null },
+  { id:"venmo",      text:"Set your Venmo handle in Settings",                           action: ["settings","venmo"],  note:null },
+  { id:"cashapp",    text:"Set your Cash App cashtag in Settings",                      action: ["settings","cashapp"], note:null },
   { id:"zelle",      text:"Confirm Zelle contact is correct",                           action: ["settings","zelle"],  note:null },
   { id:"stripe",     text:"Add your Stripe payment link",                               action: ["settings","stripe"], note:null },
   { id:"social",     text:"Add Instagram, Facebook and TikTok links",                   action: ["settings","social"], note:null },
