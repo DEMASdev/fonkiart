@@ -4,6 +4,7 @@ import { adminDb as supabase } from "../lib/adminDb";
 import AdminTasksWidget from "./AdminTasksWidget";
 import { isPaid, ORDER_STATUSES, statusLook } from "../lib/orderStatus";
 import { listedOrders } from "../lib/orderRow";
+import { ADMIN_EMAIL } from "../lib/adminAuth";
 
 const Stat = ({ label, value, sub, color }) => (
   <div style={{ background:"#fff", border:"1px solid var(--border)", padding:"24px 28px", borderTop:`3px solid ${color||"var(--gold)"}` }}>
@@ -50,7 +51,9 @@ export default function DashboardTab({ goToTab, goToSettings }) {
       const monthRevenue = sum(paid.filter(o => o.created_at >= monthStart));
       const awaiting  = sum(orders.filter(o => o.status === "confirmed"));
       const newRequests = (requestsRes.data || []).filter(r => r.status === "new").length;
-      const collectorRequests = collectorsRes.data || [];
+      // Who asked for the Collectors Room (the shop's "Request Access" form). Never the shop itself: its
+      // own address signing into its own Room is not a request (DEMAS 1578: Admin listed it).
+      const collectorRequests = (collectorsRes.data || []).filter(r => String(r.email || "").trim().toLowerCase() !== ADMIN_EMAIL);
       setStats({ leads:leadsRes.count||0, orders:orders.length, clients:clientsRes.count||0, pending, confirmed, paidCount, shipped, delivered, revenue, monthRevenue, awaiting, newRequests, collectorRequests });
     }).catch(e => { console.error("Dashboard load:", e); setLoadErr(true); });
   }, [tick]);
@@ -71,8 +74,13 @@ export default function DashboardTab({ goToTab, goToSettings }) {
           <div style={{ display:"flex", alignItems:"center", gap:12 }}>
             <span style={{ fontSize:20 }}>🔑</span>
             <div>
-              <div style={{ fontWeight:600, color:"var(--ink)", marginBottom:2 }}>{stats.collectorRequests.length} Collector{stats.collectorRequests.length > 1 ? "s" : ""} Waiting for Access</div>
+              {/* What really happens (DEMAS 1578, Andy 2026-12-02: "not intuitive at all"). It said "Waiting
+                  for Access", but nobody waits: "Request Access" emails a sign-in link at once, and the link
+                  opens the Collectors Room. There is no step where the shop lets someone in or refuses them. */}
+              <div style={{ fontWeight:600, color:"var(--ink)", marginBottom:2 }}>{stats.collectorRequests.length} {stats.collectorRequests.length > 1 ? "people" : "person"} asked for the Collectors Room</div>
+              <div style={{ color:"var(--ink)", lineHeight:1.5, marginBottom:2 }}>Each one was emailed a sign-in link right away. The link lets them in: nobody has to approve them.</div>
               <div style={{ color:"var(--muted)" }}>{stats.collectorRequests.slice(0,3).map(r => r.email).join(", ")}{stats.collectorRequests.length > 3 ? ` +${stats.collectorRequests.length - 3} more` : ""}</div>
+              <div style={{ color:"var(--muted)" }}>In Leads, their Source says collectors-request.</div>
             </div>
           </div>
           <button className="tap" onClick={() => goToTab("leads")} style={{ background:"var(--gold)", color:"#fff", border:"none", padding:"8px 18px", cursor:"pointer", letterSpacing:".1em", textTransform:"uppercase", whiteSpace:"nowrap" }}>View in Leads →</button>

@@ -5,6 +5,8 @@
 import { keep } from "./keep.js";
 
 const TOKEN_KEY = "fonkiart-admin-authed";
+// The shop's own address, as the server has it (api/_lib/adminSecret.js ADMIN_EMAIL).
+export const ADMIN_EMAIL = "fonkiart@gmail.com";
 
 // true, false (not the password), or null: it couldn't be asked.
 export async function adminLogin(password) {

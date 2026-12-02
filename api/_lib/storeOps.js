@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { InputError } from "./errors.js";
 import * as T from "./emails.js";
 import { bearer } from "./adminToken.js";
-import { checkPassword } from "./adminSecret.js";
+import { ADMIN_EMAIL, checkPassword } from "./adminSecret.js";
 import { opCustomerResetRequest, opCustomerResetSet } from "./customerReset.js";
 import { siteUrl } from "./site.js";
 import { artPrice, cardPicture, findPricedArtwork, holdArtForOrder, markSoldForOrder, otherPageClearing, releaseArtForOrder } from "./artworks.js";
@@ -139,6 +139,10 @@ export async function opWelcome(db, body, mail, now = new Date()) {
 export async function opCollectors(db, body) {
   const email = emailField(body.email).toLowerCase();
   const source = body.source === "collectors-request" ? "collectors-request" : "collectors-section";
+  // The shop's own address is the shop, never a collector: the shop signing itself into its own
+  // Collectors Room is not somebody asking (Andy, 2026-12-02, DEMAS 1578: Admin listed the shop's own
+  // email as "waiting for access"). Nothing is noted for it.
+  if (email === ADMIN_EMAIL) return { ok: true };
   const { data: rows, error } = await db.from("Leads").select("id").eq("email", email).limit(1);
   if (error) throw error;
   if (!rows?.length) {
