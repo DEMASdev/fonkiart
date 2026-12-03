@@ -620,6 +620,18 @@ body { font-family:'DM Sans',sans-serif;background:#fff;color:#1c1a18; }
 .card.is-mine > .shine-star-3 { left:calc(100% - 22px);top:18px; }
 .card.is-mine > .shine-star-4 { left:18px;top:44%; }
 .card.is-mine > .shine-star-5 { top:16px; }
+/* Words under the picture for a wide piece (Andy, 2026-12-02: "we need the art to be shown either
+   way !"). Over a wide piece the words and their shade covered most of the picture, and on a phone
+   the top of the words rose past the shade onto the bright art. Pic says the picture's shape once it
+   has loaded (data-shape, src/components/Pic.jsx), and a wide piece's card puts its words on a dark
+   band under the picture: on every screen, always shown, so none of the art is under a shade. Tall
+   and square pieces keep their words over the picture exactly as before. The band's background is
+   !important only to win over the Collections cards' own inline shade. A browser without :has()
+   keeps the old card. */
+.card:has(> img[data-shape="wide"]) { flex-direction:column;align-items:stretch;justify-content:flex-start; }
+.card:has(> img[data-shape="wide"]) > img { margin:auto 0; }
+.card:has(> img[data-shape="wide"]) > .card-over { position:relative;inset:auto;flex:none;opacity:1;margin:10px -10px -10px;background:var(--ink) !important; }
+.card.is-mine:has(> img[data-shape="wide"]) > .card-over { margin:11.5px -7.5px -7.5px; }
 /* The moment it goes in the cart: it comes up, stars burst from it, and it flies into the cart. */
 .cart-joy { position:fixed;inset:0;z-index:2000;display:grid;grid-template:100% / 100%;place-items:center;overflow:hidden;pointer-events:none; }
 .cart-joy > * { grid-area:1 / 1; }
