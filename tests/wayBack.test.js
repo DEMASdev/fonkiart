@@ -295,6 +295,7 @@ test("a double tap on 'Shop →' only adds the piece: the second tap never falls
 const ArtworkModal = await component("components/ArtworkModal.jsx", {
   react: { useState: (v) => [v, () => {}] }, "react/jsx-runtime": runtime, "./Pic": { default: "pic" }, "./Shine": { Stars: "stars" }, "./KlarnaLine": { default: "klarna" },
   "../lib/klarnaLine": { priceCents: (i) => Math.round((i.salePrice || i.price || 0) * 100) },
+  "../lib/a11y": { useDialog: () => ({ current: null }), keyPress: () => ({}) }, // the keyboard's part: tests/a11y.test.js
 });
 test("a piece's own window says the same: 'Add to Cart', then 'Checkout →' once it is in the cart; 'Request Pricing' with no price; nothing to buy once sold", () => {
   const buy = (props) => flat(ArtworkModal({ item: PIECE, onClose() {}, ...props })).filter(n => n?.type === "button" && n.props.className === "buy-btn").map(n => [label(n), n.props.onClick]);

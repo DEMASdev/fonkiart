@@ -34,6 +34,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { transformWithOxc } from "vite";
+import { part } from "./parts/screen.js";
 import * as cartOrder from "../src/lib/cartOrder.js";
 import * as couponSize from "../src/lib/couponSize.js";
 import * as invoiceView from "../src/lib/invoiceView.js";
@@ -424,8 +425,10 @@ const WayBack = await load("components/WayBack.jsx", { "react/jsx-runtime": runt
 const payTries = await import("../src/lib/payTries.js");
 const backInside = await import("../src/lib/backInside.js");
 const CardCheckout = await load("components/CardCheckout.jsx", { react: React, "react/jsx-runtime": runtime, "./PayArt": { default: PayArt }, "./WayBack": { default: WayBack } });
+// The keyboard's part (src/lib/a11y.js), run by this test's own React (tests/a11y.test.js tests it).
+const a11y = await part("src/lib/a11y.js", { react: React });
 const CheckoutModal = await load("components/CheckoutModal.jsx", {
-  react: React, "react/jsx-runtime": runtime,
+  react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
   "../lib/shopEmail": shopEmail,
   "../lib/store": store, "../lib/stripeJs": stripeJs, "../lib/cartOrder": cartOrder, "../lib/couponSize": couponSize,
   "./CardCheckout": { default: CardCheckout }, "./PaidThanks": { default: PaidThanks }, "./Pic": { default: Pic },
@@ -434,7 +437,7 @@ const CheckoutModal = await load("components/CheckoutModal.jsx", {
   "./WayBack": { default: WayBack }, "../lib/payTries": payTries, "../lib/backInside": backInside,
 });
 const CartPage = await load("pages/CartPage.jsx", {
-  react: React, "react/jsx-runtime": runtime,
+  react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
   "../lib/store": store, "../lib/cartOrder": cartOrder, "../lib/payWays": payWays,
   "../components/ArtworkModal": { default: function ArtworkModal() { return null; } },
   "../components/CheckoutModal": { default: CheckoutModal },

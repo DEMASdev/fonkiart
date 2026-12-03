@@ -111,6 +111,8 @@ function KlarnaLineStandIn() { return null; }
 const ArtworkModal = await load("components/ArtworkModal.jsx", {
   react: React, "react/jsx-runtime": runtime, "./Pic": { default: Pic }, "./Shine": { Stars() { return null; } },
   "./KlarnaLine": { default: KlarnaLineStandIn }, "../lib/klarnaLine": klarna ?? {},
+  // The keyboard's part (src/lib/a11y.js; tests/a11y.test.js runs it): nothing here is about it.
+  "../lib/a11y": { useDialog: () => ({ current: null }), keyPress: () => ({}) },
 });
 const piece = (over = {}) => ({ id: "t1", title: "Test Tide", category: "Ocean", description: "A test piece.", medium: "Acrylic on canvas", dimensions: "24 × 36 in", image: "https://img.example.test/t.jpg", images: [], price: 1200, salePrice: null, ...over });
 // The piece's page as drawn: the row of things in its info panel, where the price is in that row,
@@ -262,7 +264,8 @@ test("control, fails on 8d85f29: a piece's page draws Klarna's line right under 
 test("a piece's page: the line for the price shown, the sale price when on sale, under the whole price; everything else as before", () => {
   for (const [label, item, cents, shown] of [
     ["a price", piece(), 120000, "$1,200"],
-    ["on sale: the sale price, under the crossed-out one too", piece({ price: 1500, salePrice: 1200 }), 120000, "$1,200$1,500"],
+    // ("Was" is for a screen reader only, src/index.css .sr-only: the crossed-out price is said as the old one.)
+    ["on sale: the sale price, under the crossed-out one too", piece({ price: 1500, salePrice: 1200 }), 120000, "$1,200Was $1,500"],
     ["a price in cents", piece({ price: 99.5 }), 9950, "$99.5"],
     ["a price as the database may hand it, in words", piece({ price: "2400" }), 240000, "$2,400"],
   ]) {

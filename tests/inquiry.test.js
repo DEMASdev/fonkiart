@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { transformWithOxc } from "vite";
+import { part } from "./parts/screen.js";
 import { opRequest } from "../api/_lib/storeOps.js";
 
 const root = new URL("../", import.meta.url);
@@ -72,7 +73,8 @@ const FRAGMENT = Symbol("Fragment");
 const jsx = (type, props) => ({ type, props: props || {} });
 async function page(file, props, storeCall) {
   assert.ok(existsSync(new URL(file, root)), file);
-  globalThis.__inquiryTest = { react: React, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: FRAGMENT }, "../lib/store": { storeCall }, "../utils/hover": { mouseHover: () => ({}) },
+  const a11y = await part("src/lib/a11y.js", { react: React });
+  globalThis.__inquiryTest = { react: React, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: FRAGMENT }, "../lib/store": { storeCall }, "../utils/hover": { mouseHover: () => ({}) }, "../lib/a11y": a11y,
     "../components/CheckoutModal": () => null, "../components/Pic": () => null };
   const { code } = await transformWithOxc(read(file), file, { lang: "jsx", jsx: { runtime: "automatic" } });
   const body = code

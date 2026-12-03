@@ -2,6 +2,7 @@ import { useState } from "react";
 import CollectorsSection from "../components/CollectorsSection";
 import { mouseHover } from "../utils/hover";
 import Pic from "../components/Pic";
+import { keyPress } from "../lib/a11y";
 
 export default function HomePage({ setPage, data }) {
   const allImgs = (data?.items || []).filter(i => i.image);
@@ -42,7 +43,7 @@ export default function HomePage({ setPage, data }) {
           { label:"Special Orders",   desc:"Custom commissions",     page:"special" },
           { label:"Children Benefit", desc:"Art for a cause",        page:"children" },
         ].map((c, i) => (
-          <div key={c.label} onClick={() => setPage(c.page)} className="quicklink-item"
+          <div key={c.label} onClick={() => setPage(c.page)} {...keyPress(() => setPage(c.page))} className="quicklink-item"
             style={{ borderLeft: i > 0 ? "1px solid var(--border)" : "none" }}
             {...mouseHover({ background:"#f7f7f7" }, { background:"transparent" })}
           >

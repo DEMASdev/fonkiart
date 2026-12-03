@@ -590,7 +590,7 @@ test("the box's words, its email AT ONCE, and its ways out; no native dialog any
   assert.match(box, /onSubmit=\{send\} noValidate/, "the browser's own pop-up bubble never shows");
   assert.match(box, /aria-label="Close" onClick=\{onClose\}/);
   assert.match(box, /className="cart-box-later" onClick=\{onClose\}>No thanks</);
-  assert.match(box, /e\.key === "Escape"\) onClose\(\)/);
+  assert.match(box, /const box = useDialog\(onClose\);/, "Escape closes it, as every window (src/lib/a11y.js; tests/a11y.test.js)");
   assert.match(box, /className="cart-box-bg" onClick=\{onClose\}/, "a tap outside closes it");
   const welcome = read("src/components/WelcomeModal.jsx");
   assert.match(welcome, /const r = await storeCall\("welcome", \{ email \}\);\s*remember\(email, \{ told: saving, pass: r\.pass \}\);/, "the welcome gift remembers the email too");
@@ -641,7 +641,8 @@ test("the words that say a cart is saved show only while cart saving is on (draw
   const signIn = await loadJsx("src/components/SignInLine.jsx", { react: React, "react/jsx-runtime": runtime, "../lib/cartMemory": memory("") });
   assert.ok(signIn, "src/components/SignInLine.jsx is there");
   const sizes = await load("src/lib/couponSize.js"); // what a code gives, for the welcome window
-  const given = (told) => ({ react: React, "react/jsx-runtime": runtime, "../lib/store": { storeCall: async () => ({}) }, "./Pic": { default: () => null }, "./SignInLine": signIn, "../lib/cartMemory": memory(told), "../lib/couponSize": sizes });
+  const a11y = await load("src/lib/a11y.js");
+  const given = (told) => ({ react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y, "../lib/store": { storeCall: async () => ({}) }, "./Pic": { default: () => null }, "./SignInLine": signIn, "../lib/cartMemory": memory(told), "../lib/couponSize": sizes });
   // Control: the drawing shows what a component says.
   assert.equal(draw(() => React.createElement("p", null, "We'll ", "say ", false, "it."), {}), "We'll say it.");
 

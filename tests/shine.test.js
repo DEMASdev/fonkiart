@@ -176,7 +176,7 @@ test("it comes up only for a tap that adds the piece: never for one that is ther
 test("the shop: a piece in the cart shines on its card and in its window; one that isn't, or was sold meanwhile, doesn't", async () => {
   const Stub = () => null;
   const given = { "./Pic": { default: Pic }, "../components/Pic": { default: Pic }, "../components/ArtworkModal": { default: Stub }, "../components/PriceInquiryModal": { default: Stub },
-    "../components/ShopButton": { default: Stub }, "../components/Pagination": { default: Stub }, "../components/Shine": await shine(), react };
+    "../components/ShopButton": { default: Stub }, "../components/Pagination": { default: Stub }, "../components/Shine": await shine(), "../lib/a11y": await part("src/lib/a11y.js"), react };
   const items = [PIECE, OTHER, GONE].map((i) => ({ ...i, isNew: true, salePrice: i.price - 10 }));
   globalThis.window = { scrollTo() {} };
   try {
@@ -187,7 +187,7 @@ test("the shop: a piece in the cart shines on its card and in its window; one th
       assert.deepEqual(cards, [["Test Shell", false, 0, 0], ["Test Sold", false, 0, 0], ["Test Tide", true, 1, 5]], page);
     }
   } finally { delete globalThis.window; }
-  const Window = await component("src/components/ArtworkModal.jsx", { react, "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": await shine() });
+  const Window = await component("src/components/ArtworkModal.jsx", { react, "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": await shine(), "../lib/a11y": await part("src/lib/a11y.js") });
   const lit = (props) => { const d = draw(Window, { item: PIECE, onClose() {}, onBuy() {}, onCheckout() {}, ...props }); return [d.find(has("modal"))[0] && classes(d.find(has("modal"))[0]).includes("is-mine"), d.find(has("shine-star")).length, d.find(has("shine-edge")).length]; }; // its own frame stands still: no second one
   assert.deepEqual(lit({ inCart: true }), [true, 8, 0]);
   assert.deepEqual(lit({ inCart: false }), [false, 0, 0]);
@@ -196,7 +196,7 @@ test("the shop: a piece in the cart shines on its card and in its window; one th
 
 test("the cart's drawer and the cart: every piece big in its frame, its picture still opens it; one with no picture has no empty frame", async () => {
   const bare = { ...OTHER, id: "p4", title: "No picture yet", image: null };
-  const Drawer = await component("src/components/FloatingCart.jsx", { react, "./Pic": { default: Pic }, "./Shine": await shine(), "../utils/hover": { mouseHover: () => ({}) } });
+  const Drawer = await component("src/components/FloatingCart.jsx", { react, "./Pic": { default: Pic }, "./Shine": await shine(), "../utils/hover": { mouseHover: () => ({}) }, "../lib/a11y": await part("src/lib/a11y.js") });
   const seen = [];
   const d = draw(Drawer, { cart: [PIECE, bare], removeFromCart() {}, cartOpen: true, setCartOpen() {}, onView: (i) => seen.push(i.id), onViewCart() {} });
   const frames = d.find(has("shine"));

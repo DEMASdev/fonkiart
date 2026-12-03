@@ -17,5 +17,7 @@ export default function ShopButton({ item, inCart, onAdd, onAsk, onCheckout }) {
     if (!inCart) { addedAt.current = Date.now(); onAdd(item); return; }
     if (Date.now() - addedAt.current > DOUBLE_TAP_MS) onCheckout();
   };
-  return <button className={`card-btn${priced && inCart ? " is-checkout" : ""}`} onClick={tap}>{!priced ? "Inquire" : inCart ? "Checkout →" : "Shop →"}</button>;
+  // Heard with the piece's title: a screen reader's list of buttons is not eight times "Shop".
+  const heard = !priced ? `Inquire about ${item.title}` : inCart ? undefined : `Shop ${item.title}`;
+  return <button className={`card-btn${priced && inCart ? " is-checkout" : ""}`} aria-label={heard} onClick={tap}>{!priced ? "Inquire" : inCart ? "Checkout →" : "Shop →"}</button>;
 }

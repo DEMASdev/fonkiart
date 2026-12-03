@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { storeCall } from "../lib/store";
 import { remember, toldEmail } from "../lib/cartMemory";
 import Pic from "./Pic";
 import SignInLine from "./SignInLine";
+import { useDialog } from "../lib/a11y";
 import "../cartBox.css";
 
 // The 5-minute box (Andy, 2026-11-22: "ask the customer ... after X amount of time for a fabulous
@@ -25,14 +26,9 @@ export default function CartEmailBox({ cart, percent, saving, onSignIn, onClose 
   const [err, setErr] = useState("");
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(null); // { email, kept: its cart is saved with it }
-  const box = useRef(null);
-
-  useEffect(() => { box.current?.focus(); }, []);
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // Focus in as it opens, Escape closes it, Tab stays inside, and the keyboard goes back as it
+  // closes (src/lib/a11y.js).
+  const box = useDialog(onClose);
 
   const send = async (e) => {
     e.preventDefault();

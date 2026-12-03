@@ -7,6 +7,7 @@ import CheckoutModal from "../components/CheckoutModal";
 import PaidThanks from "../components/PaidThanks";
 import Pic from "../components/Pic";
 import Shine from "../components/Shine";
+import { keyPress, focusHeading, cartNews, say } from "../lib/a11y";
 
 // onPaid(titles): a card payment is in; App.jsx takes exactly those pieces out of the cart.
 // cancelledRef: back from Stripe's own card page without paying (?cart=FA-...&card=cancelled,
@@ -27,6 +28,8 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
   // names the order from this copy.
   const [placed, setPlaced] = useState(null);
   const [selected, setSelected] = useState(null);
+  // A piece taken out: said aloud, and the keyboard to the cart's heading (its ✕ is gone).
+  const takeOut = (item, e) => { focusHeading(e?.currentTarget?.closest?.(".cart-page"), ".cart-page-title"); removeFromCart(item.id); say(cartNews(cart, [item.id])); };
   // checking · open (its order still waits to be paid; never called "saved" nor numbered to the
   // buyer before paying) · plain (no saved order to speak of) · paid
   const [back, setBack] = useState(() => {
@@ -106,7 +109,7 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
 
       {cart.length === 0 ? (
         <div className="cart-empty">
-          <div className="cart-empty-icon">🛒</div>
+          <div className="cart-empty-icon" aria-hidden="true">🛒</div>
           <p style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:26, fontWeight:300, marginBottom:8 }}>Your cart is empty</p>
           <p style={{ fontSize:17, color:"var(--muted)", marginBottom:20 }}>Browse the collection and add pieces you love.</p>
           <button className="btn-p" onClick={() => setPage("catalog")}>Shop Now</button>
@@ -119,14 +122,14 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
                 <div className="cart-page-art">{item.image && <Shine><Pic src={item.image} w={640} alt={item.title} onClick={() => setSelected(item)} /></Shine>}</div>
                 <div className="cart-page-item-info">
                   <div className="cart-page-item-cat">{item.category}</div>
-                  <div className="cart-page-item-title" onClick={() => setSelected(item)}>{item.title}</div>
+                  <div className="cart-page-item-title" onClick={() => setSelected(item)} {...keyPress(() => setSelected(item))}>{item.title}</div>
                   <div className="cart-page-item-price">
                     {item.salePrice
                       ? <>${Number(item.salePrice).toLocaleString()} <span style={{fontSize:16,color:"var(--muted)",textDecoration:"line-through",marginLeft:6}}>{item.price ? `$${Number(item.price).toLocaleString()}` : ""}</span></>
                       : item.price ? `$${Number(item.price).toLocaleString()}` : "Price on request"}
                   </div>
                 </div>
-                <button className="cart-page-item-remove" onClick={() => removeFromCart(item.id)} title="Remove">✕</button>
+                <button className="cart-page-item-remove" onClick={(e) => takeOut(item, e)} title="Remove" aria-label={`Remove ${item.title} from your cart`}>✕</button>
               </div>
             ))}
           </div>
@@ -148,7 +151,7 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
           <div className="gallery-grid">
             {suggestions.map(item => (
               <div key={item.id} className="card" onClick={() => setSelected(item)}>
-                <Pic src={item.image} w={640} alt={item.title} loading="lazy" />
+                <Pic src={item.image} w={640} alt={item.title} loading="lazy" {...keyPress(() => setSelected(item))} aria-label={`View ${item.title}`} />
                 <div className="card-over">
                   <div className="card-cat">{item.category}</div>
                   <div className="card-title">{item.title}</div>

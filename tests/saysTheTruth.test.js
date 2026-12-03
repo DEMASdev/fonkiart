@@ -8,7 +8,7 @@ import { component, draw, load, part, quiet, read, settle } from "./parts/screen
 const NO_NET = () => { throw new TypeError("Failed to fetch"); };
 const status = (n, message = `Store ${n}`) => () => { throw Object.assign(new Error(message), { status: n }); };
 const CANT = "We couldn't check that just now. Please check your internet and try again.";
-const real = async () => ({ "../lib/useOnce": await part("src/lib/useOnce.js") });
+const real = async () => ({ "../lib/useOnce": await part("src/lib/useOnce.js"), "../lib/a11y": await part("src/lib/a11y.js") });
 const again = async () => ({ "../components/LoadAgain": await part("src/components/LoadAgain.jsx") });
 const input = (props) => ({ type: "input", props });
 

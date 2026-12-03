@@ -12,6 +12,7 @@ import { keep, keepTab, keptJson } from "./lib/keep";
 import { shopSettings } from "./lib/shopSettings";
 import { isSignInLink, landing } from "./lib/landing";
 import { NAV_ITEMS, DEFAULT_CATEGORIES, DEFAULT_STATE } from "./constants";
+import { NEWS_ID } from "./lib/a11y";
 
 import CookieBanner from "./components/CookieBanner";
 import Footer from "./components/Footer";
@@ -130,6 +131,19 @@ export default function App() {
   const [data, setData] = useState(null);
   const [artworks, setArtworks] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // The menu with the keyboard (2026-12-02): opened, the keyboard goes into it; Escape closes it and
+  // the keyboard goes back to its button; a choice in it leaves the keyboard on that button, not on
+  // a menu that is no longer on the screen.
+  const menuBtn = useRef(null);
+  const menu = useRef(null);
+  const closeMenu = () => { if (menu.current?.contains(document.activeElement)) menuBtn.current?.focus({ preventScroll: true }); setSidebarOpen(false); };
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    menu.current?.querySelector(".nav-item")?.focus({ preventScroll: true });
+    const onKey = (e) => { if (e.key === "Escape") { menuBtn.current?.focus({ preventScroll: true }); setSidebarOpen(false); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [sidebarOpen]);
   const [showWelcome, setShowWelcome] = useState(false);
   const cartSaving = useCartSaving(); // is cart saving on (its SQL has run)? Only then does the site say a cart is saved
   const [cart, setCart] = useState(() => keptJson("fonkiart-cart", []));
@@ -300,6 +314,17 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // A new page: the keyboard (and a screen reader) goes to its start, unless a window is open over it.
+  const main = useRef(null);
+  const lastPage = useRef(page);
+  useEffect(() => {
+    if (lastPage.current === page) return;
+    lastPage.current = page;
+    const at = document.activeElement;
+    if (at?.closest?.('[aria-modal="true"]') || (at && at !== document.body && main.current?.contains(at))) return;
+    main.current?.focus({ preventScroll: true });
+  }, [page]);
+
   useEffect(() => {
     const titles = {
       home:"Fonkiart — Original Art & Fine Art Prints | Isla Morada, Florida Keys",
@@ -368,29 +393,31 @@ export default function App() {
 
   return (
     <div className="layout">
+      <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>
+      <p id={NEWS_ID} className="sr-only" role="status" aria-live="polite" aria-atomic="true" />
       <div className={`sidebar-overlay${sidebarOpen ? " open" : ""}`} onClick={() => setSidebarOpen(false)} />
 
-      <aside className={`sidebar${sidebarOpen ? " open" : ""}`}>
+      <aside id="site-menu" ref={menu} className={`sidebar${sidebarOpen ? " open" : ""}`} aria-label="Menu">
         <div className="sidebar-logo" style={{ cursor:"pointer" }} onClick={() => { setPage("home"); setSidebarOpen(false); }}>
           <div className="logo-text"><div className="logo-dot" />Fonkiart</div>
           <div className="logo-sub">Art & Fine Art Prints</div>
         </div>
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" aria-label="Shop">
           {NAV_ITEMS.filter(({ id }) => mergedData.settings.navVisible?.[id] !== false).map(({ id, label, Icon }) => (
-            <button key={id} className={`nav-item${page === id ? " active" : ""}`} onClick={() => { if (id === "catalog") setPendingCategory(null); setPage(id); setSidebarOpen(false); }}>
+            <button key={id} className={`nav-item${page === id ? " active" : ""}`} aria-current={page === id ? "page" : undefined} onClick={() => { if (id === "catalog") setPendingCategory(null); setPage(id); closeMenu(); }}>
               <Icon size={19} />{label}
             </button>
           ))}
           <div style={{ borderTop:"2px solid var(--border)", margin:"8px 0" }} />
-          <button className="nav-item" onClick={() => { setTrackModal(true); setSidebarOpen(false); }}><Package size={19} />Track My Order</button>
-          <button className="nav-item" onClick={() => { goAccount(); setSidebarOpen(false); }}>
+          <button className="nav-item" onClick={() => { closeMenu(); setTrackModal(true); }}><Package size={19} />Track My Order</button>
+          <button className="nav-item" onClick={() => { closeMenu(); goAccount(); }}>
             <LogIn size={23} />
             {user?.user_metadata?.role === "buyer"
               ? user.user_metadata?.name?.split(" ")[0] || "My Account"
               : collectorsClient ? collectorsClient.name?.split(" ")[0] || "My Account"
               : "Login / Sign Up"}
           </button>
-          <button className="nav-item" onClick={() => { setAuthModal(true); setSidebarOpen(false); }}><KeyRound size={19} />Request Access</button>
+          <button className="nav-item" onClick={() => { closeMenu(); setAuthModal(true); }}><KeyRound size={19} />Request Access</button>
         </nav>
         <div className="sidebar-bottom" />
       </aside>
@@ -398,7 +425,7 @@ export default function App() {
       <div className="content">
         <div className="topbar">
           <div className="topbar-left">
-            <button className="hamburger" aria-label="Menu" onClick={() => setSidebarOpen(o => !o)}><Menu size={24} /></button>
+            <button ref={menuBtn} className="hamburger" aria-label="Menu" aria-expanded={sidebarOpen} aria-controls="site-menu" onClick={() => setSidebarOpen(o => !o)}><Menu size={24} /></button>
             <SocialIcons settings={data.settings} className="social-icons-desktop" />
             {page !== "home" && (
               <div className="topbar-title"><currentNav.Icon size={19} style={{ flexShrink:0 }} /><span className="topbar-title-text">{currentNav.label}</span></div>
@@ -410,7 +437,7 @@ export default function App() {
             </div>
           )}
           <div className="topbar-right">
-            <button onClick={() => setCartOpen(o => !o)} title="Shopping Cart" aria-label="Shopping Cart" className={`topbar-icon-btn topbar-cart${cartPulse ? " cart-icon-pulse" : ""}`}>
+            <button onClick={() => setCartOpen(o => !o)} title="Shopping Cart" aria-label={`Shopping Cart, ${cart.length} ${cart.length === 1 ? "piece" : "pieces"}`} aria-expanded={cartOpen} className={`topbar-icon-btn topbar-cart${cartPulse ? " cart-icon-pulse" : ""}`}>
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
               {cart.length > 0 && <span className="cart-fab-badge" style={{ position:"absolute", top:"calc(50% - 21px)", right:"calc(50% - 24px)" }}>{cart.length}</span>}
             </button>
@@ -438,6 +465,7 @@ export default function App() {
         <CookieBanner onPrivacy={() => goToPage("privacy")} />
         <MarqueeStrip settings={data.settings} />
 
+        <main id="main" ref={main} tabIndex={-1}>
         {page === "home"     && <HomePage setPage={goToPage} data={mergedData} />}
         {page === "catalog"  && <CatalogPage data={mergedData} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory={pendingCategory} key={pendingCategory || "all"} />}
         {page === "artprints" && <CatalogPage data={mergedData} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory="Art Prints" key="artprints" />}
@@ -458,6 +486,7 @@ export default function App() {
         {page === "conversation" && threadToken && <ThreadPage token={threadToken} embedded artworks={mergedData.items} />}
         {page === "invoice" && invoiceToken && <InvoicePage token={invoiceToken} shopView={invoiceShopView} embedded artworks={mergedData.items} />}
         {page === "unsubscribe" && unsubToken && <UnsubscribePage token={unsubToken} setPage={goToPage} />}
+        </main>
 
         <Footer settings={mergedData.settings} onTrackOrder={() => setTrackModal(true)} onCare={() => goToPage("care")} onPrivacy={() => goToPage("privacy")} />
         <FloatingCart cart={cart} removeFromCart={removeFromCart} cartOpen={cartOpen} setCartOpen={setCartOpen} onView={setDeepModal} onViewCart={() => openCart(false)} />

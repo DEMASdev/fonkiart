@@ -4,6 +4,7 @@ import PriceInquiryModal from "../components/PriceInquiryModal";
 import ShopButton from "../components/ShopButton";
 import Pic from "../components/Pic";
 import { Stars } from "../components/Shine";
+import { keyPress } from "../lib/a11y";
 
 export default function NewCollectionsPage({ data, addToCart, cart, onCheckout }) {
   const [selected, setSelected] = useState(null);
@@ -24,9 +25,9 @@ export default function NewCollectionsPage({ data, addToCart, cart, onCheckout }
           : <div className="gallery-grid">
               {items.map(item => (
                 <div key={item.id} className={`card${mine(item) ? " is-mine" : ""}`} onClick={() => setSelected(item)}>
-                  <Pic src={item.image} w={640} alt={item.title} loading="lazy" />
+                  <Pic src={item.image} w={640} alt={item.title} loading="lazy" {...keyPress(() => setSelected(item))} aria-label={`View ${item.title}`} />
                   {mine(item) && <Stars count={5} edge />}
-                  {item.isChildren && <div className="card-children">❤️</div>}
+                  {item.isChildren && <div className="card-children" role="img" aria-label="Children Benefit">❤️</div>}
                   {item.isSold && <div className="card-badge" style={{top:10,background:"#1c1a18",color:"#fff",letterSpacing:".12em"}}>Sold</div>}
                   {!item.isSold && <div className="card-badge card-badge-new" style={{top:10}}>New</div>}
                   <div className="card-over">

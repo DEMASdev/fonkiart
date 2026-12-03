@@ -5,6 +5,7 @@ import PriceInquiryModal from "../components/PriceInquiryModal";
 import ShopButton from "../components/ShopButton";
 import Pic from "../components/Pic";
 import { Stars } from "../components/Shine";
+import { keyPress } from "../lib/a11y";
 
 export default function CatalogPage({ data, addToCart, cart, onCheckout, initialCategory }) {
   const [cat, setCat] = useState(initialCategory || "All");
@@ -39,20 +40,21 @@ export default function CatalogPage({ data, addToCart, cart, onCheckout, initial
 
   return (
     <div>
+      <h1 className="sr-only">{initialCategory === "Art Prints" ? "Art Prints" : "Original Art"}</h1>
       <div className="cats">
         {tabs.map(c => (
-          <button key={c} className={`cat-tab${cat === c ? " active" : ""}`} onClick={() => handleCat(c)}>{c}</button>
+          <button key={c} className={`cat-tab${cat === c ? " active" : ""}`} aria-pressed={cat === c} onClick={() => handleCat(c)}>{c}</button>
         ))}
       </div>
       <div className="catalog-search-wrap">
-        <input className="catalog-search" placeholder="Search artworks…" value={search} onChange={e => handleSearch(e.target.value)} />
-        <select value={sort} onChange={e => { setSort(e.target.value); setPage(1); }}
+        <input className="catalog-search" aria-label="Search artworks" placeholder="Search artworks…" value={search} onChange={e => handleSearch(e.target.value)} />
+        <select aria-label="Sort" value={sort} onChange={e => { setSort(e.target.value); setPage(1); }}
           style={{ border:"1px solid var(--border)", padding:"8px 12px", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".04em", background:"var(--cream)", color:"var(--ink)", outline:"none", cursor:"pointer" }}>
           <option value="default">Sort: Default</option>
           <option value="price-asc">Price: Low → High</option>
           <option value="price-desc">Price: High → Low</option>
         </select>
-        {search.trim() && <span className="catalog-search-count">{filtered.length} result{filtered.length !== 1 ? "s" : ""}</span>}
+        {search.trim() && <span className="catalog-search-count" role="status">{filtered.length} result{filtered.length !== 1 ? "s" : ""}</span>}
       </div>
       <div className="gallery">
         {paginated.length === 0
@@ -63,9 +65,9 @@ export default function CatalogPage({ data, addToCart, cart, onCheckout, initial
           : <div className="gallery-grid">
               {paginated.map(item => (
                 <div key={item.id} className={`card${mine(item) ? " is-mine" : ""}`} onClick={() => setSelected(item)}>
-                  <Pic src={item.image} w={640} alt={item.title} loading="lazy" />
+                  <Pic src={item.image} w={640} alt={item.title} loading="lazy" {...keyPress(() => setSelected(item))} aria-label={`View ${item.title}`} />
                   {mine(item) && <Stars count={5} edge />}
-                  {item.isChildren && <div className="card-children">❤️</div>}
+                  {item.isChildren && <div className="card-children" role="img" aria-label="Children Benefit">❤️</div>}
                   {item.isSold && <div className="card-badge" style={{top:10,background:"#1c1a18",color:"#fff",letterSpacing:".12em"}}>Sold</div>}
                   {!item.isSold && item.salePrice && <div className="card-badge card-badge-sale" style={{top:10}}>Sale</div>}
                   {!item.isSold && item.isNew && <div className="card-badge card-badge-new" style={{top:item.salePrice?44:10}}>New</div>}

@@ -1065,7 +1065,7 @@ const given = async (memory) => {
   const React = await import("react");
   const runtime = await import("react/jsx-runtime");
   const lib = { remember: () => true, toldEmail: () => "", onRemembered: () => () => {}, notMe: async () => {}, isBuyer: (u) => !!u?.id && !!(u.email_confirmed_at || u.confirmed_at), cameBack: () => false, ...memory };
-  return { react: React, "react/jsx-runtime": runtime, "../lib/store": { storeCall: async () => ({}) }, "./Pic": { default: () => null }, "../lib/cartMemory": lib, "../lib/couponSize": { ownSizes: () => [], sizesWords: () => "" } };
+  return { react: React, "react/jsx-runtime": runtime, "../lib/a11y": await load("src/lib/a11y.js"), "../lib/store": { storeCall: async () => ({}) }, "./Pic": { default: () => null }, "../lib/cartMemory": lib, "../lib/couponSize": { ownSizes: () => [], sizesWords: () => "" } };
 };
 
 test("6bb the Cart page: someone signed in is told their pieces are saved with their account, once they are; no 'Not you?'; a typed email only while truly saved", async () => {
@@ -1112,7 +1112,8 @@ test("3bb the words for an email on the list already: 'Sign in and your cart is 
   const gave = [];
   const lib = { ...base["../lib/cartMemory"], remember: (...a) => { gave.push(a); return true; }, toldEmail: () => (gave.at(-1)?.[1].pass ? gave.at(-1)[0] : "") };
   for (const [answer, kept, saving] of [[{ sent: true, pass: "pass-1" }, true, true], [{ sent: true }, false, true], [{ sent: true }, false, false]]) {
-    const files = { ...base, react: { ...react, useRef: () => ({ current: null }) }, "../lib/store": { storeCall: async () => answer }, "../lib/cartMemory": lib };
+    const files = { ...base, react: { ...react, useRef: () => ({ current: null }) }, "../lib/store": { storeCall: async () => answer }, "../lib/cartMemory": lib,
+      "../lib/a11y": { useDialog: () => ({ current: null }) } }; // the keyboard's part, drawn by its own test (tests/a11y.test.js)
     globalThis.window = new EventTarget();
     const { default: Box } = await loadSrc("src/components/CartEmailBox.jsx", { ...files, "./SignInLine": signIn });
     const open = react.mount(() => Box({ cart: [], percent: 15, saving, onSignIn() {}, onClose() {} }));

@@ -9,8 +9,8 @@ export default function MarqueeStrip({ settings }) {
     <div className="marquee-wrap">
       <div className="marquee-track">
         {items.map((m, i) => (
-          <span key={i} className="marquee-item">
-            {m}<span className="marquee-sep"> ✦ </span>
+          <span key={i} className="marquee-item" aria-hidden={i >= msgs.length ? "true" : undefined}>
+            {m}<span className="marquee-sep" aria-hidden="true"> ✦ </span>
           </span>
         ))}
       </div>

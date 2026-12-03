@@ -3,6 +3,7 @@ import Pic from "./Pic";
 import KlarnaLine from "./KlarnaLine";
 import { priceCents } from "../lib/klarnaLine";
 import { Stars } from "./Shine";
+import { useDialog, keyPress } from "../lib/a11y";
 
 // inCart + onCheckout: the piece is in the cart already, so its button goes to the checkout (Andy,
 // 2026-11-23: "once a item is clicked ( the shop buttom ) , the button of that item should be checkout !").
@@ -11,16 +12,17 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
   const [imgIdx, setImgIdx] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const cents = priceCents(item); // the price shown, for Klarna's line under it
+  const box = useDialog(onClose); // a window for the keyboard and a screen reader (src/lib/a11y.js)
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className={`modal${inCart && !sold ? " is-mine" : ""}`} onClick={e => e.stopPropagation()}>
+      <div ref={box} className={`modal${inCart && !sold ? " is-mine" : ""}`} role="dialog" aria-modal="true" aria-labelledby="art-window-title" tabIndex={-1} onClick={e => e.stopPropagation()}>
         <div className="modal-gallery-wrap">
           {inCart && !sold && <Stars count={8} />}
-          <Pic className="modal-img" src={allImages[imgIdx] || item.image} w={1600} q={80} alt={item.title} style={{ cursor:"zoom-in", ...(sold ? {filter:"grayscale(20%)"} : {}) }} onClick={() => setZoomed(true)} />
+          <Pic className="modal-img" src={allImages[imgIdx] || item.image} w={1600} q={80} alt={item.title} style={{ cursor:"zoom-in", ...(sold ? {filter:"grayscale(20%)"} : {}) }} onClick={() => setZoomed(true)} {...keyPress(() => setZoomed(true))} aria-label={`${item.title}: see it larger`} />
           {allImages.length > 1 && (
             <div className="modal-thumbs">
               {allImages.map((url, i) => (
-                <button key={i} className={`modal-thumb${imgIdx===i?" active":""}`} onClick={e => { e.stopPropagation(); setImgIdx(i); }}>
+                <button key={i} className={`modal-thumb${imgIdx===i?" active":""}`} aria-label={`Picture ${i + 1} of ${allImages.length}`} aria-current={imgIdx===i ? "true" : undefined} onClick={e => { e.stopPropagation(); setImgIdx(i); }}>
                   <Pic src={url} w={320} alt="" />
                 </button>
               ))}
@@ -28,9 +30,9 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
           )}
         </div>
         <div className="modal-info">
-          <button className="modal-close" onClick={onClose}>✕</button>
+          <button className="modal-close" aria-label="Close" onClick={onClose}>✕</button>
           <p className="modal-cat">{item.category}</p>
-          <h2 className="modal-title">{item.title}</h2>
+          <h2 id="art-window-title" className="modal-title">{item.title}</h2>
           <p className="modal-desc">{item.description || "Original work by Fonkiart."}</p>
           {(item.medium || item.dimensions) && (
             <div style={{ fontSize:16, color:"var(--muted)", marginBottom:18, lineHeight:1.8 }}>
@@ -41,7 +43,7 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
           {item.salePrice
             ? <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
                 <div className="modal-price" style={{color:"var(--gold)",marginBottom:0}}>${Number(item.salePrice).toLocaleString()}</div>
-                {item.price && <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:23,fontWeight:600,fontVariantNumeric:"lining-nums",color:"var(--muted)",textDecoration:"line-through"}}>${Number(item.price).toLocaleString()}</div>}
+                {item.price && <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:23,fontWeight:600,fontVariantNumeric:"lining-nums",color:"var(--muted)",textDecoration:"line-through"}}><span className="sr-only">Was </span>${Number(item.price).toLocaleString()}</div>}
               </div>
             : item.price
               ? <div className="modal-price">${Number(item.price).toLocaleString()}</div>
@@ -63,12 +65,18 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
           </>}
         </div>
       </div>
-      {zoomed && (
-        <div className="modal-zoom-bg" onClick={e => { e.stopPropagation(); setZoomed(false); }}>
-          <button className="modal-zoom-close" onClick={e => { e.stopPropagation(); setZoomed(false); }}>✕</button>
-          <Pic className="modal-zoom-img" src={allImages[imgIdx] || item.image} w={1600} q={85} alt={item.title} onClick={e => e.stopPropagation()} />
-        </div>
-      )}
+      {zoomed && <Zoom src={allImages[imgIdx] || item.image} title={item.title} onClose={() => setZoomed(false)} />}
+    </div>
+  );
+}
+
+// The picture, large: a window of its own over the piece's window; Escape (or the ✕) closes only it.
+function Zoom({ src, title, onClose }) {
+  const box = useDialog(onClose);
+  return (
+    <div ref={box} className="modal-zoom-bg" role="dialog" aria-modal="true" aria-label={`${title}, larger`} tabIndex={-1} onClick={e => { e.stopPropagation(); onClose(); }}>
+      <button className="modal-zoom-close" aria-label="Close the larger picture" onClick={e => { e.stopPropagation(); onClose(); }}>✕</button>
+      <Pic className="modal-zoom-img" src={src} w={1600} q={85} alt={title} onClick={e => e.stopPropagation()} />
     </div>
   );
 }

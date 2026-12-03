@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ArtworkModal from "../components/ArtworkModal";
 import Pic from "../components/Pic";
+import { keyPress } from "../lib/a11y";
 
 export default function SoldPage({ data }) {
   const [selected, setSelected] = useState(null);
@@ -18,7 +19,7 @@ export default function SoldPage({ data }) {
           : <div className="gallery-grid">
               {items.map(item => (
                 <div key={item.id} className="card" onClick={() => setSelected(item)}>
-                  <Pic src={item.image} w={640} alt={item.title} loading="lazy" style={{filter:"grayscale(30%)"}} />
+                  <Pic src={item.image} w={640} alt={item.title} loading="lazy" style={{filter:"grayscale(30%)"}} {...keyPress(() => setSelected(item))} aria-label={`View ${item.title}`} />
                   <div style={{ position:"absolute", inset:0, background:"rgba(10,8,6,.45)", display:"flex", alignItems:"center", justifyContent:"center", pointerEvents:"none" }}>
                     <span style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:18, letterSpacing:".22em", textTransform:"uppercase", color:"rgba(255,255,255,.75)", border:"1px solid rgba(255,255,255,.3)", padding:"5px 16px" }}>Sold</span>
                   </div>

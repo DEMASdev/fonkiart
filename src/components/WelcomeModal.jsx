@@ -3,6 +3,7 @@ import { storeCall } from "../lib/store";
 import { remember } from "../lib/cartMemory";
 import Pic from "./Pic";
 import SignInLine from "./SignInLine";
+import { useDialog } from "../lib/a11y";
 
 // saving: whether cart saving is on (App.jsx). Only then does the small print say the cart is
 // remembered, and only then is the email told so (src/lib/cartMemory.js remember). An email that was
@@ -32,10 +33,11 @@ export default function WelcomeModal({ onClose, discount = 15, artworks = [], sa
   };
 
   const previewImgs = artworks.filter(a => a.image && !a.isSold).slice(0, 3);
+  const box = useDialog(onClose); // a window for the keyboard and a screen reader (src/lib/a11y.js)
 
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className="welcome-modal" onClick={e => e.stopPropagation()}>
+      <div ref={box} className="welcome-modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title" tabIndex={-1} onClick={e => e.stopPropagation()}>
         <button className="welcome-close-x" aria-label="Close" onClick={onClose}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         <div className="welcome-gallery">
           {Array.from({ length: 3 }).map((_, i) => {
@@ -54,7 +56,7 @@ export default function WelcomeModal({ onClose, discount = 15, artworks = [], sa
               <div className="welcome-pct-off">OFF</div>
             </div>
             <div className="welcome-top-text">
-              <div className="welcome-top-title">Your Welcome Gift</div>
+              <div id="welcome-title" className="welcome-top-title">Your Welcome Gift</div>
               <div className="welcome-top-sub">Exclusive discount on your first original piece from Fonkiart.</div>
             </div>
           </div>
@@ -62,9 +64,9 @@ export default function WelcomeModal({ onClose, discount = 15, artworks = [], sa
             {!submitted ? (
               <>
                 <p>Enter your email and we'll send your unique coupon instantly.</p>
-                <input type="email" autoComplete="email" value={email} onChange={e => { setEmail(e.target.value); setErr(""); }} placeholder="your@email.com" onKeyDown={e => e.key === "Enter" && handleSubmit()}
+                <input type="email" autoComplete="email" aria-label="Your email" aria-invalid={err ? true : undefined} value={email} onChange={e => { setEmail(e.target.value); setErr(""); }} placeholder="your@email.com" onKeyDown={e => e.key === "Enter" && handleSubmit()}
                   style={{ width:"100%", border:"1px solid var(--border)", padding:"11px 14px", fontFamily:"'DM Sans',sans-serif", fontSize:16, outline:"none", marginBottom:8 }} />
-                {err && <p style={{ color:"#c0392b", fontSize:16, marginBottom:6 }}>{err}</p>}
+                {err && <p role="alert" style={{ color:"#c0392b", fontSize:16, marginBottom:6 }}>{err}</p>}
                 <button className="btn-p" style={{ width:"100%", background:"var(--gold)", marginBottom:10, padding:"14px", fontSize:16 }} onClick={handleSubmit} disabled={loading}>
                   {loading ? "Sending…" : "Get My Coupon →"}
                 </button>

@@ -42,11 +42,11 @@ export default function ContactPage() {
         <div className="contact-form-box">
           <h3>Send a Message</h3>
           {sent
-            ? <div className="ok-msg" style={{ fontSize:17 }}>✓ Message sent! We'll be in touch soon.</div>
+            ? <div className="ok-msg" role="status" style={{ fontSize:17 }}>✓ Message sent! We'll be in touch soon.</div>
             : <>
-                <div className="fld"><label>Name</label><input autoComplete="name" value={form.name} onChange={e=>f("name",e.target.value)} placeholder="Your name" /></div>
-                <div className="fld"><label>Email</label><input type="email" autoComplete="email" autoCapitalize="none" value={form.email} onChange={e=>f("email",e.target.value)} placeholder="your@email.com" /></div>
-                <div className="fld"><label>Message</label><textarea value={form.message} onChange={e=>f("message",e.target.value)} placeholder="Tell us what you have in mind…" style={{ minHeight:120 }} /></div>
+                <div className="fld"><label htmlFor="contact-name">Name</label><input id="contact-name" autoComplete="name" value={form.name} onChange={e=>f("name",e.target.value)} placeholder="Your name" /></div>
+                <div className="fld"><label htmlFor="contact-email">Email</label><input id="contact-email" type="email" autoComplete="email" autoCapitalize="none" value={form.email} onChange={e=>f("email",e.target.value)} placeholder="your@email.com" /></div>
+                <div className="fld"><label htmlFor="contact-message">Message</label><textarea id="contact-message" value={form.message} onChange={e=>f("message",e.target.value)} placeholder="Tell us what you have in mind…" style={{ minHeight:120 }} /></div>
                 {formErr && <p className="contact-err" role="alert">{formErr}</p>}
                 <button className="btn-p" style={{ width:"100%" }} onClick={handleSend} disabled={loading}>{loading ? "Sending…" : "Send Message"}</button>
               </>

@@ -11,11 +11,11 @@ export default function Pagination({ page, totalPages, onChange }) {
     pages.push(totalPages);
   }
   return (
-    <div className="pagination">
+    <div className="pagination" role="navigation" aria-label="Pages">
       <button className="page-btn" disabled={page === 1} onClick={() => onChange(page - 1)}>← Prev</button>
       {pages.map((p, i) => p === "..."
         ? <span key={`e${i}`} style={{ color:"var(--muted)", padding:"0 4px" }}>…</span>
-        : <button key={p} className={`page-btn${page === p ? " active" : ""}`} onClick={() => onChange(p)}>{p}</button>
+        : <button key={p} className={`page-btn${page === p ? " active" : ""}`} aria-label={`Page ${p}`} aria-current={page === p ? "page" : undefined} onClick={() => onChange(p)}>{p}</button>
       )}
       <button className="page-btn" disabled={page === totalPages} onClick={() => onChange(page + 1)}>Next →</button>
     </div>

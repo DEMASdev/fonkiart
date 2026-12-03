@@ -6,6 +6,7 @@ import PasswordInput from "./PasswordInput";
 import PasswordRules from "./PasswordRules";
 import { pwRulesMet } from "../lib/pwRules";
 import { useOnce } from "../lib/useOnce";
+import { useDialog } from "../lib/a11y";
 
 const ADMIN_EMAIL = "fonkiart@gmail.com";
 // Nobody could check the password (no internet, the shop out of reach): never "incorrect".
@@ -13,7 +14,7 @@ const CANT_CHECK = "We couldn't check that just now. Please check your internet 
 const linkBtn = { background:"none", border:"none", cursor:"pointer", color:"var(--gold)", fontSize:16, fontFamily:"'DM Sans',sans-serif", textDecoration:"underline", textUnderlineOffset:3, padding:0 };
 
 const TabBtn = ({ label, active, onClick }) => (
-  <button onClick={onClick}
+  <button onClick={onClick} aria-pressed={active}
     style={{ flex:1, background:"none", border:"none", borderBottom:`2px solid ${active?"var(--ink)":"transparent"}`,
       padding:"12px 0", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16,
       letterSpacing:".08em", textTransform:"uppercase", color:active?"var(--ink)":"var(--muted)",
@@ -164,12 +165,13 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
 
   const goTab = (id) => { setTab(id); setLoginErr(""); setSignupErr(""); setStep("form"); };
 
+  const box = useDialog(onClose); // a window for the keyboard and a screen reader (src/lib/a11y.js)
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className="checkout" style={{ maxWidth:420 }} onClick={e => e.stopPropagation()}>
-        <button className="modal-close" style={{ position:"absolute", top:18, right:22 }} onClick={onClose}>✕</button>
+      <div ref={box} className="checkout" role="dialog" aria-modal="true" aria-labelledby="account-title" tabIndex={-1} style={{ maxWidth:420 }} onClick={e => e.stopPropagation()}>
+        <button className="modal-close" aria-label="Close" style={{ position:"absolute", top:18, right:22 }} onClick={onClose}>✕</button>
 
-        <h2 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:32, fontWeight:300, marginBottom:6 }}>My Account</h2>
+        <h2 id="account-title" style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:32, fontWeight:300, marginBottom:6 }}>My Account</h2>
         <p className="checkout-sub" style={{ marginBottom:20 }}>Fonkiart · Original Art & Fine Art Prints</p>
 
         {/* ── TABS (only show during form step) ── */}
@@ -185,13 +187,13 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
           <>
             {notice && <p style={{ color:"var(--ok)", fontSize:16, lineHeight:1.5, marginBottom:14 }}>✓ {notice}</p>}
             <div className="fld">
-              <label>Email</label>
-              <input type="email" value={loginEmail} onChange={e=>{ setLoginEmail(e.target.value); setLoginErr(""); setReset(""); }}
+              <label htmlFor="acct-login-email">Email</label>
+              <input id="acct-login-email" type="email" value={loginEmail} onChange={e=>{ setLoginEmail(e.target.value); setLoginErr(""); setReset(""); }}
                 placeholder="your@email.com" onKeyDown={e=>e.key==="Enter"&&handleLogin()} autoFocus />
             </div>
             <div className="fld">
-              <label>Password</label>
-              <PasswordInput value={loginPw} onChange={e=>{ setLoginPw(e.target.value); setLoginErr(""); }}
+              <label htmlFor="acct-login-pw">Password</label>
+              <PasswordInput id="acct-login-pw" value={loginPw} onChange={e=>{ setLoginPw(e.target.value); setLoginErr(""); }}
                 placeholder="Password" onKeyDown={e=>e.key==="Enter"&&handleLogin()} />
             </div>
             <p style={{ fontSize:16, lineHeight:1.5, color:"var(--muted)", marginTop:-4, marginBottom:14, textAlign:"right" }}>
@@ -202,9 +204,9 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
                 : <button className="tap" onClick={handleForgot} disabled={reset === "sending"} style={linkBtn}>
                     {reset === "sending" ? "Sending…" : "Forgot password?"}
                   </button>}
-              {reset && reset !== "sending" && reset !== "sent" && <span style={{ display:"block", color:"#c0392b", marginTop:6 }}>{reset}</span>}
+              {reset && reset !== "sending" && reset !== "sent" && <span role="alert" style={{ display:"block", color:"#c0392b", marginTop:6 }}>{reset}</span>}
             </p>
-            {loginErr && <p style={{ color:"#c0392b", fontSize:16, lineHeight:1.5, marginBottom:10 }}>{loginErr}</p>}
+            {loginErr && <p role="alert" style={{ color:"#c0392b", fontSize:16, lineHeight:1.5, marginBottom:10 }}>{loginErr}</p>}
             <button className="btn-p" style={{ width:"100%", background:"var(--sidebar-bg)", marginBottom:12 }}
               onClick={handleLogin} disabled={loginLoading}>
               {loginLoading ? "Signing in…" : "Sign In →"}
@@ -220,27 +222,27 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
         {tab === "signup" && step === "form" && (
           <>
             <div className="fld">
-              <label>Full Name</label>
-              <input type="text" value={name} onChange={e=>{ setName(e.target.value); setSignupErr(""); }}
+              <label htmlFor="acct-name">Full Name</label>
+              <input id="acct-name" type="text" autoComplete="name" value={name} onChange={e=>{ setName(e.target.value); setSignupErr(""); }}
                 placeholder="Jane Smith" autoFocus />
             </div>
             <div className="fld">
-              <label>Email</label>
-              <input type="email" value={signupEmail} onChange={e=>{ setSignupEmail(e.target.value); setSignupErr(""); }}
+              <label htmlFor="acct-signup-email">Email</label>
+              <input id="acct-signup-email" type="email" value={signupEmail} onChange={e=>{ setSignupEmail(e.target.value); setSignupErr(""); }}
                 placeholder="your@email.com" />
             </div>
             <div className="fld">
-              <label>Password</label>
-              <PasswordInput value={signupPw} onChange={e=>{ setSignupPw(e.target.value); setSignupErr(""); }}
+              <label htmlFor="acct-signup-pw">Password</label>
+              <PasswordInput id="acct-signup-pw" value={signupPw} onChange={e=>{ setSignupPw(e.target.value); setSignupErr(""); }}
                 placeholder="Create a password" autoComplete="new-password" />
               <PasswordRules value={signupPw} />
             </div>
             <div className="fld">
-              <label>Confirm Password</label>
-              <PasswordInput value={signupPw2} onChange={e=>{ setSignupPw2(e.target.value); setSignupErr(""); }}
+              <label htmlFor="acct-signup-pw2">Confirm Password</label>
+              <PasswordInput id="acct-signup-pw2" value={signupPw2} onChange={e=>{ setSignupPw2(e.target.value); setSignupErr(""); }}
                 placeholder="Repeat password" autoComplete="new-password" onKeyDown={e=>e.key==="Enter"&&handleSignup()} />
             </div>
-            {signupErr && <p style={{ color:"#c0392b", fontSize:16, lineHeight:1.5, marginBottom:10 }}>{signupErr}</p>}
+            {signupErr && <p role="alert" style={{ color:"#c0392b", fontSize:16, lineHeight:1.5, marginBottom:10 }}>{signupErr}</p>}
             <button className="btn-p" style={{ width:"100%", background:"var(--sidebar-bg)", marginBottom:12 }}
               onClick={handleSignup} disabled={signupLoading || !!(signupPw && !pwRulesMet(signupPw))}>
               {signupLoading ? "Creating account…" : "Create Account →"}
@@ -256,7 +258,7 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
         {step === "verify" && (
           <div>
             <div style={{ textAlign:"center", marginBottom:24 }}>
-              <div style={{ fontSize:36, marginBottom:12 }}>📬</div>
+              <div style={{ fontSize:36, marginBottom:12 }} aria-hidden="true">📬</div>
               <h3 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:28, fontWeight:300, color:"var(--ink)", marginBottom:8 }}>Check your inbox</h3>
               <p style={{ fontSize:17, color:"var(--muted)", lineHeight:1.6 }}>
                 We sent a verification code to<br />
@@ -268,8 +270,9 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
             </div>
 
             <div className="fld">
-              <label style={{ textAlign:"center", display:"block" }}>Verification Code</label>
+              <label htmlFor="acct-code" style={{ textAlign:"center", display:"block" }}>Verification Code</label>
               <input
+                id="acct-code"
                 type="text"
                 inputMode="numeric"
                 value={verifyCode}
@@ -283,7 +286,7 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
               />
             </div>
 
-            {verifyErr && <p style={{ color:"#c0392b", fontSize:16, lineHeight:1.5, marginBottom:10, textAlign:"center" }}>{verifyErr}</p>}
+            {verifyErr && <p role="alert" style={{ color:"#c0392b", fontSize:16, lineHeight:1.5, marginBottom:10, textAlign:"center" }}>{verifyErr}</p>}
 
             <button className="btn-p" style={{ width:"100%", background:"var(--sidebar-bg)", marginBottom:14 }}
               onClick={handleVerify} disabled={verifyLoading}>
@@ -302,8 +305,8 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
 
         {/* ══════════════ SUCCESS ══════════════ */}
         {step === "success" && (
-          <div style={{ textAlign:"center", padding:"8px 0 4px" }}>
-            <div style={{ fontSize:40, marginBottom:16 }}>🎉</div>
+          <div role="status" style={{ textAlign:"center", padding:"8px 0 4px" }}>
+            <div style={{ fontSize:40, marginBottom:16 }} aria-hidden="true">🎉</div>
             <h3 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:30, fontWeight:300, color:"var(--ink)", marginBottom:10 }}>Email Verified!</h3>
             <p style={{ fontSize:17, color:"var(--muted)", lineHeight:1.6, marginBottom:8 }}>
               Congratulations on your new account.

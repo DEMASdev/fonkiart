@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { transformWithOxc } from "vite";
+import { part } from "./parts/screen.js";
 import { CARD_NOTE } from "../src/lib/orderRow.js";
 
 const root = new URL("../", import.meta.url);
@@ -620,7 +621,7 @@ test("the site around it: the link opens its own page, with no popup over it, ne
 
 test("the two popups: never a code on the screen, and their words hold for anyone, one who turned off coupon emails too", async () => {
   const say = async (answer) => {
-    const Welcome = await component("src/components/WelcomeModal.jsx", { "../lib/store": { storeCall: async () => answer }, "../lib/cartMemory": { remember() {}, toldEmail: () => "" }, "./Pic": { default: () => null }, "./SignInLine": { default: () => null }, "../lib/couponSize": await load("src/lib/couponSize.js") });
+    const Welcome = await component("src/components/WelcomeModal.jsx", { "../lib/a11y": await part("src/lib/a11y.js", { react: React }), "../lib/store": { storeCall: async () => answer }, "../lib/cartMemory": { remember() {}, toldEmail: () => "" }, "./Pic": { default: () => null }, "./SignInLine": { default: () => null }, "../lib/couponSize": await load("src/lib/couponSize.js") });
     const screen = draw(Welcome, { onClose() {}, discount: 15, artworks: [] });
     screen.find((n) => n.type === "input")[0].props.onChange({ target: { value: ANA } });
     await screen.find((n) => n.type === "button" && /Get My Coupon/.test(screen.text(n)))[0].props.onClick();
@@ -632,7 +633,7 @@ test("the two popups: never a code on the screen, and their words hold for anyon
   assert.match(welcome, /never to one that turned off coupon emails\./, "true for one who did, too");
   assert.doesNotMatch(await say({ sent: true, returning: true, code: "FK-TEST-AAAA" }), /FK-TEST-AAAA|Welcome back|right here/, "an old answer with a code: still not on the screen");
   const box = async (done) => {
-    const BoxSent = await component("src/components/CartEmailBox.jsx", { "lucide-react": { X: () => null }, "../lib/store": {}, "../lib/cartMemory": {}, "../lib/couponSize": {}, "./Pic": { default: () => null }, "./SignInLine": { default: () => null }, "../utils/helpers": {} }, "BoxSent");
+    const BoxSent = await component("src/components/CartEmailBox.jsx", { "../lib/a11y": await part("src/lib/a11y.js", { react: React }), "lucide-react": { X: () => null }, "../lib/store": {}, "../lib/cartMemory": {}, "../lib/couponSize": {}, "./Pic": { default: () => null }, "./SignInLine": { default: () => null }, "../utils/helpers": {} }, "BoxSent");
     return draw(BoxSent, { done, saving: false, onClose() {} }).text();
   };
   const done = { email: ANA, kept: false };

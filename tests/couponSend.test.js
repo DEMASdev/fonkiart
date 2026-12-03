@@ -15,6 +15,7 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { transformWithOxc } from "vite";
+import { part } from "./parts/screen.js";
 import { STORE_OPS, opCoupon, opOrder, opWelcome, leadCoupon } from "../api/_lib/storeOps.js";
 import { couponStatus, couponSend } from "../api/_lib/unfinishedCoupon.js";
 import * as T from "../api/_lib/emails.js";
@@ -714,7 +715,7 @@ test("Admin -> Leads: a code with a size of its own shows it after the code; eve
 
 test("the welcome popup: the same words on the screen whatever comes back; what a code gives is in its email, never here", async () => {
   const said = async (answer) => {
-    const Welcome = await component("src/components/WelcomeModal.jsx", { "../lib/store": { storeCall: async () => answer }, "../lib/cartMemory": { remember() {} }, "./Pic": { default: () => null }, "./SignInLine": { default: () => null } });
+    const Welcome = await component("src/components/WelcomeModal.jsx", { "../lib/a11y": await part("src/lib/a11y.js", { react: React }), "../lib/store": { storeCall: async () => answer }, "../lib/cartMemory": { remember() {} }, "./Pic": { default: () => null }, "./SignInLine": { default: () => null } });
     const screen = draw(Welcome, { onClose() {}, discount: 15, artworks: [] });
     screen.one("email box", n => n.type === "input").props.onChange({ target: { value: SARA } });
     await screen.one("button", n => n.type === "button" && screen.text(n) === "Get My Coupon →").props.onClick();
@@ -730,7 +731,7 @@ test("the welcome popup: the same words on the screen whatever comes back; what 
 test("the welcome popup: Enter pressed again while it is on its way is still one; one that failed can be tried again", async () => {
   const asked = [];
   let answer;
-  const Welcome = await component("src/components/WelcomeModal.jsx", { "../lib/store": { storeCall: async (op, body) => { asked.push([op, body.email]); if (answer instanceof Error) throw answer; return answer; } }, "../lib/cartMemory": { remember() {} }, "./Pic": { default: () => null }, "./SignInLine": { default: () => null } });
+  const Welcome = await component("src/components/WelcomeModal.jsx", { "../lib/a11y": await part("src/lib/a11y.js", { react: React }), "../lib/store": { storeCall: async (op, body) => { asked.push([op, body.email]); if (answer instanceof Error) throw answer; return answer; } }, "../lib/cartMemory": { remember() {} }, "./Pic": { default: () => null }, "./SignInLine": { default: () => null } });
   const screen = draw(Welcome, { onClose() {}, discount: 15, artworks: [] });
   const enter = () => screen.one("email box", n => n.type === "input").props.onKeyDown({ key: "Enter" });
   screen.one("email box", n => n.type === "input").props.onChange({ target: { value: SARA } });

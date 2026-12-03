@@ -14,6 +14,7 @@ import Pic from "./Pic";
 import OwnArt from "./OwnArt";
 import Shine from "./Shine";
 import { payRows, stripeRows, isStripe, serverWays, shopName, cartWays } from "../lib/payWays";
+import { useDialog, focusHeading } from "../lib/a11y";
 
 // The card order this cart was paying is gone from the shop (cancelled, or handled by hand): the
 // checkout starts over, with the details still filled in.
@@ -97,7 +98,11 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   // The ways Stripe's form can open right now, as the server says (op "card-setup", src/lib/payWays.js);
   // null until it says, or when it says nothing (an older server): then cards and Klarna.
   const [ways, setWays] = useState(null);
-  const box = useRef(null);                            // the checkout's own box (a pop-up scrolls in it)
+  // The checkout's own box (a pop-up scrolls in it). As a pop-up it is a window for the keyboard and
+  // a screen reader (src/lib/a11y.js); the Cart's checkout is the page itself.
+  const box = useRef(null);
+  useDialog(onClose, !fullPage, box);
+  const asWindow = fullPage ? {} : { role: "dialog", "aria-modal": "true", "aria-label": "Checkout", tabIndex: -1 };
   const stepsBox = useRef(null);                       // the steps' column (its height is measured)
   const [stepsH, setStepsH] = useState(0);
   const wallBox = useRef(null);                        // the art's column (measured too: a phone keeps it in view)
@@ -501,10 +506,13 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   useLayoutEffect(() => {
     if (shownStep.current === step) return; // drawn again on the same step: stay where the buyer is
     shownStep.current = step;
+    focusHeading(box.current, ".checkout-q"); // the keyboard (and a screen reader) to the step's question
     if (fullPage) { window.scrollTo(0, 0); return; }
     const el = box.current;
     if (el) { el.scrollTop = 0; if (el.parentElement) el.parentElement.scrollTop = 0; }
   }, [step, fullPage]);
+  // Placed or paid: the keyboard (and a screen reader) to the thank-you.
+  useEffect(() => { if (done) focusHeading(box.current); }, [done]);
   // On a computer the steps stay in view beside the art (src/index.css, "the steps' column"): under
   // the shop's bars while they fit the window; taller than the window, they scroll with the page
   // until their end (the button) is in view, then hold there, so they never hide their own button.
@@ -539,16 +547,16 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   if (done && paidView) {
     const thanks = <PaidThanks view={paidView} artworks={items}
       action={<button type="button" className="tap confirm-btn pay-return-go" onClick={onClose}>{fullPage ? "Continue Shopping →" : "Close"}</button>} />;
-    return fullPage ? <div className="inv-embed pay-return">{thanks}</div> : (
+    return fullPage ? <div ref={box} className="inv-embed pay-return">{thanks}</div> : (
       <div className="modal-bg" onClick={onClose}>
-        <div className="inv-embed pay-return pay-thanks-modal" onClick={e => e.stopPropagation()}>{thanks}</div>
+        <div ref={box} className="inv-embed pay-return pay-thanks-modal" {...asWindow} onClick={e => e.stopPropagation()}>{thanks}</div>
       </div>
     );
   }
 
   if (done) return (
     <div className={fullPage ? "checkout-page-bg" : "modal-bg"} onClick={fullPage ? undefined : onClose}>
-      <div className={`checkout checkout-buy${fullPage ? " checkout-fullpage" : ""}`} style={{ textAlign:"center" }} onClick={e => e.stopPropagation()}>
+      <div ref={box} className={`checkout checkout-buy${fullPage ? " checkout-fullpage" : ""}`} {...asWindow} style={{ textAlign:"center" }} onClick={e => e.stopPropagation()}>
         <h2 className="checkout-thanks">Thank you!</h2>
         <p style={{ color:"var(--muted)", fontSize:16, lineHeight:1.7, marginBottom:16 }}>
           Your order for <strong>{itemsLabel}</strong> has been received.<br />
@@ -634,7 +642,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
 
   return (
     <div className={fullPage ? "checkout-page-bg checkout-gallery-page" : "modal-bg checkout-gallery-bg"} onClick={fullPage ? undefined : onClose}>
-      <div ref={box} className={`checkout checkout-buy checkout-gallery${fullPage ? " checkout-fullpage" : ""}${side ? " checkout-side" : ""}`} onClick={e => e.stopPropagation()}>
+      <div ref={box} className={`checkout checkout-buy checkout-gallery${fullPage ? " checkout-fullpage" : ""}${side ? " checkout-side" : ""}`} {...asWindow} onClick={e => e.stopPropagation()}>
         <button className="modal-close checkout-x" aria-label="Close" onClick={onClose}>✕</button>
         {wayBack}
         {wall}
@@ -647,24 +655,24 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
               {fullPage && <button type="button" className="tap checkout-back" onClick={onClose}>← Back to Cart</button>}
               <h2 className="checkout-q">Where should we send it?</h2>
               <div className="checkout-two">
-                <div className="fld"><label>First Name *</label><input autoComplete="given-name" value={customer.firstName} onChange={e=>cv("firstName",e.target.value)} placeholder="Jane" /></div>
-                <div className="fld"><label>Last Name *</label><input autoComplete="family-name" value={customer.lastName} onChange={e=>cv("lastName",e.target.value)} placeholder="Smith" /></div>
+                <div className="fld"><label htmlFor="co-firstName">First Name *</label><input id="co-firstName" autoComplete="given-name" value={customer.firstName} onChange={e=>cv("firstName",e.target.value)} placeholder="Jane" /></div>
+                <div className="fld"><label htmlFor="co-lastName">Last Name *</label><input id="co-lastName" autoComplete="family-name" value={customer.lastName} onChange={e=>cv("lastName",e.target.value)} placeholder="Smith" /></div>
               </div>
-              <div className="fld"><label>Email *</label><input type="email" autoComplete="email" autoCapitalize="none" value={customer.email} onChange={e=>cv("email",e.target.value)} placeholder="jane@email.com" /></div>
-              <div className="fld"><label>Phone</label><input type="tel" autoComplete="tel" value={customer.phone} onChange={e=>cv("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>
-              <div className="fld"><label>Street</label><input autoComplete="street-address" value={customer.address} onChange={e=>cv("address",e.target.value)} placeholder="123 Main St" /></div>
+              <div className="fld"><label htmlFor="co-email">Email *</label><input id="co-email" type="email" autoComplete="email" autoCapitalize="none" value={customer.email} onChange={e=>cv("email",e.target.value)} placeholder="jane@email.com" /></div>
+              <div className="fld"><label htmlFor="co-phone">Phone</label><input id="co-phone" type="tel" autoComplete="tel" value={customer.phone} onChange={e=>cv("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>
+              <div className="fld"><label htmlFor="co-address">Street</label><input id="co-address" autoComplete="street-address" value={customer.address} onChange={e=>cv("address",e.target.value)} placeholder="123 Main St" /></div>
               <div className="checkout-two">
-                <div className="fld"><label>City</label><input autoComplete="address-level2" value={customer.city} onChange={e=>cv("city",e.target.value)} placeholder="Miami" /></div>
-                <div className="fld"><label>State</label><input autoComplete="address-level1" value={customer.state} onChange={e=>cv("state",e.target.value)} placeholder="FL" /></div>
+                <div className="fld"><label htmlFor="co-city">City</label><input id="co-city" autoComplete="address-level2" value={customer.city} onChange={e=>cv("city",e.target.value)} placeholder="Miami" /></div>
+                <div className="fld"><label htmlFor="co-state">State</label><input id="co-state" autoComplete="address-level1" value={customer.state} onChange={e=>cv("state",e.target.value)} placeholder="FL" /></div>
               </div>
               <div className="checkout-two">
-                <div className="fld"><label>ZIP</label><input autoComplete="postal-code" inputMode="numeric" value={customer.zip} onChange={e=>cv("zip",e.target.value)} placeholder="33101" /></div>
-                <div className="fld"><label>Country</label><input autoComplete="country-name" value={customer.country} onChange={e=>cv("country",e.target.value)} placeholder="USA" /></div>
+                <div className="fld"><label htmlFor="co-zip">ZIP</label><input id="co-zip" autoComplete="postal-code" inputMode="numeric" value={customer.zip} onChange={e=>cv("zip",e.target.value)} placeholder="33101" /></div>
+                <div className="fld"><label htmlFor="co-country">Country</label><input id="co-country" autoComplete="country-name" value={customer.country} onChange={e=>cv("country",e.target.value)} placeholder="USA" /></div>
               </div>
               <div className="checkout-coupon">
-                <p className="checkout-coupon-label">Coupon Code <span>(optional)</span></p>
+                <p id="co-coupon-label" className="checkout-coupon-label">Coupon Code <span>(optional)</span></p>
                 <div className="checkout-coupon-row">
-                  <input className="checkout-coupon-input" autoCapitalize="characters" autoComplete="off" value={couponCode} onChange={e=>{ setCouponCode(e.target.value.toUpperCase()); if(couponStatus!=="valid"){setCouponStatus(null);} }}
+                  <input className="checkout-coupon-input" aria-labelledby="co-coupon-label" autoCapitalize="characters" autoComplete="off" value={couponCode} onChange={e=>{ setCouponCode(e.target.value.toUpperCase()); if(couponStatus!=="valid"){setCouponStatus(null);} }}
                     placeholder="FK-XXXX-XXXX" disabled={couponStatus==="valid"}
                     style={{ borderBottomColor:couponStatus==="valid"?"var(--ok)":couponStatus&&couponStatus!=="checking"?"#c0392b":undefined, background:couponStatus==="valid"?"var(--ok-tint)":undefined }}
                   />
@@ -676,15 +684,15 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
                 </div>
                 {/* A started card payment's own coupon: its saving is in the server's prices beside it, so no sum is made here. */}
                 {couponOn                     && <p style={{fontSize:16,color:"var(--ok)",marginTop:6}}>✓ {offInDollars ? `${offWords} applied` : `${offAmount} discount applied`}{saved ? null : <> — you save {moneyWords(cut.off)}</>}</p>}
-                {couponStatus==="too-late"    && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>A coupon can&apos;t be added now: the card payment already started at this price. Please contact Fonkiart to use it.</p>}
-                {couponStatus==="unchecked"   && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>We couldn&apos;t check that code just now. Please try again in a moment.</p>}
-                {couponStatus==="invalid"     && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>Code not found. Check the spelling and try again.</p>}
-                {couponStatus==="used"        && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>This coupon has already been used.</p>}
-                {couponStatus==="need-email"  && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>Enter your email address first, then apply the coupon.</p>}
-                {couponStatus==="wrong-email" && <p style={{fontSize:16,color:"#c0392b",marginTop:6}}>This coupon is not linked to this email address.</p>}
+                {couponStatus==="too-late"    && <p role="alert" style={{fontSize:16,color:"#c0392b",marginTop:6}}>A coupon can&apos;t be added now: the card payment already started at this price. Please contact Fonkiart to use it.</p>}
+                {couponStatus==="unchecked"   && <p role="alert" style={{fontSize:16,color:"#c0392b",marginTop:6}}>We couldn&apos;t check that code just now. Please try again in a moment.</p>}
+                {couponStatus==="invalid"     && <p role="alert" style={{fontSize:16,color:"#c0392b",marginTop:6}}>Code not found. Check the spelling and try again.</p>}
+                {couponStatus==="used"        && <p role="alert" style={{fontSize:16,color:"#c0392b",marginTop:6}}>This coupon has already been used.</p>}
+                {couponStatus==="need-email"  && <p role="alert" style={{fontSize:16,color:"#c0392b",marginTop:6}}>Enter your email address first, then apply the coupon.</p>}
+                {couponStatus==="wrong-email" && <p role="alert" style={{fontSize:16,color:"#c0392b",marginTop:6}}>This coupon is not linked to this email address.</p>}
               </div>
               <button className="confirm-btn checkout-go" style={{ background:detailsOk?"var(--gold)":"var(--border)" }} onClick={continueDetails}>Continue →</button>
-              {checkoutError && <p style={{ fontSize:16, color:"#c0392b", marginTop:8, textAlign:"center" }}>{checkoutError}</p>}
+              {checkoutError && <p role="alert" style={{ fontSize:16, color:"#c0392b", marginTop:8, textAlign:"center" }}>{checkoutError}</p>}
             </>
           )}
 
@@ -695,7 +703,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
               {refused && <p className="pay-calm" role="status">{refused}</p>}
               <PayRows rows={rows} value={method} onChoose={(id) => { stopLooking(); setMethod(id); if (isStripe(id)) stripeJsReady(); }} />
               <button className="confirm-btn checkout-go" style={{ background:canNext?"var(--gold)":"var(--border)" }} onClick={handleContinue} disabled={looking}>{looking ? "One moment…" : "Continue →"}</button>
-              {checkoutError && <p style={{ fontSize:16, color:"#c0392b", marginTop:8, textAlign:"center" }}>{checkoutError}</p>}
+              {checkoutError && <p role="alert" style={{ fontSize:16, color:"#c0392b", marginTop:8, textAlign:"center" }}>{checkoutError}</p>}
             </>
           )}
 
