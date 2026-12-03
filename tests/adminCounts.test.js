@@ -25,6 +25,7 @@ async function panel(tables, tab = "dashboard", opts) {
     "./ItemForm": nothing, "./ItemList": nothing, "./ArtFlipper": nothing,
     "./OrdersTab": keepProps("orders"), "./RequestsTab": keepProps("requests"),
     "./SettingsForm": { default: () => null, SETTINGS_SECTIONS: [["zelle", "Zelle"]] },
+    "./PrivacyTab": nothing, // Admin -> Privacy (tests/erasePerson.test.js draws it)
     "../utils/hover": { mouseHover: () => ({}), mouseOnly: (fn) => fn },
   });
   const screen = draw(Panel, { data: DATA, tab, setTab() {} });

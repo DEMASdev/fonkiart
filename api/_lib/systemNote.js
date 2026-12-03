@@ -43,3 +43,10 @@ export async function writeNote(db, file, state, what = "note") {
   }
   if (error) throw new Error(`${what}: ${error.message || error}`);
 }
+
+// Deletes these notes (Admin -> Privacy, erasePerson.js). A note already gone is no error.
+export async function removeNotes(db, files) {
+  if (!files.length) return;
+  const { error } = await db.storage.from(BUCKET).remove(files);
+  if (error && !missing(error)) throw new Error(`can't delete from ${BUCKET}: ${error.message || error}`);
+}

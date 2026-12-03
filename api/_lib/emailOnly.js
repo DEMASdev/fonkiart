@@ -13,7 +13,11 @@ import { readNote, writeNote } from "./systemNote.js";
 // it couldn't send (never a false "on its way"), for every email alike: never a flood, never a tell.
 export const AGAIN_MS = 10 * 60 * 1000;
 
-const fileOf = (kind, email) => `${kind}/${crypto.createHash("sha256").update(`fonkiart-${kind}:${String(email).trim().toLowerCase()}`).digest("hex")}.json`;
+// The kinds of answer sent this way (storeOps.js). Admin -> Privacy erases a person's notes of each
+// (erasePerson.js): a new kind goes here too (tests/erasePerson.test.js checks every one used is listed).
+export const EMAIL_ONLY_KINDS = ["welcome-again", "track"];
+export const emailOnlyFile = (kind, email) => `${kind}/${crypto.createHash("sha256").update(`fonkiart-${kind}:${String(email).trim().toLowerCase()}`).digest("hex")}.json`;
+const fileOf = emailOnlyFile;
 
 // What the screen says when nothing could be sent, the same for every email.
 export const couldNotSend = () => new InputError("We couldn't send that just now. Please try again.", 503);

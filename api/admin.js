@@ -13,6 +13,7 @@ import { cartsForAdmin, cartCouponSend } from "./_lib/cartCoupon.js";
 import { couponGift, isOldGift, oldGift, unsubscribedLeads } from "./_lib/leadsCoupon.js";
 import { cardCheck } from "./_lib/stripe.js";
 import { siteUrl } from "./_lib/site.js";
+import { personFind, personErase } from "./_lib/erasePerson.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: { message: "Method not allowed" } });
@@ -56,6 +57,9 @@ export default async function handler(req, res) {
     // deep: "Check again" makes a real $0.50 payment page on Stripe's own site, cards only (not
     // the card form inside fonkiart.com), and cancels it at once (see cardCheck).
     if (body.kind === "card-check") return res.status(200).json(await cardCheck({ deep: body.deep === true, site: siteUrl() }));
+    // Admin -> Privacy: everything the shop keeps for one email, then erase it (erasePerson.js).
+    if (body.kind === "person-find") return res.status(200).json(await personFind(db, body));
+    if (body.kind === "person-erase") return res.status(200).json(await personErase(db, body));
     return res.status(400).json({ error: { message: "Unknown request" } });
   } catch (e) {
     if (e instanceof InputError) return res.status(e.status).json({ error: { message: e.message } });

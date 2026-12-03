@@ -7,6 +7,7 @@ import LeadsTab from "./LeadsTab";
 import OrdersTab from "./OrdersTab";
 import RequestsTab from "./RequestsTab";
 import ClientsTab from "./ClientsTab";
+import PrivacyTab from "./PrivacyTab";
 import ItemForm from "./ItemForm";
 import ItemList from "./ItemList";
 import SettingsForm, { SETTINGS_SECTIONS as SETTINGS_FORM_SECTIONS } from "./SettingsForm";
@@ -39,7 +40,7 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
   const [settingsJumpTo, setSettingsJumpTo] = useState(null);
   const [ordersHover, setOrdersHover] = useState(false);
   const [ordersAction, setOrdersAction] = useState(null);
-  const isCRM = ["dashboard","leads","orders","requests","clients"].includes(tab);
+  const isCRM = ["dashboard","leads","orders","requests","clients","privacy"].includes(tab);
   const SETTINGS_SECTIONS = [...SETTINGS_FORM_SECTIONS, ["tasks","☑️ Pending Tasks"]];
 
   // The red numbers: the Pending orders the Orders list shows (pendingCount: a card checkout that never
@@ -100,7 +101,7 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
             </div>
           )}
         </div>
-        {[["requests","Requests"],["clients","Clients"]].map(([id,label]) => (
+        {[["requests","Requests"],["clients","Clients"],["privacy","Privacy"]].map(([id,label]) => (
           <button key={id} className={`admin-tab${tab===id?" active":""}`} onClick={() => setTabAndSave(id)}>
             {label}
             {id==="requests" && <Badge n={badges.requests} />}
@@ -129,6 +130,7 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
             {tab==="orders"   && <OrdersTab data={data} action={ordersAction} onActionHandled={() => setOrdersAction(null)} onPending={onPending} />}
             {tab==="requests" && <RequestsTab onNew={onNewRequests} />}
             {tab==="clients"  && <ClientsTab />}
+            {tab==="privacy"  && <PrivacyTab />}
           </ErrorBoundary>
         </div>
       ) : (

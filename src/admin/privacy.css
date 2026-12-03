@@ -1,0 +1,66 @@
+/* Admin -> Privacy, "Find a person" (src/admin/PrivacyTab.jsx). Nothing under 16px (Andy, 2026-11-17),
+   the site's own colours: ink, the plum --muted, the gold border, the pink, red for what can't be undone,
+   and the "it worked" lilac (--ok). No cream, sand or green. */
+.pv { max-width:980px; }
+.pv, .pv p, .pv li, .pv label, .pv input, .pv textarea, .pv button { font-size:17px; line-height:1.55; }
+.pv .btn-p, .pv .btn-s { font-size:16px; }
+.pv-lead { color:var(--ink); margin:0 0 20px; max-width:760px; }
+.pv-find label { display:block; font-size:16px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
+.pv-find-row { display:flex; gap:10px; flex-wrap:wrap; }
+.pv-find-row input { flex:1; min-width:240px; border:1px solid var(--border); background:#fff; padding:10px 14px; font-family:'DM Sans',sans-serif; color:var(--ink); outline:none; }
+.pv-find-row input:focus { border-color:var(--accent); }
+.pv-err { color:#c0392b; margin:14px 0; }
+.pv-found { margin-top:28px; }
+.pv-h { font-family:'DM Sans',sans-serif; font-size:22px; font-weight:600; color:var(--ink); margin:0 0 6px; overflow-wrap:anywhere; }
+.pv-email { color:var(--muted); }
+.pv-sub, .pv-empty, .pv-why { color:var(--muted); }
+.pv-sub { margin:0 0 18px; }
+.pv-nothing { margin:18px 0; }
+.pv-box { border:2px solid var(--border); background:#fff; padding:18px 22px; margin:18px 0; }
+.pv-box h3 { font-family:'DM Sans',sans-serif; font-size:19px; font-weight:600; margin:0 0 10px; }
+.pv-box h4 { font-family:'DM Sans',sans-serif; font-size:17px; font-weight:600; margin:0 0 6px; color:var(--ink); }
+.pv-box ul, .pv-place ul, .pv-outside ol { margin:0; padding-left:22px; }
+.pv-wait { border-color:#c0392b; }
+.pv-wait h3 { color:#c0392b; }
+.pv-wait li span, .pv-wait li b { display:block; }
+.pv-wait li b { color:#c0392b; font-weight:600; margin-bottom:8px; }
+.pv-place { border:1px solid var(--border); background:#fff; padding:14px 18px; margin:0 0 12px; }
+.pv-place header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+.pv-place h3 { font-family:'DM Sans',sans-serif; font-size:18px; font-weight:600; margin:0; color:var(--ink); }
+.pv-count { display:inline-block; min-width:30px; text-align:center; background:var(--ink); color:#fff; border-radius:15px; padding:0 9px; font-size:16px; font-weight:600; font-variant-numeric:lining-nums; }
+.pv-tag { font-size:16px; padding:1px 10px; border:1px solid var(--border); color:var(--ink); }
+.pv-act-delete .pv-tag { border-color:#c0392b; color:#c0392b; }
+.pv-act-blank .pv-tag { border-color:var(--muted); color:var(--muted); }
+.pv-act-keep .pv-tag { border-color:var(--ok-line); color:var(--ok); background:var(--ok-tint); }
+.pv-place li { overflow-wrap:anywhere; margin-bottom:4px; }
+.pv-why { margin:8px 0 0; }
+.pv-actions { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:18px; }
+.pv-erase { background:#c0392b; color:#fff; border:none; padding:11px 24px; cursor:pointer; font-family:'DM Sans',sans-serif; font-size:16px; letter-spacing:.08em; text-transform:uppercase; }
+.pv-erase:hover:not(:disabled) { background:#962d22; }
+.pv-erase:disabled { background:#d9a5a0; cursor:not-allowed; }
+.pv-said { color:var(--ok); margin:12px 0 0; }
+.pv-copybox { margin-top:14px; }
+.pv-copybox label { display:block; margin-bottom:6px; color:var(--ink); }
+.pv-copybox textarea { width:100%; border:1px solid var(--border); padding:10px 14px; font-family:'DM Sans',sans-serif; color:var(--ink); }
+.pv-panel { border-color:#c0392b; background:#fff7fd; }
+.pv-cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:18px; margin-bottom:12px; }
+.pv-warn { color:#c0392b; font-weight:600; margin:6px 0 0; }
+.pv-result.is-done { border-color:var(--ok-line); background:var(--ok-tint); }
+.pv-result.is-done > .pv-h { color:var(--ok); }
+.pv-result.is-partial { border-color:#c0392b; }
+.pv-result.is-partial > .pv-h { color:#c0392b; }
+.pv-partial { color:#c0392b; font-weight:600; }
+.pv-steps { list-style:none; padding:0 !important; margin:14px 0 !important; }
+.pv-steps li { display:flex; gap:10px; margin-bottom:6px; }
+.pv-mark { font-weight:700; width:20px; flex-shrink:0; }
+.pv-steps .is-ok .pv-mark { color:var(--ok); }
+.pv-steps .is-no, .pv-steps .is-no .pv-mark { color:#c0392b; }
+.pv-step-err { color:#c0392b; }
+.pv-outside { margin-top:20px; }
+.pv-outside h3 { font-family:'DM Sans',sans-serif; font-size:19px; font-weight:600; margin:0 0 8px; color:var(--ink); }
+.pv-outside li { margin-bottom:8px; }
+.pv-outside li b, .pv-outside li span { display:block; }
+@media (max-width:640px) {
+  .pv-box { padding:14px 14px; }
+  .pv-find-row input { min-width:0; width:100%; }
+}
