@@ -1278,6 +1278,7 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .admin-side.is-art { overflow:visible;overflow-x:clip;min-width:0; }
 .art-form-head:focus:not(:focus-visible) { outline:none; }
 .art-save { position:sticky;bottom:0;z-index:20;margin:18px -28px -32px;padding:14px 28px calc(14px + env(safe-area-inset-bottom, 0px));background:#fff;border-top:1px solid var(--border);box-shadow:0 -6px 18px rgba(28,26,24,.08);font-size:16px;line-height:1.5; }
+.art-save.is-quiet { position:static;box-shadow:none; }
 .art-save.is-dirty { border-top:4px solid var(--gold); }
 .art-save.is-dirty .art-save-words { font-weight:600; }
 .art-save.is-trouble { border-top:4px solid #c0392b; }
@@ -1291,11 +1292,13 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .art-btn-plain:disabled { opacity:.6;cursor:default; }
 /* Leaving with something not saved: asked in the page, in the middle of the screen. */
 .art-leave-bg { position:fixed;inset:0;z-index:950;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(28,26,24,.45); }
-.art-leave { width:100%;max-width:520px;padding:26px 28px 22px;background:#fff;border:1px solid var(--border);border-top:4px solid var(--gold);border-radius:14px;box-shadow:0 24px 64px rgba(28,26,24,.3);font-size:16px;line-height:1.5;color:var(--ink); }
+.art-leave { width:100%;max-width:560px;padding:26px 28px 22px;background:#fff;border:1px solid var(--border);border-top:4px solid var(--gold);border-radius:14px;box-shadow:0 24px 64px rgba(28,26,24,.3);font-size:16px;line-height:1.5;color:var(--ink); }
 .art-leave-q { margin:0 0 6px;font-size:19px;font-weight:600;overflow-wrap:anywhere; }
 .art-leave-sub { margin:0 0 18px;color:#5b4a5c; }
 @media (max-width:900px) {
   .art-save { margin:18px -16px -20px;padding:12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .art-save-words, .art-save .admin-ask-err { margin-bottom:8px; }
+  .art-save-btns > button { padding-left:14px;padding-right:14px;letter-spacing:.04em; }
   .admin-item .ai-btns .art-acts { margin-top:0; }
 }
 @media (max-width:520px) { .art-leave { padding:22px 20px 18px; } .art-leave-btns > * { flex:1 1 100%; } }

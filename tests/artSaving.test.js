@@ -212,8 +212,11 @@ test("Add: Add to Gallery is greyed until something is typed; what is missing is
       assert.match(screen.text(), /Add Artwork/);
       assert.equal(mainButton(screen).props.disabled, true);
       assert.match(screen.text(), /A new piece needs a title and at least one photo\./);
+      const bar = () => screen.find(x => /\bart-save\b/.test(x.props.className || ""))[0].props.className;
+      assert.match(bar(), /is-quiet/, "an empty Add form: its bar waits at its end, not on the screen");
       screen.type(screen.find(x => x.type === "input" && x.props.placeholder === "e.g. Lady in Blue")[0], "Sky Test"); await settle();
       assert.match(screen.text(), /This piece is not in the shop yet\./);
+      assert.doesNotMatch(bar(), /is-quiet/, "typed in: the bar stays on the screen");
       await tap(mainButton(screen));
       assert.deepEqual(screen.alerts(), ["⚠ Title and at least one photo are required."]);
       assert.ok(screen.text().indexOf("⚠ Title") > screen.text().indexOf("Stripe Link"), "said at the button");

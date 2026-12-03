@@ -135,6 +135,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
     : editItem ? "No changes yet." : "A new piece needs a title and at least one photo.");
   const trouble = kind === "warn" || kind === "save-error";
   const plain = dirty && !["saving", "warn", "save-error", "saved", "added", "thrown"].includes(kind); // "not saved yet"
+  const quiet = !editItem && !dirty && !kind; // an empty Add form: its bar waits at its end, not on the screen
   const mainWord = saving ? "Saving…" : !editItem ? "Add to Gallery" : kind === "saved" && !dirty ? "✓ Saved" : "Save changes";
 
   return (
@@ -256,7 +257,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
       <div className="fld"><label>Stripe Link (optional)</label><input value={form.stripeLink} onChange={e=>f("stripeLink",e.target.value)} placeholder="https://buy.stripe.com/…" /></div>
 
       {/* The Save bar: where things stand, said at the button. */}
-      <div ref={barRef} className={`art-save${plain ? " is-dirty" : ""}${trouble ? " is-trouble" : ""}`}>
+      <div ref={barRef} className={`art-save${plain ? " is-dirty" : ""}${trouble ? " is-trouble" : ""}${quiet ? " is-quiet" : ""}`}>
         <p className={trouble ? "admin-ask-err" : "art-save-words"} role={trouble ? "alert" : "status"}>{words}</p>
         <div className="art-save-btns">
           <button className="btn-p" onClick={save} disabled={saving || !dirty}>{mainWord}</button>
