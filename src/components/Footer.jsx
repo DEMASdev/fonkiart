@@ -7,7 +7,8 @@ const SocialLink = ({ href, title, children }) => href ? (
 // Accepted Payments shows Venmo and Cash App only when the Cart's checkout offers them: with the shop's
 // own name for each in Admin -> Settings (cartWays, src/lib/payWays.js). No settings yet: neither, so a
 // badge never shows for a way the shop may not take. tests/payWays.test.js ("THE FOOTER") holds it.
-export default function Footer({ settings, onTrackOrder, onPrivacy }) {
+// Care & Delivery (src/pages/CarePage.jsx) sits beside Privacy (Andy, 2026-12-02); tests/care.test.js holds it.
+export default function Footer({ settings, onTrackOrder, onCare, onPrivacy }) {
   const s = settings || {};
   const own = cartWays(settings);
   return (
@@ -45,6 +46,7 @@ export default function Footer({ settings, onTrackOrder, onPrivacy }) {
         <div className="footer-end">
           <div className="footer-links">
             <button className="track-order-btn" onClick={onTrackOrder}>Track my order</button>
+            <button className="track-order-btn" onClick={onCare}>Care &amp; Delivery</button>
             <button className="track-order-btn" onClick={onPrivacy}>Privacy</button>
           </div>
           <div className="footer-copy">© {new Date().getFullYear()} Fonkiart · All rights reserved</div>

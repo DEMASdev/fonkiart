@@ -41,6 +41,7 @@ import { readUnsubscribe, withoutUnsubscribe } from "./lib/unsubscribeLink";
 import ThreadPage from "./pages/ThreadPage";
 import UnsubscribePage from "./pages/UnsubscribePage";
 import PrivacyPage from "./pages/PrivacyPage";
+import CarePage from "./pages/CarePage";
 import HomePage from "./pages/HomePage";
 import CatalogPage from "./pages/CatalogPage";
 import CollectionsPage from "./pages/CollectionsPage";
@@ -309,7 +310,7 @@ export default function App() {
       about:"About Fonkiart", children:"Children Benefit — Fonkiart",
       admin:"Admin — Fonkiart", "buyer-dashboard":"My Account — Fonkiart",
       conversation:"Your Conversation — Fonkiart", invoice:"Your Invoice — Fonkiart",
-      unsubscribe:"Coupon Emails — Fonkiart", privacy:"Privacy — Fonkiart",
+      unsubscribe:"Coupon Emails — Fonkiart", privacy:"Privacy — Fonkiart", care:"Care & Delivery — Fonkiart",
       "card-return": cardReturn?.cancelled ? "Your Cart — Fonkiart" : "Your Order — Fonkiart",
     };
     document.title = titles[page] || "Fonkiart";
@@ -362,6 +363,7 @@ export default function App() {
     : page === "invoice" ? { label: "Your Invoice", Icon: Receipt }
     : page === "unsubscribe" ? { label: "Coupons", Icon: Mail }
     : page === "privacy" ? { label: "Privacy", Icon: Lock }
+    : page === "care" ? { label: "Care", Icon: Package }
     : (NAV_ITEMS.find(n => n.id === page) || NAV_ITEMS[0]);
 
   return (
@@ -452,11 +454,12 @@ export default function App() {
         {page === "privacy"  && <PrivacyPage setPage={goToPage} />}
         {page === "archive"  && <SoldPage data={mergedData} />}
         {page === "children" && <ChildrenPage setPage={goToPage} />}
+        {page === "care"     && <CarePage setPage={goToPage} />}
         {page === "conversation" && threadToken && <ThreadPage token={threadToken} embedded artworks={mergedData.items} />}
         {page === "invoice" && invoiceToken && <InvoicePage token={invoiceToken} shopView={invoiceShopView} embedded artworks={mergedData.items} />}
         {page === "unsubscribe" && unsubToken && <UnsubscribePage token={unsubToken} setPage={goToPage} />}
 
-        <Footer settings={mergedData.settings} onTrackOrder={() => setTrackModal(true)} onPrivacy={() => goToPage("privacy")} />
+        <Footer settings={mergedData.settings} onTrackOrder={() => setTrackModal(true)} onCare={() => goToPage("care")} onPrivacy={() => goToPage("privacy")} />
         <FloatingCart cart={cart} removeFromCart={removeFromCart} cartOpen={cartOpen} setCartOpen={setCartOpen} onView={setDeepModal} onViewCart={() => openCart(false)} />
         <MobileBottomNav page={page} setPage={goToPage} cartCount={cart.length} onCart={() => setCartOpen(true)} onAccount={goAccount} />
 

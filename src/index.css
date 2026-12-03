@@ -1517,6 +1517,36 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
   .privacy-ask { padding:24px 18px; }
   .privacy-ask .btn-p { width:100%; }
 }
+/* Care & Delivery (src/pages/CarePage.jsx): a gallery's note. A quiet italic opening, four numbered parts
+   between gold hairlines, the promise as two cards side by side (one under the other on a phone), and an
+   italic close. Every word 16px or more; the site's own ink, plum, gold and lilac, no cream and no green. */
+.page-hero .care-sub { color:#5b4a5c;max-width:560px;text-wrap:pretty; }
+.care { padding:56px 48px 8px;max-width:1080px; }
+.care h2 { font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:400;line-height:1.2;color:var(--ink);margin-bottom:12px; }
+.care h3 { font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:600;line-height:1.25;color:var(--ink);margin-bottom:10px; }
+.care p { font-size:17px;line-height:1.7;color:#5b4a5c;text-wrap:pretty; }
+.care a { color:var(--ink);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere; }
+.care .care-lead { font-family:'Cormorant Garamond',serif;font-style:italic;font-size:30px;font-weight:400;line-height:1.4;color:var(--ink);max-width:34ch;margin-bottom:44px; }
+.care-part { display:grid;grid-template-columns:72px minmax(0,1fr);gap:0 20px;padding:36px 0;border-top:1px solid var(--border); }
+.care-num { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:300;line-height:1.25;letter-spacing:.08em;color:var(--gold); }
+.care-part p { max-width:64ch; }
+.care-promise { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:8px; }
+.care-promise > div { padding:28px 28px 26px;border-radius:16px;border:1px solid var(--border);background:#fff;box-shadow:0 1px 4px rgba(28,26,24,.05); }
+.care-promise > .care-damage { background:var(--ok-tint);border-color:var(--ok-line); }
+.care-reach .btn-p { margin-top:22px;min-height:48px;font-size:16px; }
+.care .care-sign { font-family:'Cormorant Garamond',serif;font-style:italic;font-size:26px;line-height:1.4;color:var(--ink);padding:34px 0 8px;border-top:1px solid var(--border); }
+@media(max-width:900px){
+  .care { padding:36px 16px 0; }
+  .care .care-lead { font-size:26px;margin-bottom:32px; }
+}
+@media(max-width:600px){
+  .care-part { grid-template-columns:minmax(0,1fr);padding:30px 0; }
+  .care-num { margin-bottom:6px; }
+  .care h2 { font-size:28px; }
+  .care-promise { grid-template-columns:minmax(0,1fr); }
+  .care-promise > div { padding:22px 18px; }
+  .care-reach .btn-p { width:100%; }
+}
 .inv-embed.pay-thanks-modal { width:100%;max-width:620px;max-height:92dvh;overflow-y:auto;padding:0;margin:auto;flex-shrink:0; }
 .cart-notice { max-width:760px;background:var(--cream);border:1px solid var(--border);border-left:3px solid var(--gold);padding:16px 20px;margin:-10px 0 28px; }
 .cart-notice-title { font-family:'Cormorant Garamond',serif;font-size:25px;font-weight:500;line-height:1.3;color:var(--ink); }
