@@ -721,7 +721,7 @@ body { font-family:'DM Sans',sans-serif;background:#fff;color:#1c1a18; }
 .cart-page-summary { background:var(--cream);border:1px solid var(--border);padding:24px;position:sticky;top:24px; }
 .cart-page-subtotal { display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:600;margin-bottom:8px; }
 .cart-page-subtotal-value { font-family:'Cormorant Garamond',serif;font-size:25px;font-weight:600;letter-spacing:.02em;color:var(--ink);font-variant-numeric:lining-nums; } /* money */
-.cart-page-tax-note { font-size:16px;color:var(--muted);margin-bottom:20px; }
+.cart-page-note { font-size:16px;color:var(--muted);margin-bottom:20px; }
 .cart-suggestions { margin-top:64px;border-top:1px solid var(--border);padding-top:40px; }
 .cart-suggestions-title { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:300;margin-bottom:22px;text-align:center; }
 @media (max-width:1000px) { /* a tablet or a phone: the art first, the width of its place, its words under it */

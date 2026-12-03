@@ -135,7 +135,8 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
               <span>Subtotal</span>
               <span className="cart-page-subtotal-value">${subtotal.toLocaleString()}</span>
             </div>
-            <p className="cart-page-tax-note">Taxes and shipping calculated at checkout</p>
+            {/* No tax and no shipping charge at checkout (Andy, 2026-12-02), so the line says only what is true there. */}
+            <p className="cart-page-note">Have a coupon code? Add it at checkout.</p>
             <button className="confirm-btn" style={{ width:"100%" }} onClick={() => setCheckout(true)}>Checkout →</button>
           </div>
         </div>
