@@ -9,6 +9,9 @@
 //     2026-12-02 (Andy: "make sure NONE OF IT can bring us trouble ! acting like a lawyer"): Supabase on
 //     every visit, Gmail as the inbox, the sign-in a coupon makes, private invoice links, and no absolute
 //     the code can't keep.
+//     2026-12-03 (Andy: "what you wrote for anything about your details ..... sounds extremely weird"): the
+//     page now speaks like a fine art gallery's privacy policy. Only the voice changed, so every fact test
+//     below checks the same fact in the new words. "IslaMorada" as Andy writes it (tests/placeName.test.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -48,24 +51,54 @@ const privacy = async (props = {}) => draw(await component("src/pages/PrivacyPag
 
 // ── 1. the page ─────────────────────────────────────────────────
 
-test("the page: what we keep and why, who helps, and how to ask us to erase it", async () => {
+test("the page: what we keep and why, who helps, and how to ask us to see, correct or delete it", async () => {
   const went = [];
   const p = await privacy({ setPage: (x) => went.push(x) });
-  assert.deepEqual(p.find((n) => n.type === "h1").map((n) => p.words(n)), ["Privacy"]);
-  assert.deepEqual(p.find((n) => n.type === "h2").map((n) => p.words(n)), ["Who we are", "What we keep, and why", "What every visit shares", "What we never see", "Who helps us", "What we don't do", "How long we keep it", "Keeping it safe", "Coupons by email", "Children", "Do Not Track", "If you live outside the US", "When this page changes", "See it, fix it or erase it"]);
-  assert.deepEqual(p.find((n) => n.type === "h3").map((n) => p.words(n)), ["When you buy", "When you write to us", "When you get a coupon or join us", "When you leave art in your cart", "When you make an account", "In your own browser"]);
+  assert.deepEqual(p.find((n) => n.props.className === "page-hero-eyebrow").map((n) => p.words(n)), ["Your Privacy"]);
+  assert.deepEqual(p.find((n) => n.type === "h1").map((n) => p.words(n)), ["Privacy Policy"]);
+  assert.deepEqual(p.find((n) => n.type === "h2").map((n) => p.words(n)), ["Who we are", "Information we collect, and why", "Information shared on every visit", "Payment details", "Our service providers", "How we share information", "How long we keep information", "How we protect your information", "Coupon emails", "Children's privacy", "Do Not Track", "Visitors outside the United States", "Changes to this policy", "See, correct or delete your information"]);
+  assert.deepEqual(p.find((n) => n.type === "h3").map((n) => p.words(n)), ["When you make a purchase", "When you contact us", "When you receive a coupon or join our collectors", "When you leave artwork in your cart", "When you create an account", "In your browser"]);
   for (const li of p.find((n) => n.type === "li")) assert.ok(p.words(li).length > 60, "each says what and why");
-  assert.match(p.words(), /We'll show you what we keep about you, fix it or erase it\./);
+  // The promise: see it, correct it, delete it; and the one thing that may stay (a sale, for taxes).
+  assert.match(p.words(), /We will show you the personal information we hold about you, and correct or delete it\. We may need to keep the record of a sale for tax purposes\./);
   assert.match(p.words(), /Last updated (January|February|March|April|May|June|July|August|September|October|November|December) [1-9]\d?, 20\d\d$/, "a full date, as California's law asks");
-  p.press("Write to us");
+  p.press("Contact us");
   assert.deepEqual(went, ["contact"], "to the Contact page");
 });
 
-test("the page: one short page, in plain words", async () => {
+test("the page: a gallery's privacy policy, warm and clear, never legalese or our own notes' voice", async () => {
   const all = (await privacy()).words();
   // 2026-12-02: complete and true beats short (Andy: make sure NONE OF IT can bring us trouble)
-  assert.ok(all.split(" ").length < 950, `${all.split(" ").length} words`);
-  assert.doesNotMatch(all, /—|third part|data subject|processing|pursuant|hereby|personal information/i);
+  assert.ok(all.split(" ").length < 1200, `${all.split(" ").length} words`);
+  // 2026-12-03 (Andy: "sounds extremely weird"): the standard terms a buyer expects...
+  for (const said of [/personal information/, /service providers/, /Questions about your privacy\? Contact us at support@fonkiart\.com /]) assert.match(all, said, String(said));
+  // ...no legalese, and none of the plain voice used for messages to Andy.
+  assert.doesNotMatch(all, /—|third part|data subject|pursuant|hereby|heretofore|whereas|notwithstanding/i);
+  for (const odd of [/your details/i, /helpers/i, /what every visit shares/i, /lettering/i, /Who helps us/, /write to us/i, /we let the pieces go/i]) assert.doesNotMatch(all, odd, String(odd));
+});
+
+test("every fact the page gave before the new voice is still on it (2026-12-03: only the voice changed)", async () => {
+  // The facts the other tests below don't already hold to the code, each by the words that carry it.
+  const all = (await privacy()).words();
+  const facts = {
+    "a purchase": [/We keep your name, email address, phone number and address, the artwork you choose and how you choose to pay\./, /from the moment you proceed to payment, whether or not you complete the purchase, so that we can deliver your artwork and assist you\./, /If a purchase is not completed, we may email you a coupon for it\./],
+    "a message": [/your phone number if you provide one, your message and our reply, so that we can assist you\./, /For a commission, we also keep your idea and budget\./],
+    "a coupon": [/We keep your email address and your coupon code, so that the code works at checkout, along with a record of when we sent it\./],
+    "a cart": [/If you have given us your email address or are signed in, we save the pieces in your cart so that they are waiting for you, and we may send you a coupon for them\./],
+    "an account": [/We keep your name, email address and password, so that you can sign in and view your orders\./, /The password you choose is scrambled \(hashed\) before it is stored, so no one at Fonkiart can read it\./],
+    "the browser": [/so that you can pick up where you left off\. Clearing your browser's data removes them\./],
+    "every visit": [/your browser shares its IP address and browser type with the services that deliver our pages: Vercel for the site, Supabase for the artwork and the shop's details, Google for our fonts, and Stripe when you view a piece or make a payment\./, /These services may keep this information in their own logs for a time\. We do not add it to your orders\./],
+    "the card": [/We never see your card number: you enter it on Stripe's own form, and it goes directly to Stripe\./, /Stripe also sets cookies to help prevent fraud, and these may help it recognize the same device on other shops that use Stripe\./, /If you pay with Zelle, Venmo or Cash App, you pay within your own app\./],
+    "who helps": [/Stripe handles card and bank payments, including Klarna if you choose it\./, /Supabase stores our records and sign-ins\./, /Vercel hosts this site\./, /Google provides the fonts our pages use\./, /A delivery company receives your name and address to deliver your artwork\./],
+    "sharing": [/We do not sell your personal information or share it for advertising\./, /Beyond the service providers above, we share personal information only when the law requires it, or with a new owner should Fonkiart ever be sold\./],
+    "how long": [/Everything else is kept until you ask us to delete it\./],
+    "safety": [/Our site and our service providers send your information over encrypted connections\./, /Our records are open only to the people who run Fonkiart and to the service providers above\./, /An email is only as secure as the services it passes through\./],
+    "unsubscribing": [/We keep a coded record of that choice\. Emails about your orders will still be sent\./],
+    "children": [/Fonkiart is intended for adults purchasing art\. We do not knowingly keep personal information about anyone under 13, and if we learn that we have, we delete it\./],
+    "outside the US": [/Fonkiart is based in the United States\. Your personal information may be stored there and in other countries where our service providers operate\./, /If the law where you live, as in Europe or the United Kingdom, gives you additional rights over your personal information, contact us and we will honor them\./, /You may also lodge a complaint with the data protection authority where you live\./],
+    "changes": [/When this policy changes, the date below changes too, and any significant change is noted at the top of this page\./],
+  };
+  for (const [what, said] of Object.entries(facts)) for (const re of said) assert.match(all, re, `${what}: ${re}`);
 });
 
 // ── 2. the site around it ───────────────────────────────────────
@@ -107,11 +140,11 @@ test("who we are, and how to reach us: support@fonkiart.com, whatever Settings' 
   for (const zelle of ["305-555-0100", "", undefined, "zelle-payee@example.com"]) {
     const p = await privacy({ email: zelle, settings: { zelleContact: zelle } });
     const [who] = p.find((n) => n.type === "section" && n.props.className === "privacy-who");
-    assert.match(p.words(who), /^Who we are Fonkiart is the art studio of Aliana Fonseca in Isla Morada, in the Florida Keys, USA\. For anything about your details, write to support@fonkiart\.com or use the button at the end of this page\.$/, String(zelle));
+    assert.match(p.words(who), /^Who we are Fonkiart is the art studio of Aliana Fonseca, based in IslaMorada in the Florida Keys, USA\. Questions about your privacy\? Contact us at support@fonkiart\.com or use the button at the end of this page\.$/, String(zelle));
     assert.deepEqual(p.find((n) => n.type === "a").map((a) => a.props.href), ["mailto:support@fonkiart.com"], "one mail link, to the shop");
     assert.doesNotMatch(p.words(), /305-555-0100|zelle-payee|undefined|null/);
   }
-  assert.match(read("index.html"), /by Aliana Fonseca, an artist in Isla Morada, Florida Keys/, "the site says the same about itself");
+  assert.match(read("index.html"), /by Aliana Fonseca, an artist in IslaMorada, Florida Keys/, "the site says the same about itself");
 });
 
 test("the cookie strip says what is true, and leads to this page", async () => {
@@ -135,44 +168,49 @@ test("the cookie strip says what is true, and leads to this page", async () => {
 
 test("how long: the cart's own days, and a sale's record for taxes", async () => {
   const all = (await privacy()).words();
-  assert.match(all, new RegExp(`Art left in a cart: about ${CART_DAYS} days\\.`));
+  assert.match(all, new RegExp(`Pieces saved in a cart are kept for about ${CART_DAYS} days\\.`));
   // "at least": no code ever deletes an order, so the page must not promise it goes when tax law stops asking.
-  assert.match(all, /The record of a sale: at least as long as tax law asks\./);
-  assert.match(all, /A note that you said no to coupons: for good, so none comes again\./);
+  assert.match(all, /The record of a sale is kept at least as long as tax law requires\./);
+  assert.match(all, /A note that you declined coupon emails is kept permanently, so that none are sent again\./);
 });
 
 test("Supabase is asked on every visit, not only at sign-in, and the page says so", async () => {
   assert.match(read("src/App.jsx"), /await supabase\.from\("Artworks"\)\.select\("\*"\)/, "the art comes from Supabase on every visit");
   assert.match(read("src/lib/shopSettings.js"), /db\.from\("Settings"\)\.select\("\*"\)/, "and the shop's details");
   const all = (await privacy()).words();
-  assert.match(all, /Supabase for the art and the shop's details/);
+  assert.match(all, /Supabase for the artwork and the shop's details/);
   assert.doesNotMatch(all, /Supabase when you sign in/);
 });
 
 test("Gmail is the shop's inbox, and the page names it", async () => {
   assert.match(read("api/_lib/adminSecret.js"), /export const ADMIN_EMAIL = "[^"@]+@gmail\.com";/, "the daily list and the shop's notes go to a Gmail inbox");
-  assert.match((await privacy()).words(), /Gmail, from Google, is our inbox: your orders and messages reach us there\./);
+  assert.match((await privacy()).words(), /Gmail, from Google, is our inbox, where your orders and messages reach us\./);
 });
 
 test("Brevo may note opens and link presses, and the page says both", async () => {
   // 2026-12-02, MEASURED: a real shop email arrived with its link rewritten to Brevo's click-tracking address.
-  assert.match((await privacy()).words(), /Brevo sends our emails, receives your replies, and may note when an email is opened or a link in it is pressed\./);
+  assert.match((await privacy()).words(), /Brevo sends our emails, receives your replies, and may record when an email is opened or a link in it is clicked\./);
 });
 
 test("a coupon or the collectors form makes a sign-in, and the page says so", async () => {
   assert.match(read("api/_lib/verifyLink.js"), /admin\.generateLink\(\{ type: "magiclink", email/, "a sign-in link is made for that email");
-  assert.match((await privacy()).words(), /For either one we also make a sign-in for that email, so a link we send can sign you in\./);
+  assert.match((await privacy()).words(), /In either case, we also create a sign-in for that email address, so that a link we send can sign you in\./);
 });
 
 test("an invoice opens to whoever holds its link: the page says to keep it private", async () => {
   assert.match(read("api/_lib/storeOps.js"), /\.from\("Orders"\)\.select\("\*"\)\.eq\("invoice_token", token\)/, "the whole order row, by its link alone");
-  assert.match((await privacy()).words(), /Each invoice and each conversation with us opens with its own private link: keep those links to yourself\./);
+  assert.match((await privacy()).words(), /Each invoice and each conversation with us opens through its own private link, so please keep those links to yourself\./);
 });
 
 test("nothing absolute the code can't keep", async () => {
   const all = (await privacy()).words();
-  for (const said of [/Each gets only what its job needs/, /Your details travel encrypted/, /open only for the people who run Fonkiart\./, /After \d+ days we let them go/, /Each one has an Unsubscribe link/]) assert.doesNotMatch(all, said, String(said));
-  assert.match(all, /If we invite you into our Collectors Room, we give you its password and keep it so it works\./, "Admin types those, so they are not promised as scrambled");
+  for (const said of [/Each gets only what its job needs/, /Your details travel encrypted/, /open only for the people who run Fonkiart\./, /After \d+ days we let them go/, /Each one has an Unsubscribe link/,
+    // the same absolutes in the gallery voice (2026-12-03)
+    /only (the|what) (information|data) (it|they|each) needs/i, /(open|accessible) only to the people who run Fonkiart\./, /After \d+ days,? the pieces/, /every email (we send )?(includes|has) an Unsubscribe/i,
+    /(fully|completely|100%) (secure|safe)/i, /guarantee/i]) assert.doesNotMatch(all, said, String(said));
+  assert.match(all, /No website is perfectly secure: if your personal information is ever exposed, we will tell you, as the law requires\./);
+  assert.match(all, /If we invite you into our Collectors Room, we give you its password and keep it on file so that it works\./, "Admin types those, so they are not promised as scrambled");
+  assert.doesNotMatch(all, /Collectors Room[^.]*(scrambled|hashed)/, "not promised as scrambled");
 });
 
 test("Stripe loads only where the page says: looking at a piece, and paying", () => {
@@ -189,12 +227,12 @@ test("our records open only for the people who run Fonkiart: every table locked,
 });
 
 test("Do Not Track: nothing here follows anyone to other websites", async () => {
-  assert.match((await privacy()).words(), /We don't follow you to other websites, so a browser's Do Not Track setting changes nothing here\./);
+  assert.match((await privacy()).words(), /We do not track you on other websites, so your browser's Do Not Track setting has no effect here\./);
 });
 
 test("the 30 days are the shop's own", async () => {
   // "about": a daily job lets them go, and it skips a day if anything before it fails. The email stays.
-  assert.match((await privacy()).words(), new RegExp(`After about ${CART_DAYS} days we let the pieces go\\. Your email stays with us until you ask us to erase it\\.`));
+  assert.match((await privacy()).words(), new RegExp(`After about ${CART_DAYS} days, the pieces are removed from your saved cart\\. Your email address stays on file until you ask us to delete it\\.`));
 });
 
 test("every outside service the code talks to is named on the page", async () => {
@@ -215,7 +253,7 @@ test("every outside service the code talks to is named on the page", async () =>
 });
 
 test("no ads and no ad trackers, as it says", async () => {
-  assert.match((await privacy()).words(), /There are no ads and no ad trackers here\./);
+  assert.match((await privacy()).words(), /There are no ads and no ad trackers on this site\./);
   const trackers = /googletagmanager|google-analytics|gtag\(|fbq\(|connect\.facebook|doubleclick|adsbygoogle|hotjar|clarity\.ms|posthog|mixpanel|segment\.(io|com)|sentry|plausible|vercel\/analytics|vercel\/speed-insights|analytics\.tiktok|ttq\./i;
   for (const f of code) assert.doesNotMatch(read(f), trackers, f);
   const deps = Object.keys({ ...JSON.parse(read("package.json")).dependencies });
@@ -223,7 +261,7 @@ test("no ads and no ad trackers, as it says", async () => {
 });
 
 test("Unsubscribe is in the coupon emails, as it says", async () => {
-  assert.match((await privacy()).words(), /Our coupon emails each have an Unsubscribe link with one button: press it and we won't send you another\./);
+  assert.match((await privacy()).words(), /Every coupon email includes an Unsubscribe link with a single button: press it, and we will not send you another\./);
   assert.match(unsubscribeLink("https://fonkiart.com", "abc"), /^https:\/\/fonkiart\.com\/\?unsubscribe=abc$/);
   assert.match(read("api/_lib/emails.js"), /Unsubscribe/);
 });
@@ -232,9 +270,9 @@ test("what stays in the buyer's own browser is what the page says: a new thing k
   // Every name the site keeps something under, and the page's own words for it ("" = nothing about the
   // person: what they closed, how the site looks, or Admin's own screen).
   const kept = {
-    "fonkiart-cart": "Your cart", "fonkiart-cart-since": "Your cart", "fonkiart-cart-box": "", "fonkiart-cart-sent": "Your cart", "fonkiart-cart-back": "Your cart",
-    "fonkiart-cart-email": "your email", "fonkiart-cart-told": "your email", "fonkiart-cart-pass": "your email",
-    "fonkiart-card-order": "your name, phone and address once you go on to pay", "fonkiart-invoice-card:": "", "fonkiart-page": "the page you were on",
+    "fonkiart-cart": "your cart", "fonkiart-cart-since": "your cart", "fonkiart-cart-box": "", "fonkiart-cart-sent": "your cart", "fonkiart-cart-back": "your cart",
+    "fonkiart-cart-email": "your email address", "fonkiart-cart-told": "your email address", "fonkiart-cart-pass": "your email address",
+    "fonkiart-card-order": "your name, phone number and address once you proceed to payment", "fonkiart-invoice-card:": "", "fonkiart-page": "the page you were viewing",
     "fonkiart-collectors-client": "your sign-in", "fonkiart-cookie-ok-2": "", "fonkiart-welcome-seen": "", "fonkiart-nav-visible": "", "fonkiart-v2": "",
     "fonkiart-admin-authed": "", "fonkiart-admin-tab": "", "fonkiart-admin-tasks": "", "fonkiart-open-unfinished": "", "fonkiart-room-from": "",
   };
@@ -243,7 +281,7 @@ test("what stays in the buyer's own browser is what the page says: a new thing k
   assert.deepEqual([...names].filter((n) => !(n in kept)), [], "kept in the browser, and not on the page");
   assert.deepEqual(Object.keys(kept).filter((n) => !names.has(n)), [], "no longer kept");
   const p = await privacy();
-  const [card] = p.find((n) => n.type === "li").filter((li) => /In your own browser/.test(p.words(li)));
+  const [card] = p.find((n) => n.type === "li").filter((li) => /^In your browser /.test(p.words(li)));
   for (const said of new Set(Object.values(kept))) assert.ok(p.words(card).includes(said), said);
   assert.match(read("src/lib/cartOrder.js"), /const DETAILS = \["firstName", "lastName", "email", "phone", "address", /, "what it keeps of a card payment that isn't finished");
   assert.match(read("src/lib/cartOrder.js"), /\.\.\.taken\(coupon, couponWords\),/, "and the coupon it used");
@@ -252,8 +290,8 @@ test("what stays in the buyer's own browser is what the page says: a new thing k
 
 test("who is kept for a coupon, and who for joining the collectors: both are on the page", async () => {
   const p = await privacy();
-  const [card] = p.find((n) => n.type === "li").filter((li) => /When you get a coupon or join us/.test(p.words(li)));
-  assert.match(p.words(card), /If you join our collectors, your email, so you hear about new art first\./);
+  const [card] = p.find((n) => n.type === "li").filter((li) => /^When you receive a coupon or join our collectors /.test(p.words(li)));
+  assert.match(p.words(card), /If you join our collectors list, we keep your email address so that you hear about new artwork first\./);
   assert.match(read("api/_lib/storeOps.js"), /"collectors-request" \? "collectors-request" : "collectors-section"/, "the two doors they come in by");
 });
 

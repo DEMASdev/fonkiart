@@ -82,7 +82,7 @@ function frame(heading, body, pieces, foot = "") {
     + `<!--[if mso]></td></tr></table><![endif]-->`
     + `</td></tr>`
     + `<tr><td style="padding:18px 28px 24px;border-top:1px solid ${C.line};text-align:center;font-family:${SANS};font-size:16px;line-height:1.8;color:${C.muted};">`
-    + `<a href="${SITE}" style="color:${C.gold};text-decoration:none;font-weight:bold;letter-spacing:.14em;">FONKIART.COM</a><br/>Original art by Aliana · Isla Morada, Florida Keys${foot}</td></tr>`
+    + `<a href="${SITE}" style="color:${C.gold};text-decoration:none;font-weight:bold;letter-spacing:.14em;">FONKIART.COM</a><br/>Original art by Aliana · IslaMorada, Florida Keys${foot}</td></tr>`
     + `</table></div>`;
 }
 
@@ -540,7 +540,7 @@ const note = (html) => `<p style="margin:0;font-size:16px;letter-spacing:.06em;c
 // order in the cart and didn't checkout"): one entry per checkout, from the last 7 days
 // (reminders.js). Who, how to reach them, each piece with its small picture and price, the total,
 // when they started, and the way into Admin -> Orders with that list open.
-const SHOP_TZ = "America/New_York"; // the shop: Isla Morada, Florida Keys
+const SHOP_TZ = "America/New_York"; // the shop: IslaMorada, Florida Keys
 // "Nov 20, 10:05 AM", in the shop's own time.
 const whenOf = (iso) => { const t = Date.parse(iso || ""); return Number.isFinite(t) ? new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: SHOP_TZ }) : ""; };
 const pieceRow = (thumb, title, price) => `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 10px;"><tr>${thumb}`

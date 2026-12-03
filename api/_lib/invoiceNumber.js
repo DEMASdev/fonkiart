@@ -7,7 +7,7 @@
 // The number is the moment the invoice was made (the order's created_at), in Florida
 // time, to the millisecond: 2026-11-17 4:12:46.123 PM Florida -> FA-261117161246123
 
-const TZ = "America/New_York"; // the shop: Isla Morada, Florida Keys
+const TZ = "America/New_York"; // the shop: IslaMorada, Florida Keys
 
 const parts = new Intl.DateTimeFormat("en-US", {
   timeZone: TZ, hourCycle: "h23",

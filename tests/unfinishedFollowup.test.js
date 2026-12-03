@@ -203,7 +203,7 @@ test("Send a coupon: ONE email to the buyer, their pieces big, their new code at
   assert.match(m.htmlContent, /20% off/);
   assert.match(m.htmlContent, /Back to the shop/);
   assert.deepEqual(T.readSlot(m.htmlContent), { slot: T.piecesSlot(["Flamingo Party", "Madame Mango"], { big: true }), titles: ["Flamingo Party", "Madame Mango"], big: true }, "both pieces of the checkout, big");
-  assert.match(m.htmlContent, /FONKIART\.COM<\/a><br\/>Original art by Aliana · Isla Morada, Florida Keys/, "the shop's own footer, as on its other marketing emails");
+  assert.match(m.htmlContent, /FONKIART\.COM<\/a><br\/>Original art by Aliana · IslaMorada, Florida Keys/, "the shop's own footer, as on its other marketing emails");
   // Both rows of the checkout say when; the buyer's other orders don't.
   assert.deepEqual(db.note("coupons-sent.json"), { "FA-1760": { at: NOW.toISOString(), to: "ana.test@example.com", said: "20% off" } });
   const status = await couponStatus(db, { ids: [41, 42, 43, 47] });

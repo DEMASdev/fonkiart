@@ -9,7 +9,7 @@
 // invoice page, the admin list and the memo line all show the same number.
 // Two invoices would need to be saved in the same millisecond to share one.
 
-const TZ = "America/New_York"; // the shop: Isla Morada, Florida Keys
+const TZ = "America/New_York"; // the shop: IslaMorada, Florida Keys
 
 const parts = new Intl.DateTimeFormat("en-US", {
   timeZone: TZ, hourCycle: "h23",
