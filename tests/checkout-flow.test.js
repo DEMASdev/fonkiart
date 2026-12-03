@@ -39,6 +39,7 @@ import * as cartOrder from "../src/lib/cartOrder.js";
 import * as couponSize from "../src/lib/couponSize.js";
 import * as invoiceView from "../src/lib/invoiceView.js";
 import * as shopEmail from "../src/lib/shopEmail.js";
+import * as salesTerms from "../src/lib/salesTerms.js";
 import { CARD_FORM_DOWN } from "../api/_lib/cartCheckout.js";
 
 // ── a small stand-in for React ──────────────────────────────
@@ -147,9 +148,12 @@ const findAll = (n, want, out = []) => {
 // The way back to the ways to pay is drawn in two places in the checkout, and the page's styles show
 // one of them (src/index.css, "The way back"; tests/wayBack.test.js): the copy above the art is left
 // out here, so this reads what a person sees.
+// So is "All sales are final" (src/index.css, "the terms"): the copy across a phone's whole width is
+// left out here, and the one in the step read.
 const isWayBack = (n) => typeof n !== "string" && n.props.className === "way-back";
+const isWideTerms = (n) => typeof n !== "string" && String(n.props.className || "").includes("checkout-terms-wide");
 const shown = (n) => typeof n === "string" ? n
-  : { ...n, children: n.children.filter(c => !(isWayBack(c) && String(n.props.className).includes("checkout-gallery"))).map(shown) };
+  : { ...n, children: n.children.filter(c => !((isWayBack(c) || isWideTerms(c)) && String(n.props.className).includes("checkout-gallery"))).map(shown) };
 const screen = (root) => textOf(shown(root.tree));
 function only(root, what, want) {
   const hits = findAll(shown(root.tree), want);
@@ -429,7 +433,7 @@ const CardCheckout = await load("components/CardCheckout.jsx", { react: React, "
 const a11y = await part("src/lib/a11y.js", { react: React });
 const CheckoutModal = await load("components/CheckoutModal.jsx", {
   react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
-  "../lib/shopEmail": shopEmail,
+  "../lib/shopEmail": shopEmail, "../lib/salesTerms": salesTerms,
   "../lib/store": store, "../lib/stripeJs": stripeJs, "../lib/cartOrder": cartOrder, "../lib/couponSize": couponSize,
   "./CardCheckout": { default: CardCheckout }, "./PaidThanks": { default: PaidThanks }, "./Pic": { default: Pic },
   "./OwnArt": { default: OwnArt }, "./Shine": { default: Shine },
@@ -1453,7 +1457,8 @@ test("GALLERY: the art is drawn once, big, for every step (each picture, title a
 
     // Step 3 with Zelle: the payment; the art stays. Back goes back one step.
     click(button(root, "Continue →")); await settle();
-    assert.match(textOf(steps(root)), /^Purchase · Step 3 of 3← Choose another way to paySend via Zelle\$1,231/);
+    // Before the steps that move the money: the terms ("ALL SALES ARE FINAL", above), then the way.
+    assert.ok(textOf(steps(root)).startsWith(`Purchase · Step 3 of 3← Choose another way to pay${salesTerms.SALES_TERMS}Send via Zelle$1,231`));
     assert.deepEqual(wallPics(root), [PRINT.image, PRINT2.image], "the art stays for the payment");
     click(button(root, "← Choose another way to pay")); await settle();
     assert.match(textOf(steps(root)), /^Purchase · Step 2 of 3/, "back to how to pay");
@@ -1550,6 +1555,64 @@ test("WAYS: Klarna or a bank transfer: Continue opens Stripe's form for THAT way
       assert.deepEqual(server.asked("cart-card").map(p => p.way), [way], `${label}: the server is told the way`);
       assert.deepEqual(stripe.map(e => Object.keys(e)[0]), ["init", "mount"], `${label}: Stripe's form, in place`);
       assert.deepEqual([assigned, opened, popups], [[], [], []], `${label}: the tab never leaves`);
+    }
+  });
+});
+
+// Andy, 2026-12-02: "all sales are final", and his words for a damaged piece (src/lib/salesTerms.js),
+// read BEFORE any money moves. Zelle, Venmo and Cash App: the money moves in the buyer's own app while
+// they follow the steps, so the words open the payment step, above "Send via ..." and its steps. On a
+// phone they are drawn once more across the whole width, over the art and the step, because the
+// step's narrow column beside the art took 7 lines for them (src/index.css; tests/checkout-layout.test.js):
+// one of the two shown. Stripe's ways: under the heading, above its form (its Pay button is inside it).
+// "All sales are final." on a line of its own, a little heavier, in the same quiet colour.
+const isTerms = (n) => typeof n !== "string" && String(n.props.className || "").split(" ").includes("checkout-terms");
+test("ALL SALES ARE FINAL: the payment step says it, and what to do if a piece arrives damaged, for every way to pay, before any money moves", async () => {
+  const { SALES_FINAL, DAMAGED, SALES_TERMS } = salesTerms;
+  assert.equal(SALES_TERMS, "All sales are final. If your piece arrives damaged, email support@fonkiart.com with photos within 48 hours of delivery and we'll replace it or refund you.");
+  assert.equal(`${SALES_FINAL} ${DAMAGED}`, SALES_TERMS);
+  await quiet(async () => {
+    const ways = [["Zelle", "Send via Zelle", "1. Open your bank app"], ["Venmo", "Send via Venmo", "1. Open Venmo"], ["Cash App", "Send via Cash App", "1. Open Cash App"],
+      ["Card or Link", "Pay by Card", "Your card is handled by Stripe"], ["Klarna", "Pay with Klarna", "Your card is handled by Stripe"], ["Bank transfer (ACH)", "Pay by Bank Transfer", "Your card is handled by Stripe"]];
+    for (const [label, heading, moves] of ways) {
+      const stripe = heading.startsWith("Pay");
+      const { root } = await atWays(ALL_WAYS);
+      assert.doesNotMatch(screen(root), /All sales are final/, `${label}: not before the payment step`);
+      click(payOption(root, label)); await settle();
+      click(button(root, "Continue →")); await settle();
+      const text = textOf(steps(root));
+      assert.match(text, /^Purchase · Step 3 of 3/, label);
+      const at = text.indexOf(SALES_TERMS);
+      assert.ok(at > 0, `${label}: said on the payment step`);
+      assert.equal(text.indexOf(SALES_TERMS, at + 1), -1, `${label}: once in the step`);
+      const [h, m] = [text.indexOf(heading), text.indexOf(moves)];
+      assert.ok(h > 0 && m > h, `${label}: control, "${heading}" then "${moves}"`);
+      if (stripe) assert.ok(h < at && at < m, `${label}: under "${heading}", above Stripe's form`);
+      else assert.ok(at < h, `${label}: it opens the step, above "${heading}" and the steps that move the money`);
+      // The line: a plain paragraph, 16px, the step's own quiet colour; "All sales are final." its own heavier line.
+      const lines = findAll(root.tree, isTerms);
+      assert.equal(lines.length, stripe ? 1 : 2, `${label}: ${stripe ? "once" : "twice, one shown (the phone's across the width)"}`);
+      for (const line of lines) {
+        assert.equal(line.type, "p", label);
+        assert.equal(textOf(line), SALES_TERMS, `${label}: Andy's words, exact`);
+        assert.ok(line.props.style.fontSize >= 16, `${label}: 16px or more`);
+        assert.equal(line.props.style.color, "var(--quiet)", `${label}: the step's own quiet colour, no new one`);
+        const [first] = findAll(line, n => typeof n !== "string" && n.type === "strong");
+        assert.equal(textOf(first), SALES_FINAL, `${label}: "${SALES_FINAL}" is the heavier part`);
+        assert.equal(first.props.className, "checkout-terms-final", label);
+      }
+      // The phone's copy: right in the checkout's box, after the ✕ and before the art, so it can span
+      // the art's column and the step's; only for the ways whose money moves outside the shop.
+      const boxes = findAll(root.tree, n => typeof n !== "string" && n.type === "div" && String(n.props.className).includes("checkout-buy"));
+      assert.equal(boxes.length, 1, `${label}: the checkout's own box`);
+      const [box] = boxes;
+      const wide = box.children.findIndex(c => isTerms(c) && c.props.className.includes("checkout-terms-wide"));
+      const art = box.children.findIndex(c => typeof c !== "string" && String(c.props.className).includes("checkout-wall"));
+      if (stripe) assert.equal(wide, -1, `${label}: no copy across the width (Stripe's form keeps the whole width already)`);
+      else {
+        assert.ok(art > 0 && wide > 0 && wide < art, `${label}: across the width, over the art and the step`);
+        assert.match(box.props.className, /\bcheckout-side\b/, `${label}: the phone's art-beside-the-step layout, where that copy is the one shown`);
+      }
     }
   });
 });
@@ -1724,7 +1787,7 @@ test("BANK CLEARING, back on fonkiart.com from paying away from it: 'Payment pro
 // another tab; paidAnswers: card-paid's answers, in turn).
 const InvoicePage = await load("pages/InvoicePage.jsx", {
   react: React, "react/jsx-runtime": runtime,
-  "../lib/shopEmail": shopEmail, "../lib/store": store, "../lib/invoiceView": invoiceView,
+  "../lib/shopEmail": shopEmail, "../lib/salesTerms": salesTerms, "../lib/store": store, "../lib/invoiceView": invoiceView,
   "../lib/orderStatus": await import("../src/lib/orderStatus.js"), "../lib/tracking": await import("../src/lib/tracking.js"),
   "../lib/shipAddress": await import("../src/lib/shipAddress.js"), "../lib/invoiceNumber": await import("../src/lib/invoiceNumber.js"),
   "../components/Pic": { default: Pic }, "../components/Shine": { default: Shine }, "../components/StarFall": { default: StarFall }, "../components/CopyButton": { default: function CopyButton() { return null; } },
@@ -1783,6 +1846,40 @@ test("INVOICE: paid, the stars fall and its whole picture is open from the start
     assert.equal(side().props.className.includes("is-open"), paid, `${status}: tapped again`);
     assert.equal(findAll(side(), n => typeof n !== "string" && String(n.props.className || "").split(" ").includes("shine")).length, 2, `${status}: in its frame, in the strip and whole`);
   }
+});
+
+// The invoice page (pay by link) says it before any money moves too (Andy, 2026-12-02: "all sales are
+// final", and his words for a damaged piece): once the order is confirmed, over the ways to pay, and over
+// Stripe's form once it opens in their place. In the banner's own words; "All sales are final." its own
+// heavier line.
+test("INVOICE, ALL SALES ARE FINAL: a confirmed invoice says it, and what to do if a piece arrives damaged, before the ways to pay, and above the card form once it opens", async () => {
+  const { SALES_FINAL, SALES_TERMS } = salesTerms;
+  await quiet(async () => {
+    invoiceWorld();
+    fakeStripeJs();
+    const root = openInvoice(); await settle();
+    assert.deepEqual(rowLabels(root), INV_ROWS, "control: the confirmed invoice offers its ways");
+    let text = screen(root);
+    const at = text.indexOf(SALES_TERMS);
+    assert.ok(at > 0, "said on the invoice");
+    assert.equal(text.indexOf(SALES_TERMS, at + 1), -1, "once");
+    assert.ok(text.indexOf("Send Payment To") > at, "before the ways to pay");
+    const lines = findAll(root.tree, n => typeof n !== "string" && n.props.className === "inv-terms");
+    assert.equal(lines.length, 1, "one line");
+    const [line] = lines;
+    assert.equal(line.type, "p");
+    assert.equal(textOf(line), SALES_TERMS, "Andy's words, exact");
+    assert.equal(line.props.style.fontSize, "var(--inv-text)", "the invoice's own sentence size (17px)");
+    assert.equal(line.props.style.color, "var(--ok)", "the banner's own colour, no new one");
+    const [first] = findAll(line, n => typeof n !== "string" && n.type === "strong");
+    assert.equal(textOf(first), SALES_FINAL, `"${SALES_FINAL}" is the heavier part`);
+    click(payOption(root, "Card or Link")); await settle();
+    click(button(root, "Pay $1,000 by card →")); await settle();
+    text = screen(root);
+    const form = text.indexOf("Your card is handled by Stripe");
+    assert.ok(form > 0, "control: the card form is open");
+    assert.ok(text.indexOf(SALES_TERMS) > 0 && text.indexOf(SALES_TERMS) < form, "still said, above the card form");
+  });
 });
 
 test("INVOICE, REFUSED: Klarna that Stripe won't open for this invoice: its one line under the row, in place of its button: no Try Again; the other ways stay, and card opens as usual", async () => {
@@ -2654,7 +2751,8 @@ test("no browser pop-ups in the checkout, the Cart page or the card payment", ()
 // Admin -> Settings says "Leave blank to hide Venmo (Cash App) as a payment option on checkout and
 // invoices", and the invoice page already did so (src/lib/invoiceView.js). Now the Cart's checkout
 // does too (src/lib/payWays.js cartWays), and no name is ever made up for a way.
-const MADE_UP = /@fonkiart|\$fonkiart/i;
+// A handle, not the shop's email (support@fonkiart.com is in the payment step's words since 2026-12-02).
+const MADE_UP = /@fonkiart(?!\.com)|\$fonkiart/i;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // The Cart's checkout on step 2, the shop's Settings being NO_LINK changed by `settings`.
 async function waysWith(settings) {
@@ -2695,7 +2793,7 @@ test("NO MADE-UP NAME: with the shop's name in Settings, Venmo (and Cash App) is
         assert.deepEqual(rowLabels(root), ["Zelle", label, "Card or Link", "Klarna", "Bank transfer (ACH)"], `${label} "${typed}": its row, alone of the two`);
         await choose(root, label);
         assert.deepEqual(findAll(root.tree, n => n.props.className === "zelle-contact").map(textOf), [name], `${label} "${typed}": the name to send to, exactly`);
-        assert.match(textOf(steps(root)), new RegExp(`^Purchase · Step 3 of 3← Choose another way to paySend via ${label}\\$[\\d,]+${esc(name)}1\\. Open ${label} → Search ${esc(name)}\\n2\\. Send \\$`), `${label} "${typed}": that name, twice`);
+        assert.match(textOf(steps(root)), new RegExp(`^Purchase · Step 3 of 3← Choose another way to pay${esc(salesTerms.SALES_TERMS)}Send via ${label}\\$[\\d,]+${esc(name)}1\\. Open ${label} → Search ${esc(name)}\\n2\\. Send \\$`), `${label} "${typed}": that name, twice`);
         assert.doesNotMatch(screen(root), MADE_UP);
         assert.ok(button(root, "✓ I've Sent the Payment"));
       }

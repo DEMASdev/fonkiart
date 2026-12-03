@@ -382,7 +382,7 @@ test("the reminder's \"Didn't finish paying\": a small, whole picture by each pi
 });
 
 test("the table: every email the server can build is either about its pieces or about none", () => {
-  const helpers = new Set(["ART_SLOT", "adminFrame", "artFor", "artRow", "artThumb", "emailImage", "inquiryTitle", "pickArt", "piecesSlot", "readSlot", "readThumbs", "supabaseTemplate", "thumbSlot", "yours"]);
+  const helpers = new Set(["ART_SLOT", "adminFrame", "artFor", "artRow", "artThumb", "emailImage", "inquiryTitle", "pickArt", "piecesSlot", "readSlot", "readThumbs", "salesTerms", "supabaseTemplate", "thumbSlot", "yours"]);
   const emails = Object.keys(T).filter(k => !helpers.has(k) && !k.endsWith("Subject")).sort();
   // unfinishedCoupon: about its pieces, big (its own test above).
   assert.deepEqual(emails, ["adminReset", "cardPaidShop", "contactBuyer", "contactStore", "couponGift", "customerReset", "inboundUnmatched", "inquiryBuyer",

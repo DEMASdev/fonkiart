@@ -1,4 +1,4 @@
-import { adminFrame, yours } from "./emails.js";
+import { adminFrame, salesTerms, yours } from "./emails.js";
 import { escapeHtml as e } from "./brevo.js";
 import { paidWords } from "./stripe.js";
 
@@ -55,6 +55,7 @@ export function cartReceived(view) {
     yours + p(`Hi ${e(view.name || "there")},`)
     + p(`Thank you! We received your payment of <strong>${amount}</strong> for ${one ? `<strong>${e(view.lines[0].title)}</strong>` : `your ${view.lines.length} pieces`}.`)
     + panel("Receipt", pieces(view) + field("Order reference", e(view.ref)) + field("Amount paid", amount) + field("Paid with", paidWords(view.method).name))
+    + salesTerms
     // Andy's tracking sentence, the same as the paid invoice and its email.
     + p(`We will be sending you a tracking number or delivery updates if shipping is needed.`)
     + footnote, { big: view.lines.map(l => l.title) });

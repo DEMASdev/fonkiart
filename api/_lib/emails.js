@@ -6,6 +6,7 @@ import { codePx } from "../../src/lib/couponCode.js";
 import { MAX_ROWS } from "./reminderRows.js";
 import { statusLook } from "../../src/lib/orderStatus.js";
 import { SHOP_EMAIL } from "../../src/lib/shopEmail.js";
+import { SALES_TERMS } from "../../src/lib/salesTerms.js";
 
 // Every Fonkiart email, built on the server so a visitor can't choose the
 // recipient, subject or markup. Everything a visitor typed is escaped.
@@ -303,6 +304,10 @@ export function couponGift({ code, words, unsubscribe }) {
 // The shop's email for buyers to write to (Andy, 2026-12-02: support@, src/lib/shopEmail.js), whatever address
 // the email is sent from.
 const shopEmail = link(`mailto:${SHOP_EMAIL}`, e(SHOP_EMAIL));
+// After paying, under the order's details: all sales are final, and what to do about a damaged piece
+// (Andy, 2026-12-02; the words the checkout showed before paying, src/lib/salesTerms.js). In the buyer's
+// order email (orderBuyer), their receipt for an invoice (paymentReceived) and for a Cart (cartEmails.js).
+export const salesTerms = small(e(SALES_TERMS));
 
 // applied: the coupon's words ("20% coupon applied", "$300 coupon applied"), or "" (storeOps.js orderReceived).
 export function orderBuyer({ firstName, orderRef, items, total, applied, addr }) {
@@ -314,6 +319,7 @@ export function orderBuyer({ firstName, orderRef, items, total, applied, addr })
   return frame(`Thank you, ${e(firstName)}!`,
     p("Your order has been received. Fonkiart will confirm and reach out about shipping within 24–48 hours.")
     + panel("Order Summary", summary)
+    + salesTerms
     + small(`Questions? Reply to this email and quote your reference number. You can also reach us at ${shopEmail}.`)
     + signoff, { big: items.map(i => i.title) });
 }
@@ -504,6 +510,7 @@ export function paymentReceived({ order, invNum }) {
     yours + p(`Hi ${e(first)},`)
     + p(`Thank you! We received your payment of <strong>${amount}</strong> for <strong>${e(order.item_title)}</strong>.`)
     + panel("Receipt", field("Invoice", e(invNum)) + field("Amount paid", amount) + field("Paid with", paidWords(order.paid_method).name))
+    + salesTerms
     // Andy's tracking sentence, the same as the paid invoice (src/pages/InvoicePage.jsx).
     + p(`We will be sending you a tracking number or delivery updates if shipping is needed.`)
     + footnote, { big: [order.item_title] });

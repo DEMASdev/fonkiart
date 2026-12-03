@@ -1680,6 +1680,12 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .checkout-gallery .zelle-contact { font-size:20px;overflow-wrap:anywhere; }
 .checkout-gallery .zelle-steps { font-size:17px;line-height:1.9;color:var(--quiet);padding-top:14px;border-top:1px solid var(--line); }
 .checkout-gallery .zelle-steps strong { color:var(--ink);font-weight:500; }
+/* The terms before any money moves (CheckoutModal.jsx; Andy, 2026-12-02): the step's own quiet words,
+   the first sentence its own line, a little heavier, the same colour. The copy across a phone's whole
+   width (below, "A phone") is hidden everywhere else. */
+.checkout-gallery .checkout-terms { margin:0 0 20px; }
+.checkout-terms-final { display:block;font-weight:500; }
+.checkout > .checkout-terms-wide { display:none; }
 @media (max-width:899px) {
   /* Several pieces: side by side, each nearly the width of the screen, to swipe. */
   .checkout-wall.is-many .checkout-wall-list { display:grid;grid-auto-flow:column;grid-auto-columns:84%;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 6px;scroll-padding:0 20px;scrollbar-width:none; }
@@ -1728,6 +1734,15 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
   .checkout-side .checkout-q { font-size:24px; }
   .checkout-side .checkout-two { grid-template-columns:minmax(0,1fr); }
   .checkout-side .checkout-coupon-row { flex-wrap:wrap; }
+  /* The terms, for Zelle, Venmo and Cash App: across the whole width, over the art and the step, read
+     before the steps that move the money; beside the art the step's column is ~208px of a 390 phone and
+     took 7 lines for them. White over the thin gold line between the columns; its first lines leave the
+     ✕ its corner; the art and the step under it no longer make room for the ✕. The step's own copy is
+     hidden here (CheckoutModal.jsx draws both, as it does the way back). */
+  .checkout-side > .checkout-terms-wide { display:block;grid-column:1 / -1;margin:0;padding:16px 14px 14px;background:#fff;border-bottom:1px solid var(--line); }
+  .checkout-side > .checkout-terms-wide::before { content:"";float:right;width:50px;height:44px; }
+  .checkout.checkout-side > .checkout-terms-wide ~ .checkout-wall, .checkout.checkout-side > .checkout-terms-wide ~ .checkout-steps { padding-top:20px; }
+  .checkout-side .checkout-steps .checkout-terms { display:none; }
   .checkout-side .checkout-coupon-input { flex:1 1 100%; }
   .checkout-side .pay-row { grid-template-columns:22px minmax(0,1fr);grid-template-areas:"dot label" "dot sub" "dot marks";column-gap:10px;padding:12px 8px; }
   .checkout-side .pay-row-marks { margin-top:6px; }

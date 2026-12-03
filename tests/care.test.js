@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { transformWithOxc } from "vite";
 import * as payWays from "../src/lib/payWays.js";
 import * as shopEmail from "../src/lib/shopEmail.js";
+import * as salesTerms from "../src/lib/salesTerms.js";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -41,7 +42,7 @@ function draw(Component, props) {
   const words = (n = tree) => text(n).replace(/\s+/g, " ").trim();
   return { find, words, press: (label) => { const b = find((n) => n.type === "button" && words(n) === label); assert.equal(b.length, 1, label); b[0].props.onClick(); } };
 }
-const care = async (props = {}) => draw(await component("src/pages/CarePage.jsx", { "../lib/shopEmail": shopEmail }), props);
+const care = async (props = {}) => draw(await component("src/pages/CarePage.jsx", { "../lib/shopEmail": shopEmail, "../lib/salesTerms": salesTerms }), props);
 
 const NAME = "Care & Delivery";
 const DAMAGE = "If your piece arrives damaged, email support@fonkiart.com with photos within 48 hours of delivery and we'll replace it or refund you.";

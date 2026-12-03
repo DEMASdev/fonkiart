@@ -1,5 +1,6 @@
 import { useState, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { SHOP_EMAIL } from "../lib/shopEmail";
+import { SALES_FINAL, DAMAGED } from "../lib/salesTerms";
 import { storeCall } from "../lib/store";
 import { stripeJsReady } from "../lib/stripeJs";
 import { readCardOrder, saveCardOrder, dropCardOrder, matchesCart, cardOrderBody, CARD_FORM_DOWN } from "../lib/cartOrder";
@@ -630,6 +631,20 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   // keeps the phone's whole width, the art above it, as before. Beside the art it would get only
   // 199px of a 375 phone, too tight to trust a payment to. src/index.css ("A phone") draws it.
   const side = !(step === 3 && isStripe(method));
+  // Before any money moves, whichever way (Andy, 2026-12-02: "all sales are final", and his words for a
+  // damaged piece, lib/salesTerms.js), in the step's own quiet words, the first sentence its own line, a
+  // little heavier (src/index.css). Zelle, Venmo and Cash App: the money moves in the buyer's own app while
+  // they follow the steps, so it opens the payment step, above them. Stripe's ways: under the heading,
+  // above its form (its Pay button is inside the form). On a phone, for Zelle, Venmo and Cash App, it is
+  // drawn once more across the whole width, over the art and the step, where the step's narrow column
+  // beside the art took 7 lines (src/index.css, "the terms"): one of the two shown.
+  const termsLine = (wide) => (
+    <p className={wide ? "checkout-terms checkout-terms-wide" : "checkout-terms"} style={{ fontSize:16, lineHeight:1.6, color:"var(--quiet)" }}>
+      <strong className="checkout-terms-final">{SALES_FINAL}</strong>{" "}{DAMAGED}
+    </p>
+  );
+  const sendWay = step === 3 && (method === "zelle" || method === "venmo" || method === "cashapp");
+  const termsWide = sendWay && termsLine(true);
   const sendVia = (name, to, how) => (
     <div className="pay-detail">
       <h2 className="checkout-q">Send via {name}</h2>
@@ -644,6 +659,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     <div className={fullPage ? "checkout-page-bg checkout-gallery-page" : "modal-bg checkout-gallery-bg"} onClick={fullPage ? undefined : onClose}>
       <div ref={box} className={`checkout checkout-buy checkout-gallery${fullPage ? " checkout-fullpage" : ""}${side ? " checkout-side" : ""}`} {...asWindow} onClick={e => e.stopPropagation()}>
         <button className="modal-close checkout-x" aria-label="Close" onClick={onClose}>✕</button>
+        {termsWide}
         {wayBack}
         {wall}
         <div ref={stepsBox} className={`checkout-steps${stepsH ? " is-measured" : ""}`} style={stepsH ? { "--steps-h": `${stepsH}px` } : undefined}>
@@ -709,6 +725,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
 
           {step === 3 && (
             <>
+              {sendWay && termsLine(false)}
               {method === "zelle" && sendVia("Zelle",
                 <><div style={{ fontSize:16, color:"var(--quiet)", marginBottom:5 }}>Send to this {settings.zelleLabel}:</div><div className="zelle-contact">{settings.zelleContact}</div></>,
                 <>1. Open your bank app → Zelle<br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong> to <strong>{settings.zelleContact}</strong><br />3. Memo: write <strong>{memo}</strong> in your Zelle memo/note<br />4. Confirm below — we ship once payment clears ✓</>)}
@@ -719,6 +736,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
                 <div className="zelle-contact">{cashAppHandle}</div>,
                 <>1. Open Cash App → Search <strong>{cashAppHandle}</strong><br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong><br />3. Note: write <strong>{memo}</strong> in the Cash App note<br />4. Confirm below — we ship once payment clears ✓</>)}
               {isStripe(method) && <h2 className="checkout-q">{stripeQ}</h2>}
+              {!sendWay && termsLine(false)}
               {isStripe(method) && pay && (
                 <CardCheckout pay={pay} artworks={items} art={false} onFail={cardFormFailed} onComplete={cardComplete} check={cardCheck} />
               )}

@@ -1,5 +1,6 @@
 import { useState, useEffect, useEffectEvent, useRef } from "react";
 import { SHOP_EMAIL } from "../lib/shopEmail";
+import { SALES_FINAL, DAMAGED } from "../lib/salesTerms";
 import { storeCall } from "../lib/store";
 import { canApprove, paymentOptions, findArtwork, readInvoiceParams, paidCongrats, paidByLabel, BANK_CLEARING } from "../lib/invoiceView";
 import { isPaid, PROCESSING } from "../lib/orderStatus";
@@ -456,6 +457,12 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
       ) : approved ? (<>
         <div className="invoice-approved-banner">
           <p style={{fontFamily:"'Cormorant Garamond',serif",fontSize:29,fontWeight:600,color:"var(--ok)",marginBottom:8,textWrap:"balance"}}>Order Confirmed ✓</p>
+          {/* Before any money moves (Andy, 2026-12-02: "all sales are final", and his words for a damaged
+              piece, src/lib/salesTerms.js): over the ways to pay, and over Stripe's form once it opens in
+              their place, in the banner's own words; the first sentence its own line, a little heavier. */}
+          <p className="inv-terms" style={{fontSize:"var(--inv-text)",color:"var(--ok)",lineHeight:1.6,marginBottom:12}}>
+            <strong style={{display:"block",fontWeight:500}}>{SALES_FINAL}</strong>{" "}{DAMAGED}
+          </p>
           <p style={{fontSize:"var(--inv-text)",color:"var(--ok)",lineHeight:1.6,marginBottom:hasAnyPayment&&!pay?20:0}}>
             {pay ? `Your order is confirmed. Pay ${amountText} by card, right here.`
               : hasAnyPayment

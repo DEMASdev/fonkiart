@@ -172,10 +172,29 @@ test("the steps column on a computer: it stays in view while the art scrolls; ta
   assert.match(modal, /className=\{`checkout-steps\$\{stepsH \? " is-measured" : ""\}`\} style=\{stepsH \? \{ "--steps-h": `\$\{stepsH\}px` \} : undefined\}/, "sticky only once measured, with its height");
 });
 
+// "All sales are final" and Andy's words for a damaged piece (2026-12-02), before the money moves. For
+// Zelle, Venmo and Cash App on a phone: across the whole width, over the art and the step, in 4 lines where
+// the step's narrow column beside the art took 7 (measured at 390 wide). CheckoutModal.jsx draws it twice,
+// one shown, as it does the way back: everywhere else, the copy at the top of the step.
+test("the terms: on a phone across the art's column and the step's, clear of the ✕; the step's own copy everywhere else", () => {
+  const phone = media("(max-width:640px)");
+  assert.match(rule(gallery, ".checkout > .checkout-terms-wide") || "", /display:none;/, "the phone's copy, hidden but on a phone");
+  const wide = rule(phone, ".checkout-side > .checkout-terms-wide") || "";
+  assert.match(wide, /display:block;/, "shown on a phone");
+  assert.match(wide, /grid-column:1 \/ -1;/, "across both columns");
+  assert.match(wide, /background:#fff;/, "white, over the thin gold line between the columns");
+  assert.match(rule(phone, ".checkout-side > .checkout-terms-wide::before") || "", /float:right;width:50px;height:44px;/, "its first lines leave the ✕ its corner");
+  assert.match(phone || "", /\.checkout\.checkout-side > \.checkout-terms-wide ~ \.checkout-wall, \.checkout\.checkout-side > \.checkout-terms-wide ~ \.checkout-steps \{ padding-top:20px; \}/, "the art and the step under it no longer make room for the ✕");
+  assert.match(rule(phone, ".checkout-side .checkout-steps .checkout-terms") || "", /display:none;/, "the step's own copy hidden there");
+  const final = rule(gallery, ".checkout-terms-final") || "";
+  assert.match(final, /display:block;font-weight:500;/, "\"All sales are final.\" its own line, a little heavier");
+  assert.doesNotMatch(final, /color|font-size/, "in the line's own colour and size");
+});
+
 test("the checkout draws the art once, before the steps; three steps, one question each; the card form without its own pictures", () => {
   const modal = read("src/components/CheckoutModal.jsx");
   const view = modal.slice(modal.lastIndexOf("  return ("));
-  assert.match(view, /<button className="modal-close checkout-x"[^>]*>✕<\/button>\s*\{wayBack\}\s*\{wall\}\s*<div ref=\{stepsBox\} className=\{`checkout-steps/, "the ✕, the way back (while a payment is open: tests/wayBack.test.js), the art, then the steps");
+  assert.match(view, /<button className="modal-close checkout-x"[^>]*>✕<\/button>\s*\{termsWide\}\s*\{wayBack\}\s*\{wall\}\s*<div ref=\{stepsBox\} className=\{`checkout-steps/, "the ✕, a phone's copy of the terms across the width (Zelle, Venmo, Cash App: tests/checkout-flow.test.js, ALL SALES ARE FINAL), the way back (while a payment is open: tests/wayBack.test.js), the art, then the steps");
   assert.match(view, /checkout checkout-buy checkout-gallery/);
   for (const [n, q] of [[1, "Where should we send it?"], [2, "How would you like to pay?"]]) {
     assert.ok(view.includes(`{step === ${n} && (`) && view.includes(`<h2 className="checkout-q">${q}</h2>`), `step ${n}: ${q}`);

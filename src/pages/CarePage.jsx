@@ -1,4 +1,5 @@
 import { SHOP_EMAIL } from "../lib/shopEmail";
+import { SALES_FINAL, DAMAGED } from "../lib/salesTerms";
 
 // Care & Delivery (Andy, 2026-12-02: "add something very elegant saying we take care of our customer with
 // lots of care etc etc and use the highest standarts when shipping art etc etc !! DO SOMETHIN EXTRA
@@ -8,9 +9,10 @@ import { SHOP_EMAIL } from "../lib/shopEmail";
 // says the shop does it: insured, tracking numbers, museum-grade, archival, acid-free, white-glove, a
 // delivery time, a certificate, a signature on delivery, crates. And nothing about what shipping costs:
 // the shop pays it and says nothing about it (Andy's ruling). "Ships worldwide" is his ruling too.
-// The damage promise is the one he picked, "110bm", word for word; checkout and the order email carry
-// the same sentence. tests/care.test.js holds all of it.
-const DAMAGE_PROMISE = `If your piece arrives damaged, email ${SHOP_EMAIL} with photos within 48 hours of delivery and we'll replace it or refund you.`;
+// The damage promise is the one he picked, "110bm", word for word, and his "sales are final" with it:
+// both from src/lib/salesTerms.js, the same words the checkout, the invoice page and the order emails
+// use, so they can never drift apart. tests/care.test.js holds all of it.
+const DAMAGE_PROMISE = DAMAGED;
 
 const PARTS = [
   ["I", "Every piece, every collector", "We look over each piece before it leaves our studio, and we look after every order as if the art were going to hang on our own wall. Your first piece or your tenth, you are a collector to us, and we are grateful you are here."],
@@ -45,7 +47,7 @@ export default function CarePage({ setPage }) {
             <div className="care-promise">
               <div className="care-final">
                 <h3>Chosen with care</h3>
-                <p>All sales are final. Take all the time you need to choose, and ask us anything before you buy: we&apos;re happy to help.</p>
+                <p>{SALES_FINAL} Take all the time you need to choose, and ask us anything before you buy: we&apos;re happy to help.</p>
               </div>
               <div className="care-damage">
                 <h3>And if something goes wrong</h3>

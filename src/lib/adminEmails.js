@@ -7,6 +7,7 @@
 
 import { orderTracking, orderTrackingLink, carrierLabel, isPickup } from "./tracking.js";
 import { SHOP_EMAIL } from "./shopEmail.js";
+import { SALES_TERMS } from "./salesTerms.js";
 
 const C = { ink: "#1c1a18", muted: "#9e7fa0", gold: "#b8923f", line: "#e8c97a" };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -63,6 +64,8 @@ function trackingPart(order) {
 // 2026-11-17), with no tracking words in it.
 // paid: Andy's tracking sentence, the same as the paid invoice (src/pages/InvoicePage.jsx), and over it
 // the paid page's congratulations, the same as the card's receipt (api/_lib/emails.js yours).
+// Under it, the terms the checkout and the invoice page said before paying (Andy, 2026-12-02; the words
+// in src/lib/salesTerms.js), the very next line, as the buyer's own receipts have them (api/_lib/emails.js).
 export function statusEmailFor({ status, order, name }) {
   const title = String(order?.item_title ?? "");
   const item = `<strong>${esc(title)}</strong>`;
@@ -77,5 +80,6 @@ export function statusEmailFor({ status, order, name }) {
   };
   if (!Object.hasOwn(msgs, status)) return null;
   const [subject, message] = msgs[status];
-  return { subject, ...statusEmail({ name, message, before: status === "paid" ? YOURS : "", after: tracking }) };
+  const terms = status === "paid" ? small(esc(SALES_TERMS)) : "";
+  return { subject, ...statusEmail({ name, message, before: status === "paid" ? YOURS : "", after: tracking + terms }) };
 }
