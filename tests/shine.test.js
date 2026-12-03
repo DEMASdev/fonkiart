@@ -176,7 +176,7 @@ test("it comes up only for a tap that adds the piece: never for one that is ther
 test("the shop: a piece in the cart shines on its card and in its window; one that isn't, or was sold meanwhile, doesn't", async () => {
   const Stub = () => null;
   const given = { "./Pic": { default: Pic }, "../components/Pic": { default: Pic }, "../components/ArtworkModal": { default: Stub }, "../components/PriceInquiryModal": { default: Stub },
-    "../components/ShopButton": { default: Stub }, "../components/Pagination": { default: Stub }, "../components/Shine": await shine(), "../lib/a11y": await part("src/lib/a11y.js"), react };
+    "../components/ShopButton": { default: Stub }, "../components/Pagination": { default: Stub }, "../components/Shine": await shine(), "../lib/a11y": await part("src/lib/a11y.js"), "../components/EmptyShelf": { default: Stub }, react };
   const items = [PIECE, OTHER, GONE].map((i) => ({ ...i, isNew: true, salePrice: i.price - 10 }));
   globalThis.window = { scrollTo() {} };
   try {

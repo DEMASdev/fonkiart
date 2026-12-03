@@ -2,8 +2,9 @@ import { useState } from "react";
 import ArtworkModal from "../components/ArtworkModal";
 import Pic from "../components/Pic";
 import { keyPress } from "../lib/a11y";
+import EmptyShelf from "../components/EmptyShelf";
 
-export default function SoldPage({ data }) {
+export default function SoldPage({ data, onShop }) {
   const [selected, setSelected] = useState(null);
   const items = data.items.filter(i => i.isSold);
   return (
@@ -15,7 +16,7 @@ export default function SoldPage({ data }) {
       </div>
       <div className="gallery">
         {items.length === 0
-          ? <div className="gallery-empty"><h3>No archived pieces yet</h3><p style={{fontSize:17}}>Mark artworks as "Sold" in the Admin panel.</p></div>
+          ? <EmptyShelf title="Past works will be shown here." action="View the collection" onAction={onShop} />
           : <div className="gallery-grid">
               {items.map(item => (
                 <div key={item.id} className="card" onClick={() => setSelected(item)}>

@@ -5,8 +5,9 @@ import ShopButton from "../components/ShopButton";
 import Pic from "../components/Pic";
 import { Stars } from "../components/Shine";
 import { keyPress } from "../lib/a11y";
+import EmptyShelf from "../components/EmptyShelf";
 
-export default function NewCollectionsPage({ data, addToCart, cart, onCheckout }) {
+export default function NewCollectionsPage({ data, addToCart, cart, onCheckout, onShop }) {
   const [selected, setSelected] = useState(null);
   const [priceInquiry, setPriceInquiry] = useState(null);
   const items = data.items.filter(i => i.isNew);
@@ -21,7 +22,7 @@ export default function NewCollectionsPage({ data, addToCart, cart, onCheckout }
       </div>
       <div className="gallery">
         {items.length === 0
-          ? <div className="gallery-empty"><h3>No new pieces yet</h3><p style={{fontSize:17}}>Mark artworks as "New" in the Admin panel.</p></div>
+          ? <EmptyShelf title="New work is on its way." action="View the collection" onAction={onShop} />
           : <div className="gallery-grid">
               {items.map(item => (
                 <div key={item.id} className={`card${mine(item) ? " is-mine" : ""}`} onClick={() => setSelected(item)}>

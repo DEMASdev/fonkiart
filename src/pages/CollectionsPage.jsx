@@ -1,5 +1,6 @@
 import Pic from "../components/Pic";
-export default function CollectionsPage({ data, goToCategory }) {
+import EmptyShelf from "../components/EmptyShelf";
+export default function CollectionsPage({ data, goToCategory, setPage }) {
   const categories = data.categories || [];
 
   return (
@@ -11,7 +12,7 @@ export default function CollectionsPage({ data, goToCategory }) {
       </div>
       <div className="gallery">
         {categories.length === 0
-          ? <div className="gallery-empty"><h3>No collections yet</h3><p style={{fontSize:17}}>Add categories in the Admin panel.</p></div>
+          ? <EmptyShelf title="New collections are on their way." action="View the collection" onAction={() => setPage("catalog")} />
           : <div className="gallery-grid">
               {categories.map(cat => {
                 const preview = data.items.find(i => i.category === cat && i.image);

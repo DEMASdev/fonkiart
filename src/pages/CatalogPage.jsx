@@ -6,8 +6,19 @@ import ShopButton from "../components/ShopButton";
 import Pic from "../components/Pic";
 import { Stars } from "../components/Shine";
 import { keyPress } from "../lib/a11y";
+import EmptyShelf from "../components/EmptyShelf";
 
-export default function CatalogPage({ data, addToCart, cart, onCheckout, initialCategory }) {
+// An empty collection speaks to buyers, never to Aliana (EmptyShelf.jsx). Art Prints: the shop sells prints
+// of her work, they just aren't on the website yet (Andy, 2026-12-03), so its empty page says how to ask.
+const PRINTS = /\bprints?\b/i;
+const PRINTS_EMPTY = {
+  title: "Fine art prints, on request",
+  line: "Fine art prints of Aliana's work are available on request. Tell us which piece you love, and we will be glad to help.",
+  action: "Request a print",
+};
+const COLLECTION_EMPTY = { title: "New work for this collection is on its way.", action: "Contact us" };
+
+export default function CatalogPage({ data, addToCart, cart, onCheckout, initialCategory, onContact }) {
   const [cat, setCat] = useState(initialCategory || "All");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("default");
@@ -58,10 +69,12 @@ export default function CatalogPage({ data, addToCart, cart, onCheckout, initial
       </div>
       <div className="gallery">
         {paginated.length === 0
-          ? <div className="gallery-empty">
-              <h3>{search ? "No results found" : "No works in this collection yet"}</h3>
-              <p style={{ fontSize:17 }}>{search ? `No artworks match "${search}"` : "Add pieces via the Admin panel."}</p>
-            </div>
+          ? search
+            ? <div className="gallery-empty">
+                <h3>No results found</h3>
+                <p style={{ fontSize:17 }}>{`No artworks match "${search}"`}</p>
+              </div>
+            : <EmptyShelf {...(PRINTS.test(cat) ? PRINTS_EMPTY : COLLECTION_EMPTY)} onAction={onContact} />
           : <div className="gallery-grid">
               {paginated.map(item => (
                 <div key={item.id} className={`card${mine(item) ? " is-mine" : ""}`} onClick={() => setSelected(item)}>
