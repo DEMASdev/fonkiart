@@ -32,15 +32,16 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
 
   const toggleNav = (id) => setNavVis(prev => ({ ...prev, [id]: prev[id] === false ? true : false }));
 
+  // A save that didn't work stays on the screen, right above the Save button, until her next save or
+  // until she closes it: it used to vanish after 5 seconds, so she could look up and miss it.
   const save = async () => {
-    setErr("");
+    setErr(""); setOk(false);
     try {
       await updateData({ settings: { ...s, navVisible: navVis }, categories: cats });
       setOk(true); setTimeout(() => setOk(false), 3000);
     } catch (e) {
       console.error("Settings save:", e);
       setErr(e?.message === SETTINGS_UNREAD ? SETTINGS_UNREAD : "Error saving settings. Please try again.");
-      if (e?.message !== SETTINGS_UNREAD) setTimeout(() => setErr(""), 5000);
     }
   };
 
@@ -48,7 +49,6 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
     <div>
       <h2>Settings</h2>
       {ok && <div className="ok-msg">✓ Settings saved.</div>}
-      {err && <div className="err" style={{marginBottom:12}}>{err}</div>}
 
       <div className="fld" style={{ maxWidth: 320, marginBottom: 18 }}>
         <label>Section</label>
@@ -155,6 +155,12 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
         </div>
       )}
 
+      {err && (
+        <div className="art-note is-failed set-err">
+          <p className="admin-ask-err" role="alert">{err}</p>
+          <button type="button" className="art-undo" onClick={() => setErr("")}>Close</button>
+        </div>
+      )}
       <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>
     </div>
   );

@@ -1270,6 +1270,7 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .art-note { display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;background:#fff;border:1px solid var(--ok-line);border-left:4px solid var(--ok);font-size:16px;line-height:1.5;color:#5b4a5c; }
 .art-note p { margin:0;flex:1 1 240px; }
 .art-note.is-failed { border-color:#e8c0bd;border-left-color:#c0392b; }
+.set-err { margin-bottom:14px; } /* Settings: a save that didn't work, held above Save All Settings until she saves again or closes it */
 .art-undo { min-height:44px;padding:8px 22px;border:2px solid var(--ok);border-radius:999px;background:#fff;color:var(--ok);font:inherit;font-size:16px;font-weight:600;cursor:pointer; }
 .art-undo:hover { background:var(--ok);color:#fff; }
 /* The Add / Edit form (src/admin/ItemForm.jsx): its Save bar sticks to the bottom of the screen while the
