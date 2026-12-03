@@ -1,4 +1,5 @@
 import { Gift, MessageCircle, Palette, ShoppingBag, Smartphone, UserRound } from "lucide-react";
+import { SHOP_EMAIL } from "../lib/shopEmail";
 
 // Privacy (Andy, 2026-11-23, "3bc yes"): one page in plain words, linked at the bottom of the site:
 // who we are, what the shop keeps, why, and how to ask it to erase it. He and Aliana read it before it
@@ -18,8 +19,9 @@ import { Gift, MessageCircle, Palette, ShoppingBag, Smartphone, UserRound } from
 // promised as scrambled. Buyers outside the US get a way to ask for what their own law gives them.
 // Brevo may note a link pressed, not only an email opened (MEASURED: a real shop email's link went
 // through Brevo's click tracking).
+// 2026-12-02 (Andy chose the one email buyers see everywhere, lib/shopEmail.js has his words): "who we are"
+// gives it, no longer Settings' "Zelle Email or Phone", which is only for paying by Zelle.
 const UPDATED = "December 2, 2026";
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const KEPT = [
   [Palette, "When you buy", "Your name, email, phone and address, the art, and how you chose to pay. We keep it once you go on to pay, finished or not, so we can send your art and help you. If you don't finish paying, we may email you a coupon for it."],
@@ -44,9 +46,7 @@ const MORE = [
   ["When this page changes", "The date below changes too, and a big change gets a note at the top of this page."],
 ];
 
-export default function PrivacyPage({ setPage, email }) {
-  // The shop's Contact email comes from Settings' "Zelle Email or Phone": a phone there must never become a mail link.
-  const mail = EMAIL.test(String(email || "").trim()) ? String(email).trim() : null;
+export default function PrivacyPage({ setPage }) {
   return (
     <div>
       <div className="page-hero">
@@ -59,9 +59,7 @@ export default function PrivacyPage({ setPage, email }) {
           <h2>Who we are</h2>
           <p>
             Fonkiart is the art studio of Aliana Fonseca in Isla Morada, in the Florida Keys, USA.
-            {mail
-              ? <> For anything about your details, write to <a href={`mailto:${mail}`}>{mail}</a> or use the button at the end of this page.</>
-              : <> For anything about your details, use the button at the end of this page.</>}
+            {" "}For anything about your details, write to <a href={`mailto:${SHOP_EMAIL}`}>{SHOP_EMAIL}</a> or use the button at the end of this page.
           </p>
         </section>
         <h2>What we keep, and why</h2>

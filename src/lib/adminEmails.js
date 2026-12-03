@@ -6,19 +6,21 @@
 // here: the server builds it and sends it (api/_lib/leadsCoupon.js), with its Unsubscribe link.
 
 import { orderTracking, orderTrackingLink, carrierLabel, isPickup } from "./tracking.js";
+import { SHOP_EMAIL } from "./shopEmail.js";
 
 const C = { ink: "#1c1a18", muted: "#9e7fa0", gold: "#b8923f", line: "#e8c97a" };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => Number(n || 0).toLocaleString("en-US");
 const small = (html) => `<p style="margin:0 0 12px;font-size:16px;line-height:1.7;color:${C.muted};">${html}</p>`;
-const contact = (sender) => `<a href="mailto:${esc(sender)}" style="color:${C.gold};">${esc(sender)}</a>`;
+// The shop's email for the buyer to write to (lib/shopEmail.js), not the address the email is sent from.
+const contact = () => `<a href="mailto:${esc(SHOP_EMAIL)}" style="color:${C.gold};">${esc(SHOP_EMAIL)}</a>`;
 const button = (href, label) => `<p style="text-align:center;margin:8px 0 24px;"><a href="${esc(href)}" style="display:inline-block;background:${C.gold};color:#ffffff;padding:14px 30px;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;letter-spacing:.14em;text-transform:uppercase;">${label}</a></p>`;
 
 export { esc };
 
 const YOURS = `<p style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:24px;line-height:1.3;color:${C.ink};">Congratulations,<br>you made it yours!</p>`;
 
-export function invoiceEmail({ invNum, invDate, firstName, itemTitle, notes, dueDate, amount, link, sender }) {
+export function invoiceEmail({ invNum, invDate, firstName, itemTitle, notes, dueDate, amount, link }) {
   const row = (label, value, size = 16) => `<tr><td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:${C.muted};">${label}</td><td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:${size}px;color:${C.ink};text-align:right;">${value}</td></tr>`;
   const content = `<p style="margin:0 0 18px;font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:${C.muted};">Invoice ${esc(invNum)} · ${esc(invDate)}</p>`
     + `<p style="margin:0 0 8px;">Hi ${esc(firstName)},</p>`
@@ -30,16 +32,16 @@ export function invoiceEmail({ invNum, invDate, firstName, itemTitle, notes, due
     + `<tr><td style="padding:14px 0 0;font-size:17px;font-weight:bold;color:${C.ink};">Total Due</td><td style="padding:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:25px;font-weight:bold;color:${C.gold};text-align:right;">$${money(amount)}</td></tr></table>`
     + small("You pay after you confirm. The ways to pay show on the invoice page.")
     + button(link, "Review &amp; Confirm →")
-    + small(`Questions? Reply to this email or contact us at ${contact(sender)}.`);
+    + small(`Questions? Reply to this email or contact us at ${contact()}.`);
   return { heading: "Your invoice", content };
 }
 
 // `message` is the admin's own sentence; escape anything customer-made in it before passing it in.
 // `before` and `after` (optional) are more of the email, already built here, over and under the message.
-export function statusEmail({ name, message, sender, before = "", after = "" }) {
+export function statusEmail({ name, message, before = "", after = "" }) {
   return {
     heading: `Hi ${esc(name)}!`,
-    content: before + `<p style="margin:0 0 16px;">${message}</p>` + after + small(`Questions? Contact us at ${contact(sender)}.`) + small("— Fonkiart"),
+    content: before + `<p style="margin:0 0 16px;">${message}</p>` + after + small(`Questions? Contact us at ${contact()}.`) + small("— Fonkiart"),
   };
 }
 
@@ -61,7 +63,7 @@ function trackingPart(order) {
 // 2026-11-17), with no tracking words in it.
 // paid: Andy's tracking sentence, the same as the paid invoice (src/pages/InvoicePage.jsx), and over it
 // the paid page's congratulations, the same as the card's receipt (api/_lib/emails.js yours).
-export function statusEmailFor({ status, order, name, sender }) {
+export function statusEmailFor({ status, order, name }) {
   const title = String(order?.item_title ?? "");
   const item = `<strong>${esc(title)}</strong>`;
   const tracking = status === "shipped" || status === "delivered" ? trackingPart(order) : "";
@@ -75,5 +77,5 @@ export function statusEmailFor({ status, order, name, sender }) {
   };
   if (!Object.hasOwn(msgs, status)) return null;
   const [subject, message] = msgs[status];
-  return { subject, ...statusEmail({ name, message, sender, before: status === "paid" ? YOURS : "", after: tracking }) };
+  return { subject, ...statusEmail({ name, message, before: status === "paid" ? YOURS : "", after: tracking }) };
 }

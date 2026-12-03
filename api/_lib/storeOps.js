@@ -168,7 +168,7 @@ export async function opRequest(db, body, mail) {
     const email = emailField(body.email);
     const message = text(body.message, 5000, "message", { required: true });
     await toShop(db, mail, "contact", { name, email, message }, { subject: "Contact Form Request", htmlContent: T.contactStore({ name, email, message }), replyTo: email });
-    await Promise.allSettled([mail.send({ to: email, subject: "We received your message — Fonkiart", htmlContent: T.contactBuyer({ name, message, sender: mail.sender }) })]);
+    await Promise.allSettled([mail.send({ to: email, subject: "We received your message — Fonkiart", htmlContent: T.contactBuyer({ name, message }) })]);
     return { ok: true };
   }
   if (body.kind === "inquiry") {
@@ -182,7 +182,7 @@ export async function opRequest(db, body, mail) {
     await toShop(db, mail, "inquiry",
       { name, email, message: `Price inquiry for "${art.title}"${message ? ` — ${message}` : ""}. Phone: ${phone || "not provided"}.` },
       { subject: `Enquiry about ${art.title}`, htmlContent: T.inquiryStore({ art, name, email, phone, message }) });
-    await Promise.allSettled([mail.send({ to: email, subject: `Your inquiry — ${art.title} · Fonkiart`, htmlContent: T.inquiryBuyer({ name, artTitle: art.title, sender: mail.sender }) })]);
+    await Promise.allSettled([mail.send({ to: email, subject: `Your inquiry — ${art.title} · Fonkiart`, htmlContent: T.inquiryBuyer({ name, artTitle: art.title }) })]);
     return { ok: true };
   }
   if (body.kind === "commission") {
@@ -263,7 +263,7 @@ export function orderReceived(mail, { firstName, orderRef, items, total, applied
   const itemsLabel = items.length === 1 ? items[0].title : `${items.length} items`;
   return [
     mail.send({ to: email, subject: `Order Received — ${itemsLabel} · Fonkiart`,
-      htmlContent: T.orderBuyer({ firstName, orderRef, items, total, applied, addr, sender: mail.sender }) }),
+      htmlContent: T.orderBuyer({ firstName, orderRef, items, total, applied, addr }) }),
     mail.send({ to: mail.sender, subject: `🎨 New Order ${orderRef}: ${itemsLabel} — ${fullName}`,
       htmlContent: T.orderStore({ orderRef, items, total, applied, fullName, email, phone, addr, saveFailed, flags }) }),
   ];

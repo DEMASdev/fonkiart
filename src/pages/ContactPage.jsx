@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Mail, Heart } from "lucide-react";
 import { storeCall } from "../lib/store";
+import { SHOP_EMAIL } from "../lib/shopEmail";
 
-export default function ContactPage({ data }) {
+// The shop's email is support@ (lib/shopEmail.js), never Settings' Zelle payee (Andy, 2026-12-02).
+export default function ContactPage() {
   const [form, setForm] = useState({ name:"", email:"", message:"" });
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -34,7 +36,7 @@ export default function ContactPage({ data }) {
         <div className="contact-info">
           <h2>We'd love to hear from you</h2>
           <p>Whether you're interested in purchasing a piece, placing a special order, or just want to say hello — Fonkiart is always happy to connect.</p>
-          <div className="contact-detail"><Mail size={19} />{data.settings.zelleContact}</div>
+          <div className="contact-detail"><Mail size={19} />{SHOP_EMAIL}</div>
           <div className="contact-detail"><Heart size={19} />Open to commissions & collaborations</div>
         </div>
         <div className="contact-form-box">

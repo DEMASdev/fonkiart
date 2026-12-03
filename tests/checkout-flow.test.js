@@ -37,6 +37,7 @@ import { transformWithOxc } from "vite";
 import * as cartOrder from "../src/lib/cartOrder.js";
 import * as couponSize from "../src/lib/couponSize.js";
 import * as invoiceView from "../src/lib/invoiceView.js";
+import * as shopEmail from "../src/lib/shopEmail.js";
 import { CARD_FORM_DOWN } from "../api/_lib/cartCheckout.js";
 
 // ── a small stand-in for React ──────────────────────────────
@@ -425,7 +426,7 @@ const backInside = await import("../src/lib/backInside.js");
 const CardCheckout = await load("components/CardCheckout.jsx", { react: React, "react/jsx-runtime": runtime, "./PayArt": { default: PayArt }, "./WayBack": { default: WayBack } });
 const CheckoutModal = await load("components/CheckoutModal.jsx", {
   react: React, "react/jsx-runtime": runtime,
-  "../lib/supabase": { BREVO_SENDER: "shop@example.com" },
+  "../lib/shopEmail": shopEmail,
   "../lib/store": store, "../lib/stripeJs": stripeJs, "../lib/cartOrder": cartOrder, "../lib/couponSize": couponSize,
   "./CardCheckout": { default: CardCheckout }, "./PaidThanks": { default: PaidThanks }, "./Pic": { default: Pic },
   "./OwnArt": { default: OwnArt }, "./Shine": { default: Shine },
@@ -628,7 +629,7 @@ test("Cart page: if the order can't be saved, there's no thank-you, the cart is 
       assert.equal(kept(), null, `${method}: nothing kept to pay again`);
       // Zelle: said after "I've Sent the Payment", with the way to reach the shop. Card: before paying.
       // Neither says an order number: an order that wasn't saved has none.
-      assert.deepEqual(alerts(root).map(textOf), [pay ? "We couldn't save your order just now. Please tap the button again in a moment, or email shop@example.com and we'll finish it for you." : NOT_NOW], method);
+      assert.deepEqual(alerts(root).map(textOf), [pay ? "We couldn't save your order just now. Please tap the button again in a moment, or email support@fonkiart.com and we'll finish it for you." : NOT_NOW], method);
       assert.doesNotMatch(screen(root), /FA-\d/, method);
       if (!pay) assert.doesNotMatch(screen(root), NOT_BEFORE, "card: no order number before paying");
     }
@@ -1052,7 +1053,7 @@ test("paying a saved card order another way: paid by card after all: the paid th
     click(button(away.root, "Checkout →")); await settle();
     await choose(away.root, "Zelle");
     click(button(away.root, "✓ I've Sent the Payment")); await settle();
-    assert.deepEqual(alerts(away.root).map(textOf), ["We couldn't record that just now. Your order FA-1739 is saved: please try again in a moment, or email shop@example.com with your order number."]);
+    assert.deepEqual(alerts(away.root).map(textOf), ["We couldn't record that just now. Your order FA-1739 is saved: please try again in a moment, or email support@fonkiart.com with your order number."]);
     assert.deepEqual([kept().ref, away.log.cart.length, server.world.emails], ["FA-1739", 2, 0]);
     assert.doesNotMatch(screen(away.root), /Thank you/);
     server.world.other = null;
@@ -1720,7 +1721,7 @@ test("BANK CLEARING, back on fonkiart.com from paying away from it: 'Payment pro
 // another tab; paidAnswers: card-paid's answers, in turn).
 const InvoicePage = await load("pages/InvoicePage.jsx", {
   react: React, "react/jsx-runtime": runtime,
-  "../lib/supabase": { BREVO_SENDER: "shop@example.com" }, "../lib/store": store, "../lib/invoiceView": invoiceView,
+  "../lib/shopEmail": shopEmail, "../lib/store": store, "../lib/invoiceView": invoiceView,
   "../lib/orderStatus": await import("../src/lib/orderStatus.js"), "../lib/tracking": await import("../src/lib/tracking.js"),
   "../lib/shipAddress": await import("../src/lib/shipAddress.js"), "../lib/invoiceNumber": await import("../src/lib/invoiceNumber.js"),
   "../components/Pic": { default: Pic }, "../components/Shine": { default: Shine }, "../components/StarFall": { default: StarFall }, "../components/CopyButton": { default: function CopyButton() { return null; } },

@@ -5,6 +5,7 @@ import { cartsLink, unfinishedLink } from "../../src/lib/adminLink.js";
 import { codePx } from "../../src/lib/couponCode.js";
 import { MAX_ROWS } from "./reminderRows.js";
 import { statusLook } from "../../src/lib/orderStatus.js";
+import { SHOP_EMAIL } from "../../src/lib/shopEmail.js";
 
 // Every Fonkiart email, built on the server so a visitor can't choose the
 // recipient, subject or markup. Everything a visitor typed is escaped.
@@ -299,8 +300,12 @@ export function couponGift({ code, words, unsubscribe }) {
     + signoff, undefined, unsubscribeLine(unsubscribe));
 }
 
+// The shop's email for buyers to write to (Andy, 2026-12-02: support@, src/lib/shopEmail.js), whatever address
+// the email is sent from.
+const shopEmail = link(`mailto:${SHOP_EMAIL}`, e(SHOP_EMAIL));
+
 // applied: the coupon's words ("20% coupon applied", "$300 coupon applied"), or "" (storeOps.js orderReceived).
-export function orderBuyer({ firstName, orderRef, items, total, applied, addr, sender }) {
+export function orderBuyer({ firstName, orderRef, items, total, applied, addr }) {
   const rows = items.map(i => `<p style="margin:0 0 4px;font-size:19px;">${e(i.title)}${i.amount ? ` — $${money(i.amount)}` : ""}</p>`).join("");
   const summary = (orderRef ? `<p style="margin:0 0 8px;font-size:16px;color:${C.muted};">Reference: <strong style="font-family:monospace;letter-spacing:.05em;color:${C.ink};">${e(orderRef)}</strong></p>` : "")
     + rows
@@ -309,22 +314,22 @@ export function orderBuyer({ firstName, orderRef, items, total, applied, addr, s
   return frame(`Thank you, ${e(firstName)}!`,
     p("Your order has been received. Fonkiart will confirm and reach out about shipping within 24–48 hours.")
     + panel("Order Summary", summary)
-    + small(`Questions? Reply to this email and quote your reference number. You can also reach us at ${link(`mailto:${sender}`, e(sender))}.`)
+    + small(`Questions? Reply to this email and quote your reference number. You can also reach us at ${shopEmail}.`)
     + signoff, { big: items.map(i => i.title) });
 }
 
-export function inquiryBuyer({ name, artTitle, sender }) {
+export function inquiryBuyer({ name, artTitle }) {
   return frame(`Thank you, ${e(firstWord(name))}!`,
     p(`We received your inquiry about <strong>${e(artTitle)}</strong> and will get back to you shortly with pricing and availability.`)
-    + small(`Questions? Contact us at ${link(`mailto:${sender}`, e(sender))}.`)
+    + small(`Questions? Contact us at ${shopEmail}.`)
     + signoff, [artTitle]);
 }
 
-export function contactBuyer({ name, message, sender }) {
+export function contactBuyer({ name, message }) {
   return frame(`Thank you, ${e(firstWord(name))}!`,
     p("We received your message and will get back to you within 24–48 hours.")
     + panel("Your message", `<p style="margin:0;font-size:17px;">${multiline(message)}</p>`)
-    + small(`Questions? Reply to this email or reach us at ${link(`mailto:${sender}`, e(sender))}.`)
+    + small(`Questions? Reply to this email or reach us at ${shopEmail}.`)
     + signoff);
 }
 

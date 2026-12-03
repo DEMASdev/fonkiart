@@ -16,6 +16,7 @@ import { transformWithOxc } from "vite";
 import { CART_DAYS } from "../api/_lib/cartMemory.js";
 import { unsubscribeLink } from "../src/lib/unsubscribeLink.js";
 import * as payWays from "../src/lib/payWays.js";
+import * as shopEmail from "../src/lib/shopEmail.js";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -43,7 +44,7 @@ function draw(Component, props) {
   return { find, words, press: (label) => { const b = find((n) => n.type === "button" && words(n) === label); assert.equal(b.length, 1, label); b[0].props.onClick(); } };
 }
 const icons = new Proxy({}, { get: (_, k) => () => jsx("svg", { "data-icon": String(k) }) });
-const privacy = async (props = {}) => draw(await component("src/pages/PrivacyPage.jsx", { "lucide-react": icons }), props);
+const privacy = async (props = {}) => draw(await component("src/pages/PrivacyPage.jsx", { "lucide-react": icons, "../lib/shopEmail": shopEmail }), props);
 
 // ── 1. the page ─────────────────────────────────────────────────
 
@@ -80,8 +81,9 @@ test("the bottom of the site: Privacy, beside Track my order", async () => {
 test("the site: the link opens the page, it has its own title, and a reload stays on it", () => {
   const app = read("src/App.jsx");
   assert.match(app, /onPrivacy=\{\(\) => goToPage\("privacy"\)\}/);
-  assert.match(app, /\{page === "privacy"\s+&& <PrivacyPage setPage=\{goToPage\} email=\{mergedData\.settings\?\.zelleContact\} \/>\}/);
-  assert.match(read("src/pages/ContactPage.jsx"), /\{data\.settings\.zelleContact\}/, "the same email the Contact page shows");
+  // The shop's email, written once (src/lib/shopEmail.js), never Settings' Zelle field (Andy, 2026-12-02).
+  assert.match(app, /\{page === "privacy"\s+&& <PrivacyPage setPage=\{goToPage\} \/>\}/);
+  assert.match(read("src/pages/ContactPage.jsx"), /<Mail size=\{19\} \/>\{SHOP_EMAIL\}<\/div>/, "the same email the Contact page shows");
   assert.match(app, /<CookieBanner onPrivacy=\{\(\) => goToPage\("privacy"\)\} \/>/, "the cookie strip leads here");
   assert.match(app, /privacy:"Privacy — Fonkiart"/);
   assert.match(app, /page === "privacy" \? \{ label: "Privacy", Icon: Lock \}/);
@@ -95,20 +97,20 @@ test("the page's words are 16px or more", () => {
   for (const tag of ["p", "h2", "h3"]) assert.ok(css.some((l) => l.startsWith(`.privacy ${tag} {`) && /font-size:/.test(l)), tag);
 });
 
-test("who we are, and how to reach us: with the shop's email, and without one", async () => {
-  const p = await privacy({ email: "shop@example.com" });
-  const [who] = p.find((n) => n.type === "section" && n.props.className === "privacy-who");
-  assert.match(p.words(who), /^Who we are Fonkiart is the art studio of Aliana Fonseca in Isla Morada, in the Florida Keys, USA\. For anything about your details, write to shop@example\.com or use the button at the end of this page\.$/);
-  assert.deepEqual(p.find((n) => n.type === "a").map((a) => a.props.href), ["mailto:shop@example.com"]);
-  const none = await privacy({});
-  assert.doesNotMatch(none.words(), /write to (undefined|null)/);
-  assert.match(none.words(), /For anything about your details, use the button at the end of this page\./);
-  // Settings' field is "Zelle Email or Phone": a phone there must not become a mail link (2026-12-02).
-  const phone = await privacy({ email: "305-555-0100" });
-  assert.deepEqual(phone.find((n) => n.type === "a"), [], "no mail link to a phone number");
-  assert.doesNotMatch(phone.words(), /305-555-0100/);
-  assert.match(phone.words(), /For anything about your details, use the button at the end of this page\./);
+test("who we are, and how to reach us: support@fonkiart.com, whatever Settings' Zelle field holds", async () => {
+  // Andy, 2026-12-02: "support@fonkiart.com which should go to fonkiart@gmail.com !". Settings' field is
+  // "Zelle Email or Phone", for paying by Zelle only: a phone, nothing, or Zelle's own email there changes
+  // nothing here, and is never shown or made a mail link.
   assert.match(read("src/admin/SettingsForm.jsx"), /<label>Zelle Email or Phone<\/label><input value=\{s\.zelleContact\}/, "why: the field can hold a phone");
+  assert.match(read("src/pages/PrivacyPage.jsx"), /^export default function PrivacyPage\(\{ setPage \}\) \{$/m, "the page is given no email");
+  assert.doesNotMatch(read("src/pages/PrivacyPage.jsx"), /zelleContact/);
+  for (const zelle of ["305-555-0100", "", undefined, "zelle-payee@example.com"]) {
+    const p = await privacy({ email: zelle, settings: { zelleContact: zelle } });
+    const [who] = p.find((n) => n.type === "section" && n.props.className === "privacy-who");
+    assert.match(p.words(who), /^Who we are Fonkiart is the art studio of Aliana Fonseca in Isla Morada, in the Florida Keys, USA\. For anything about your details, write to support@fonkiart\.com or use the button at the end of this page\.$/, String(zelle));
+    assert.deepEqual(p.find((n) => n.type === "a").map((a) => a.props.href), ["mailto:support@fonkiart.com"], "one mail link, to the shop");
+    assert.doesNotMatch(p.words(), /305-555-0100|zelle-payee|undefined|null/);
+  }
   assert.match(read("index.html"), /by Aliana Fonseca, an artist in Isla Morada, Florida Keys/, "the site says the same about itself");
 });
 

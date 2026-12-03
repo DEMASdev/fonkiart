@@ -6,11 +6,14 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { transformWithOxc } from "vite";
 import { opRequest } from "../api/_lib/storeOps.js";
+import * as shopEmail from "../src/lib/shopEmail.js";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
 const FORM = { kind: "contact", name: "Ana Test", email: "ana@example.com", message: "Please erase what you keep about me." };
 const SHOP = "shop@example.com";
+// Settings' "Zelle Email or Phone", holding a phone: the page must never show it (2026-12-02).
+const ZELLE_PHONE = "305-555-0100";
 
 async function logsOf(fn) {
   const said = [], keep = { log: console.log, warn: console.warn, error: console.error };
@@ -68,14 +71,14 @@ const jsx = (type, props) => ({ type, props: props || {} });
 async function page(storeCall) {
   const file = "src/pages/ContactPage.jsx";
   assert.ok(existsSync(new URL(file, root)));
-  globalThis.__contactTest = { react: React, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: FRAGMENT }, "lucide-react": { Mail: "svg", Heart: "svg" }, "../lib/store": { storeCall } };
+  globalThis.__contactTest = { react: React, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: FRAGMENT }, "lucide-react": { Mail: "svg", Heart: "svg" }, "../lib/store": { storeCall }, "../lib/shopEmail": shopEmail };
   const { code } = await transformWithOxc(read(file), file, { lang: "jsx", jsx: { runtime: "automatic" } });
   const body = code.replace(/^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";?[ \t]*$/gm, (line, names, from) => `const {${names.replace(/\s+as\s+/g, ": ")}} = globalThis.__contactTest[${JSON.stringify(from)}];`);
   assert.doesNotMatch(body, /^import /m);
   const Page = (await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(`${body}\n// ${Math.random()}`)}`)).default;
   const d = { hooks: [], at: 0, tree: null };
   const flat = (n) => n == null || typeof n === "boolean" ? [] : Array.isArray(n) ? n.flatMap(flat) : typeof n === "object" ? (n.type === FRAGMENT ? flat(n.props.children) : [{ type: n.type, props: n.props, children: flat(n.props.children) }]) : [String(n)];
-  d.draw = () => { const outer = drawing; drawing = d; d.at = 0; try { d.tree = { type: "#", props: {}, children: flat(Page({ data: { settings: { zelleContact: SHOP } } })) }; } finally { drawing = outer; } };
+  d.draw = () => { const outer = drawing; drawing = d; d.at = 0; try { d.tree = { type: "#", props: {}, children: flat(Page({ data: { settings: { zelleContact: ZELLE_PHONE } } })) }; } finally { drawing = outer; } };
   d.draw();
   const find = (want, n = d.tree) => typeof n === "string" ? [] : [...(want(n) ? [n] : []), ...n.children.flatMap((x) => find(want, x))];
   const text = (n = d.tree) => typeof n === "string" ? n : n.children.map((x) => text(x)).join(" ");
@@ -107,4 +110,11 @@ test("the page: it didn't go through, so it says so and keeps what they wrote; t
   up = true;
   await logsOf(() => p.send());
   assert.match(p.text(), /Message sent!/);
+});
+
+test("the page: the shop's email is support@fonkiart.com, never Settings' Zelle field", async () => {
+  // Andy, 2026-12-02: "support@fonkiart.com which should go to fonkiart@gmail.com !"
+  const p = await page(async () => ({ ok: true }));
+  assert.match(p.text(), /happy to connect\. support@fonkiart\.com Open to commissions/);
+  assert.doesNotMatch(p.text(), new RegExp(ZELLE_PHONE), "the Zelle payee is for paying by Zelle only");
 });

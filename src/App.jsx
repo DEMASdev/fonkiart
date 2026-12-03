@@ -445,11 +445,11 @@ export default function App() {
         {page === "special"  && <SpecialOrdersPage setPage={goToPage} />}
         {page === "auctions" && <AuctionsPage />}
         {page === "partners" && <PartnersPage setPage={goToPage} />}
-        {page === "contact"  && <ContactPage data={mergedData} />}
+        {page === "contact"  && <ContactPage />}
         {page === "new"      && <NewCollectionsPage data={mergedData} addToCart={addToCart} cart={cart} onCheckout={goCheckout} />}
         {page === "specials" && <SpecialsPage data={mergedData} addToCart={addToCart} cart={cart} onCheckout={goCheckout} />}
         {page === "about"    && <AboutPage />}
-        {page === "privacy"  && <PrivacyPage setPage={goToPage} email={mergedData.settings?.zelleContact} />}
+        {page === "privacy"  && <PrivacyPage setPage={goToPage} />}
         {page === "archive"  && <SoldPage data={mergedData} />}
         {page === "children" && <ChildrenPage setPage={goToPage} />}
         {page === "conversation" && threadToken && <ThreadPage token={threadToken} embedded artworks={mergedData.items} />}

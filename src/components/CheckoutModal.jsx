@@ -1,5 +1,5 @@
 import { useState, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
-import { BREVO_SENDER } from "../lib/supabase";
+import { SHOP_EMAIL } from "../lib/shopEmail";
 import { storeCall } from "../lib/store";
 import { stripeJsReady } from "../lib/stripeJs";
 import { readCardOrder, saveCardOrder, dropCardOrder, matchesCart, cardOrderBody, CARD_FORM_DOWN } from "../lib/cartOrder";
@@ -288,7 +288,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     try {
       if (!was) {
         if (await saveOrder()) finish();
-        else if (!mine.left) setCheckoutError(`We couldn't save your order just now. Please tap the button again in a moment, or email ${BREVO_SENDER || "us"} and we'll finish it for you.`);
+        else if (!mine.left) setCheckoutError(`We couldn't save your order just now. Please tap the button again in a moment, or email ${SHOP_EMAIL} and we'll finish it for you.`);
         return;
       }
       const out = await storeCall("cart-other", { ...cardOrderBody(keepTyped(), items), customer, method });
@@ -303,7 +303,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
         setCheckoutError(GONE);
       } else if (mine.left) return; // gone back to choose another way: nothing more to say
       else if (e.status === 409 || e.status === 400) setCheckoutError(e.message);
-      else setCheckoutError(`We couldn't record that just now. Your order ${was.ref} is saved: please try again in a moment, or email ${BREVO_SENDER || "us"} with your order number.`);
+      else setCheckoutError(`We couldn't record that just now. Your order ${was.ref} is saved: please try again in a moment, or email ${SHOP_EMAIL} with your order number.`);
     }
   }, () => setSaving(false));
   const handleConfirmZelle   = confirmPaid;

@@ -213,7 +213,7 @@ const tryAgain = async (screen, answer, after) => {
 test("My Account: orders that couldn't be loaded are said so with Try Again, never 'No orders yet'", async () => {
   await quiet(async () => {
     let answer = NO_NET;
-    const Page = await component("src/pages/BuyerDashboard.jsx", { ...(await again()), "../lib/store": { storeCall: async () => answer() }, "../lib/orderStatus": await load("src/lib/orderStatus.js") });
+    const Page = await component("src/pages/BuyerDashboard.jsx", { ...(await again()), "../lib/shopEmail": await load("src/lib/shopEmail.js"), "../lib/store": { storeCall: async () => answer() }, "../lib/orderStatus": await load("src/lib/orderStatus.js") });
     const open = async () => { const s = draw(Page, { user: { email: "ana@example.com", user_metadata: {} }, onLogout() {}, onBack() {} }); await settle(); return s; };
     const screen = await open();
     assert.doesNotMatch(screen.text(), /No orders yet/i);

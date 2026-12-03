@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, Fragment } from "react";
-import { BREVO_SENDER } from "../lib/supabase";
 import { adminDb as supabase, adminAction } from "../lib/adminDb";
 import { wantsOpenList, doneOpenList } from "../lib/adminLink";
 import { sendEmail } from "../utils/helpers";
@@ -114,7 +113,6 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     dueDate: order.due_date ? fmtDate(order.due_date + "T00:00:00") : "",
     amount: order.amount,
     link,
-    sender: BREVO_SENDER,
   });
   const f = (k,v) => setForm(fm=>({...fm,[k]:v}));
   const m = (k,v) => setManual(fm=>({...fm,[k]:v}));
@@ -256,7 +254,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const sendStatusEmail = async (order, status) => {
     const client = clients.find(c => c.email === order.client_email);
     const name = client?.name?.split(" ")[0] || "there";
-    const m = statusEmailFor({ status, order, name, sender: BREVO_SENDER });
+    const m = statusEmailFor({ status, order, name });
     if (!m) return false;
     try {
       await sendEmail({ to: order.client_email, subject: m.subject, heading: m.heading, content: m.content, pieces: [order.item_title] });

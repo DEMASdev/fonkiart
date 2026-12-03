@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { storeCall } from "../lib/store";
 import { ORDER_STATUSES, statusLook } from "../lib/orderStatus";
 import LoadAgain from "../components/LoadAgain";
+import { SHOP_EMAIL } from "../lib/shopEmail";
 
 // Where an order is: a dot for every step of the shared list (lib/orderStatus.js), lit through the
 // order's own step, and each step's word at its dot. On a narrow card the words take turns above and
@@ -161,7 +162,7 @@ export default function BuyerDashboard({ user, onLogout, onBack }) {
               ))}
               <p style={{ fontSize:16, color:"var(--muted)", marginTop:20, lineHeight:1.6 }}>
                 To update your shipping address or phone number, contact us at{" "}
-                <a href="mailto:support@fonkiart.com" style={{ color:"var(--gold)" }}>support@fonkiart.com</a> and we'll update it for you.
+                <a href={`mailto:${SHOP_EMAIL}`} style={{ color:"var(--gold)" }}>{SHOP_EMAIL}</a> and we'll update it for you.
               </p>
             </div>
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useEffectEvent, useRef } from "react";
-import { BREVO_SENDER } from "../lib/supabase";
+import { SHOP_EMAIL } from "../lib/shopEmail";
 import { storeCall } from "../lib/store";
 import { canApprove, paymentOptions, findArtwork, readInvoiceParams, paidCongrats, paidByLabel, BANK_CLEARING } from "../lib/invoiceView";
 import { isPaid, PROCESSING } from "../lib/orderStatus";
@@ -501,7 +501,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
           </button>
           {approveFailed && (
             <p role="alert" style={{fontSize:"var(--inv-text)",color:"#c0392b",lineHeight:1.6,marginTop:12,textAlign:"center"}}>
-              Something went wrong and your order was not confirmed. Please try again, or email us at <a href={`mailto:${BREVO_SENDER}`} style={{color:"var(--gold)"}}>{BREVO_SENDER}</a>.
+              Something went wrong and your order was not confirmed. Please try again, or email us at <a href={`mailto:${SHOP_EMAIL}`} style={{color:"var(--gold)"}}>{SHOP_EMAIL}</a>.
             </p>
           )}
         </div>
@@ -539,7 +539,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
       )}
 
       <p style={{fontSize:"var(--inv-small)",color:"var(--muted)",textAlign:"center",marginTop:28,lineHeight:1.7}}>
-        Questions? Contact us at <a href={`mailto:${BREVO_SENDER}`} style={{color:"var(--gold)"}}>{BREVO_SENDER}</a>
+        Questions? Contact us at <a href={`mailto:${SHOP_EMAIL}`} style={{color:"var(--gold)"}}>{SHOP_EMAIL}</a>
       </p>
       </div>{/* inv-side-steps */}
       </div>{/* inv-sides */}
