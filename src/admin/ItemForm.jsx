@@ -3,100 +3,143 @@ import { adminDb as supabase } from "../lib/adminDb";
 import { mouseHover } from "../utils/hover";
 import Pic from "../components/Pic";
 import { useOnce } from "../lib/useOnce";
-import { ART_SAVING } from "../lib/artSaving";
-// saving: how Artworks saves (src/lib/artSaving.js); in "button" (a) an edit's button says "Save changes".
-// onUnsaved(n): 1 while the form has something typed that is not saved, else 0.
-export default function ItemForm({ data, updateData, addArtwork, editArtwork, editItem, setEditItem, saving = ART_SAVING, onUnsaved }) {
+
+// Admin -> Artworks, the Add / Edit form (DEMAS 1579, for Aliana: "it doesn't have 'save' button ...
+// 'feels' odd"; Andy: "dig deeper, make it more intuitive"). Typing waits for a Save button, and the
+// form always says, AT that button, where things stand: "No changes yet" (Save changes greyed), "You have
+// changes that are not saved yet" (Save changes ready, Discard changes beside it), "Saving…", "✓ Saved"
+// (and the piece stays open, so she sees it), or what went wrong. The bar sticks to the bottom of the
+// screen, so on a phone the button and its words are always where she is, never above, off the screen.
+// Leaving with changes not saved (another tab, another piece, back to the site) asks first, in the page
+// itself, never one of the browser's pop-ups: Save and go, Go without saving, or Stay here.
+// What it saves is the piece AS THE SHOP HAS IT NOW plus only what she changed here, so a Sold or New
+// picked on the list while the piece is open is never put back by saving the form.
+// onUnsaved(n): 1 while something here is not saved, else 0 (AdminPanel asks before leaving).
+// leaving: someone wants to go while it is not saved; onGo() lets them, onStay() keeps her here.
+const photosOf = (p) => (p.images?.length ? p.images : (p.image ? [p.image] : []));
+// Where a new photo is kept in the shop's storage: "<category>/<title>-<time>.<ext>".
+const photoPath = (file, form) => {
+  const ext = (file.name.split(".").pop()||"jpg").toLowerCase().replace("jpeg","jpg");
+  const titleSlug = (form.title||"art").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40);
+  const catSlug  = (form.category||"general").toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,20);
+  return `${catSlug}/${titleSlug}-${Date.now()}.${ext}`;
+};
+// Two values the same for the form ("950" typed is 950 saved; an unticked box is no box).
+const norm = (v) => (Array.isArray(v) ? JSON.stringify(v) : v == null || v === false ? "" : String(v));
+
+export default function ItemForm({ data, updateData, addArtwork, editArtwork, editItem, setEditItem, onUnsaved, leaving, onGo, onStay }) {
   const blank = { title:"", description:"", medium:"", dimensions:"", category:data.categories[0]||"", price:"", salePrice:"", images:[], image:"", isNew:false, isSold:false, isChildren:false, isCollectorsOnly:false, isEarlyAccess:false, stripeLink:"" };
-  const [form, setForm] = useState(blank);
-  const [opened, setOpened] = useState(blank); // the form as it opened, to tell what is not saved
-  const [status, setStatus] = useState("");
+  // The piece as the shop has it now (a choice saved on the list meanwhile is in it), or a new one.
+  const stored = editItem ? (data.items?.find(i => i.id === editItem.id) || editItem) : null;
+  const base = stored ? { ...stored, images: photosOf(stored) } : blank;
+  const id = editItem ? editItem.id : null;
+  // For the piece open (`for`): only what she changed here (edits), what the Save bar says after
+  // something (said: { kind, title? }), and what Discard threw away, for its Undo (thrown). Another
+  // piece opened (or none) starts clean.
+  const CLEAN = { edits: {}, said: null, thrown: null };
+  const [st, setSt] = useState({ for: id, ...CLEAN });
+  const cur = st.for === id ? st : { for: id, ...CLEAN };
+  const put = (fn) => setSt(s => { const c = s.for === id ? s : { for: id, ...CLEAN }; return { ...c, ...fn(c) }; });
+  const [saving, setSaving] = useState(false);
+  const mine = cur.edits, note = cur.said, thrown = cur.thrown;
+  const form = { ...base, ...mine };
+  const dirty = Object.keys(mine).some(k => norm(mine[k]) !== norm(base[k]));
   const [uploading, setUploading] = useState(false);
   const once = useOnce();
   const [newCatInput, setNewCatInput] = useState("");
   const [previewImg, setPreviewImg] = useState(null);
   const multiFileRef = useRef();
+  const topRef = useRef(null);
+  const barRef = useRef(null);
 
-  useEffect(() => {
-    if (editItem) {
-      const imgs = editItem.images?.length ? editItem.images : (editItem.image ? [editItem.image] : []);
-      setForm({ ...editItem, images: imgs }); setOpened({ ...editItem, images: imgs });
-    } else {
-      setForm(blank); setOpened(blank);
-    }
-  }, [editItem]);
-  const dirty = JSON.stringify(form) !== JSON.stringify(opened);
   useEffect(() => { onUnsaved?.(dirty ? 1 : 0); }, [dirty, onUnsaved]);
   // Gone from the screen: nothing of it is left unsaved.
   useEffect(() => () => onUnsaved?.(0), [onUnsaved]);
+  // Edit pressed on a piece: the form opens on it, where she can see it (on a phone the form sits above
+  // the list, so it would otherwise fill in out of sight).
+  useEffect(() => { if (id != null) { topRef.current?.scrollIntoView?.({ block:"start", behavior:"smooth" }); topRef.current?.focus?.({ preventScroll:true }); } }, [id]);
+
+  // Every change she makes. What the bar said before is over.
+  const change = (fn) => put(c => ({ edits: fn({ ...base, ...c.edits }, c.edits), said: null, thrown: null }));
+  const f = (k,v) => change((_, e) => ({ ...e, [k]:v }));
+  const setPhotos = (fn) => change((all, e) => { const imgs = fn(all.images); return { ...e, images: imgs }; });
 
   const handleAddPhoto = async (e) => {
     const file = e.target.files[0]; if (!file) return;
     e.target.value = "";
     if (!supabase) {
       const url = URL.createObjectURL(file);
-      setForm(fm => { const imgs = [...fm.images, url]; return { ...fm, images: imgs, image: imgs[0] }; });
+      setPhotos(imgs => [...imgs, url]);
       return;
     }
     setUploading(true);
     try {
-      const ext = (file.name.split(".").pop()||"jpg").toLowerCase().replace("jpeg","jpg");
-      const titleSlug = (form.title||"art").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40);
-      const catSlug  = (form.category||"general").toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,20);
-      const path = `${catSlug}/${titleSlug}-${Date.now()}.${ext}`;
+      const path = photoPath(file, form);
       const { error } = await supabase.storage.from("artworks").upload(path, file, { upsert:false });
       if (error) throw error;
       const { data: { publicUrl } } = supabase.storage.from("artworks").getPublicUrl(path);
-      setForm(fm => { const imgs = [...fm.images, publicUrl]; return { ...fm, images: imgs, image: imgs[0] }; });
+      setPhotos(imgs => [...imgs, publicUrl]);
     } catch(err) {
-      console.error("Photo upload:", err); setStatus("upload-error");
+      console.error("Photo upload:", err); put(() => ({ said: { kind:"upload-error" } }));
     }
     setUploading(false);
   };
 
-  const handleRemovePhoto = (idx) => {
-    setForm(fm => {
-      const imgs = fm.images.filter((_, i) => i !== idx);
-      return { ...fm, images: imgs, image: imgs[0]||"" };
-    });
-  };
+  const handleRemovePhoto = (idx) => setPhotos(imgs => imgs.filter((_, i) => i !== idx));
 
-  const handleSave = () => once(async () => {
-    if (!form.title || form.images.length === 0) { setStatus("warn"); return; }
-    setStatus("saving");
+  // Saved is said only when it was; if not, everything typed stays in the form. true when it was saved.
+  const save = () => once(async () => {
+    if (!form.title || form.images.length === 0) { put(() => ({ said: { kind:"warn" } })); return false; }
+    setSaving(true); put(() => ({ said: null }));
     const entry = { ...form, image: form.images[0]||"", images: form.images, id: editItem ? editItem.id : Date.now().toString() };
-    // Saved is said only when it was; if not, everything typed stays in the form.
     try {
       if (editItem) { await editArtwork(editItem.id, entry); }
       else { await addArtwork(entry); }
-    } catch (e) { console.error("Artwork save:", e); setStatus("save-error"); return; }
-    // Said for what was done: once the form is cleared it is no longer an edit, so "Updated" is decided
-    // here (it used to say "Added to gallery!" after an Update).
-    const done = editItem ? "updated" : "added";
-    setForm(blank); setOpened(blank); setEditItem(null);
-    setStatus(done); setTimeout(() => setStatus(""), 3000);
+    } catch (e) { console.error("Artwork save:", e); setSaving(false); put(() => ({ said: { kind:"save-error" } })); return false; }
+    // An edit stays open, showing what is saved now; a new piece leaves the form empty for the next.
+    setSaving(false);
+    put(() => ({ edits: {}, thrown: null, said: editItem ? { kind:"saved" } : { kind:"added", title: entry.title } }));
+    return true;
   });
+  const discard = () => put(c => ({ thrown: c.edits, edits: {}, said: { kind:"thrown" } }));
+  const undoDiscard = () => put(c => ({ edits: c.thrown || {}, thrown: null, said: null }));
+  // Close: back to the piece in the list, where she pressed Edit.
+  const close = () => {
+    setEditItem(null);
+    if (typeof document !== "undefined") document.getElementById(`art-${id}`)?.scrollIntoView?.({ block:"center", behavior:"smooth" });
+  };
+  // "Stay here" (or a save that didn't work): back to the Save bar, where its words say why.
+  const stay = () => { onStay?.(); barRef.current?.scrollIntoView?.({ block:"end", behavior:"smooth" }); };
+  const saveAndGo = async () => { if (await save()) onGo?.(); else stay(); };
 
-  const f = (k,v) => setForm(fm => ({ ...fm,[k]:v }));
   // "＋ New Category…" saves the shop's list at once; chosen only once it is saved.
   const addCategory = async () => {
     const cat = newCatInput.trim();
     if (!cat || data.categories.includes(cat)) return;
     try { await updateData({ categories: [...data.categories, cat] }); }
-    catch (e) { console.error("New category:", e); setStatus("cat-error"); return; }
+    catch (e) { console.error("New category:", e); put(() => ({ said: { kind:"cat-error" } })); return; }
     f("category", cat); setNewCatInput("");
   };
 
+  const title = form.title || stored?.title;
+  // The Save bar: its words, and its two buttons, for where things stand.
+  const kind = saving ? "saving" : note?.kind;
+  const words = {
+    saving: "Saving…",
+    warn: "⚠ Title and at least one photo are required.",
+    "save-error": "⚠ That wasn't saved. Everything you typed is still here: please try again.",
+    saved: "✓ Saved. The shop shows these changes now.",
+    added: `✓ Added “${note?.title || "Untitled"}” to the shop.`,
+    thrown: "Your changes were thrown away.",
+  }[kind] || (dirty ? (editItem ? "You have changes that are not saved yet." : "This piece is not in the shop yet.")
+    : editItem ? "No changes yet." : "A new piece needs a title and at least one photo.");
+  const trouble = kind === "warn" || kind === "save-error";
+  const plain = dirty && !["saving", "warn", "save-error", "saved", "added", "thrown"].includes(kind); // "not saved yet"
+  const mainWord = saving ? "Saving…" : !editItem ? "Add to Gallery" : kind === "saved" && !dirty ? "✓ Saved" : "Save changes";
+
   return (
     <div>
-      <h2>{editItem ? "Edit Artwork" : "Add Artwork"}</h2>
-      {status==="updated"      && <div className="ok-msg" role="status">✓ Updated!</div>}
-      {status==="added"        && <div className="ok-msg" role="status">✓ Added to gallery!</div>}
-      {status==="cat-error"    && <p className="admin-ask-err" role="alert" style={{marginBottom:12}}>⚠ The new category wasn&apos;t saved. Please try again.</p>}
-      {status==="warn"         && <div className="warn-msg">⚠ Title and at least one photo are required.</div>}
-      {status==="saving"       && <div className="warn-msg" style={{background:"#f0f8ff",borderColor:"#b0d4f0",color:"#1a4a7a"}}>Saving…</div>}
-      {status==="save-error"   && <div className="warn-msg" role="alert">⚠ That wasn&apos;t saved. Everything you typed is still here: please try again.</div>}
-      {status==="upload-error" && <div className="warn-msg">⚠ Upload failed. Check that the "artworks" bucket is public in Supabase Storage.</div>}
+      <h2 ref={topRef} tabIndex={-1} className="art-form-head">{editItem ? `Editing “${stored?.title || "Untitled"}”` : "Add Artwork"}</h2>
 
       {previewImg && (
         <div className="lock-scroll" onClick={() => setPreviewImg(null)} style={{
@@ -151,6 +194,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
           )}
         </div>
         {uploading && <p style={{color:"var(--muted)",marginTop:8}}>Uploading photo…</p>}
+        {note?.kind === "upload-error" && <div className="warn-msg" role="alert" style={{marginTop:8}}>⚠ Upload failed. Check that the &quot;artworks&quot; bucket is public in Supabase Storage.</div>}
         {form.images.length > 1 && <p style={{color:"var(--muted)",marginTop:8}}>First photo is the main gallery image. Remove and re-add to change order.</p>}
         <input ref={multiFileRef} type="file" accept="image/*" style={{display:"none"}} onChange={handleAddPhoto} />
       </div>
@@ -177,6 +221,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
             }}>Add</button>
           </div>
         )}
+        {note?.kind === "cat-error" && <p className="admin-ask-err" role="alert" style={{marginTop:8}}>⚠ The new category wasn&apos;t saved. Please try again.</p>}
       </div>
       <div className="fld"><label>Description</label><textarea value={form.description} onChange={e=>f("description",e.target.value)} placeholder="About this piece…" /></div>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
@@ -209,10 +254,32 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
         </div>
       </div>
       <div className="fld"><label>Stripe Link (optional)</label><input value={form.stripeLink} onChange={e=>f("stripeLink",e.target.value)} placeholder="https://buy.stripe.com/…" /></div>
-      <div className="row-btns">
-        <button className="btn-p" onClick={handleSave}>{editItem ? (saving === "button" ? "Save changes" : "Update") : "Add to Gallery"}</button>
-        {editItem && <button className="btn-s" onClick={() => { setForm(blank); setEditItem(null); }}>Cancel</button>}
+
+      {/* The Save bar: where things stand, said at the button. */}
+      <div ref={barRef} className={`art-save${plain ? " is-dirty" : ""}${trouble ? " is-trouble" : ""}`}>
+        <p className={trouble ? "admin-ask-err" : "art-save-words"} role={trouble ? "alert" : "status"}>{words}</p>
+        <div className="art-save-btns">
+          <button className="btn-p" onClick={save} disabled={saving || !dirty}>{mainWord}</button>
+          {kind === "thrown" && thrown && <button type="button" className="art-undo" onClick={undoDiscard}>Undo</button>}
+          {dirty
+            ? <button type="button" className="art-btn-plain" onClick={discard} disabled={saving}>{editItem ? "Discard changes" : "Discard"}</button>
+            : editItem && <button type="button" className="art-btn-plain" onClick={close} disabled={saving}>Close</button>}
+        </div>
       </div>
+
+      {leaving && (
+        <div className="art-leave-bg">
+          <div className="art-leave" role="alertdialog" aria-modal="true" aria-labelledby="art-leave-q" onKeyDown={e => { if (e.key === "Escape") stay(); }}>
+            <p id="art-leave-q" className="art-leave-q">{editItem ? `Your changes to “${stored?.title || title || "Untitled"}” are not saved yet.` : `Your new piece${title ? ` “${title}”` : ""} is not added yet.`}</p>
+            <p className="art-leave-sub">{editItem ? "If you go without saving, they are lost." : "If you go without adding it, what you typed is lost."}</p>
+            <div className="art-leave-btns">
+              <button type="button" className="btn-p" autoFocus onClick={saveAndGo} disabled={saving}>{saving ? "Saving…" : editItem ? "Save and go" : "Add it and go"}</button>
+              <button type="button" className="art-btn-plain" onClick={() => onGo?.()} disabled={saving}>{editItem ? "Go without saving" : "Go without adding"}</button>
+              <button type="button" className="art-btn-plain" onClick={stay} disabled={saving}>Stay here</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

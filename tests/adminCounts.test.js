@@ -20,7 +20,6 @@ async function panel(tables, tab = "dashboard", opts) {
   const Panel = await component("src/admin/AdminPanel.jsx", {
     "../lib/adminDb": { adminDb: db.adminDb },
     "../lib/orderRow": await load("src/lib/orderRow.js"),
-    "../lib/artSaving": { ART_SAVING: "instant" },
     "../components/ErrorBoundary": { default: ({ children }) => children },
     "./DashboardTab": nothing, "./LeadsTab": nothing, "./ClientsTab": nothing,
     "./ItemForm": nothing, "./ItemList": nothing, "./ArtFlipper": nothing,

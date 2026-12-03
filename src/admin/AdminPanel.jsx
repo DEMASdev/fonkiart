@@ -12,32 +12,28 @@ import ItemList from "./ItemList";
 import SettingsForm, { SETTINGS_SECTIONS as SETTINGS_FORM_SECTIONS } from "./SettingsForm";
 import ArtFlipper from "./ArtFlipper";
 import { mouseHover, mouseOnly } from "../utils/hover";
-import { ART_SAVING } from "../lib/artSaving";
 
 const Badge = ({ n }) => n > 0
   ? <span style={{ display:"inline-block", minWidth:24, background:"#c0392b", color:"#fff", borderRadius:12, fontSize:16, lineHeight:1.35, letterSpacing:0, textAlign:"center", padding:"0 7px", marginLeft:8, fontWeight:600, fontVariantNumeric:"lining-nums" }}>{n}</span>
   : null;
 
-// saving: how Artworks saves (src/lib/artSaving.js); in "button" (a), leaving it with changes not saved asks first.
-export default function AdminPanel({ data, updateData, addArtwork, editArtwork, deleteArtwork, patchArtwork, loadArtworks, onBack, onLogout, onViewRoom, tab, setTab, saving = ART_SAVING }) {
-  // "button" (a): what Artworks has not saved yet (its list's pieces, its form), and, while Admin asks
-  // "leave without saving?", where it was going.
-  const [listUnsaved, setListUnsaved] = useState(0);
+export default function AdminPanel({ data, updateData, addArtwork, editArtwork, deleteArtwork, patchArtwork, loadArtworks, onBack, onLogout, onViewRoom, tab, setTab }) {
+  // Artworks (DEMAS 1579): a choice on the list is saved at once (ItemList.jsx); the Add / Edit form
+  // waits for its Save button (ItemForm.jsx). Going anywhere that closes the form while it has
+  // something not saved asks first, in the form itself: formUnsaved is what it has not saved, leaving
+  // where she was going while it asks.
   const [formUnsaved, setFormUnsaved] = useState(0);
   const [leaving, setLeaving] = useState(null);
-  const onListUnsaved = useCallback((n) => setListUnsaved(n), []);
   const onFormUnsaved = useCallback((n) => setFormUnsaved(n), []);
-  // to: the tab it goes to ("edit": another piece into the form), or null for leaving Admin. The list
-  // stays on Artworks and Settings; the form only while Artworks stays open.
+  const [editItem, setEditItem] = useState(null);
+  // to: the tab it goes to ("edit": another piece into the form), or null for leaving Admin. Only
+  // staying on Artworks with the same piece open keeps the form as it is.
   const leave = (to, go) => {
-    const keepsList = to === "items" || to === "settings" || to === "edit";
     const keepsForm = to === "items" && tab === "items";
-    const lost = (keepsList ? 0 : listUnsaved) + (keepsForm ? 0 : formUnsaved);
-    if (saving === "button" && lost > 0) { setLeaving(() => go); return; }
+    if (tab === "items" && formUnsaved > 0 && !keepsForm) { setLeaving(() => go); return; }
     go();
   };
   const setTabAndSave = (id) => leave(id, () => setTab(id));
-  const [editItem, setEditItem] = useState(null);
   const [badges, setBadges] = useState({ orders:0, requests:0 });
   const [settingsHover, setSettingsHover] = useState(false);
   const [settingsJumpTo, setSettingsJumpTo] = useState(null);
@@ -125,13 +121,6 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
           )}
         </div>
       </div>
-      {leaving && (
-        <div className="art-leave" role="alertdialog" aria-label="Changes not saved">
-          <span>Artworks has changes that are not saved yet. If you leave now, they are lost.</span>
-          <button className="btn-p" onClick={() => setLeaving(null)}>Stay here</button>
-          <button className="btn-s" onClick={() => { const go = leaving; setLeaving(null); go(); }}>Leave without saving</button>
-        </div>
-      )}
       {isCRM ? (
         <div>
           <ErrorBoundary key={tab}>
@@ -144,22 +133,23 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
         </div>
       ) : (
         <div className="admin-body">
-          <div className="admin-side">
+          <div className={`admin-side${tab==="items" ? " is-art" : ""}`}>
             {tab==="items"
-              ? <ItemForm data={data} updateData={updateData} addArtwork={addArtwork} editArtwork={editArtwork} editItem={editItem} setEditItem={setEditItem} saving={saving} onUnsaved={onFormUnsaved} />
+              ? <ItemForm data={data} updateData={updateData} addArtwork={addArtwork} editArtwork={editArtwork} editItem={editItem} setEditItem={setEditItem} onUnsaved={onFormUnsaved}
+                  leaving={!!leaving} onStay={() => setLeaving(null)} onGo={() => { const go = leaving; setLeaving(null); go?.(); }} />
               : <SettingsForm data={data} updateData={updateData} patchArtwork={patchArtwork} loadArtworks={loadArtworks} jumpTo={settingsJumpTo} onJumpHandled={() => setSettingsJumpTo(null)} />}
           </div>
           <div className="admin-main">
             <h2>
-              {data.items.filter(i => !i.isSold).length} Active
+              {data.items.filter(i => !i.isSold).length} Available
               {data.items.filter(i => i.isSold).length > 0 &&
                 <span style={{ fontWeight:300, color:"var(--muted)", marginLeft:10 }}>
                   · {data.items.filter(i => i.isSold).length} Sold
                 </span>
               }
             </h2>
-            <ItemList data={data} deleteArtwork={deleteArtwork} patchArtwork={patchArtwork} saving={saving} onUnsaved={onListUnsaved}
-              onEdit={item => leave("edit", () => { setTab("items"); setEditItem(item); })} />
+            <ItemList data={data} deleteArtwork={deleteArtwork} patchArtwork={patchArtwork}
+              onEdit={item => leave(item.id === editItem?.id ? "items" : "edit", () => { setTab("items"); setEditItem(item); })} />
           </div>
         </div>
       )}

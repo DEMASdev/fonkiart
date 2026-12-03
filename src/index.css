@@ -1052,7 +1052,6 @@ html:has(.modal-bg), html:has(.cart-drawer), html:has(.lock-scroll) { overflow:h
   .btn-p, .btn-s, .btn-d, .tap { min-height:44px; }
   .crm-cards select { min-height:44px; }
   .crm-cards .tap { min-width:44px; }
-  .ai-toggle { min-height:44px;padding:6px 14px !important; }
   .admin-main input[type=search] { min-height:44px; }
   .fld input[type=checkbox] + label { padding:12px 0;margin:0;cursor:pointer; }
   .photo-remove { width:32px !important;height:32px !important;top:-10px !important;right:-10px !important; }
@@ -1253,16 +1252,53 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .admin-ask button:disabled { opacity:.6;cursor:default; }
 .admin-ask-err { flex-basis:100%;color:#c0392b;font-size:16px;line-height:1.5; }
 .admin-item-ask { grid-column:1 / -1;border-top:1px solid var(--border);padding-top:10px; }
-/* Admin -> Artworks, "Save changes" (src/lib/artSaving.js "button"): what is not saved yet, and asking
-   before leaving with it. White, a gold edge: no cream, no green. */
-.art-unsaved, .art-leave { display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;background:#fff;border:1px solid var(--border);border-left:4px solid var(--gold);padding:12px 16px;font-size:16px;line-height:1.5;color:var(--ink); }
-.art-unsaved { position:sticky;top:0;z-index:5;margin-bottom:14px; }
-.art-unsaved > p { flex-basis:100%;margin:0; }
-.art-unsaved-words, .art-leave > span { flex:1 1 260px; }
-.art-leave { margin:12px 36px 0; }
-.admin-item.is-unsaved { border-left:4px solid var(--gold); }
-.art-unsaved-mark { font-size:16px;font-weight:600;color:#7a4f00;margin-bottom:2px; }
-@media (max-width:768px) { .art-leave { margin:12px 16px 0; } }
+/* Admin -> Artworks (DEMAS 1579). White, plum, gold and dark only: no cream, no green.
+   The list (src/admin/ItemList.jsx): each piece's place in the shop as two words, the true one filled in
+   dark (the shop's own Sold badge) with a ✓; New as a real tick box; and what a choice did, said under
+   the piece, with Undo. */
+.art-status { display:inline-flex;border:1px solid #5b4a5c;border-radius:999px;overflow:hidden;background:#fff; }
+.art-choice { min-height:44px;padding:8px 18px;border:0;background:#fff;color:var(--ink);font:inherit;font-size:16px;line-height:1.2;cursor:pointer; }
+.art-choice + .art-choice { border-left:1px solid #5b4a5c; }
+.art-choice.is-picked { background:var(--ink);color:#fff;font-weight:600;cursor:default; }
+.art-choice:not(.is-picked):hover { background:#f6eef4; }
+.art-choice:disabled { cursor:wait; }
+.art-choice:focus-visible, .art-new:focus-within, .art-undo:focus-visible, .art-btn-plain:focus-visible { outline:3px solid var(--gold);outline-offset:2px; }
+.art-acts { display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:8px; }
+.art-acts .btn-s, .art-acts .btn-d { min-height:44px; }
+.art-new { display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border:1px solid #5b4a5c;border-radius:999px;background:#fff;color:var(--ink);font-size:16px;cursor:pointer; }
+.art-new input { width:20px;height:20px;margin:0;accent-color:var(--ink);cursor:pointer; }
+.art-note { display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;background:#fff;border:1px solid var(--ok-line);border-left:4px solid var(--ok);font-size:16px;line-height:1.5;color:#5b4a5c; }
+.art-note p { margin:0;flex:1 1 240px; }
+.art-note.is-failed { border-color:#e8c0bd;border-left-color:#c0392b; }
+.art-undo { min-height:44px;padding:8px 22px;border:2px solid var(--ok);border-radius:999px;background:#fff;color:var(--ok);font:inherit;font-size:16px;font-weight:600;cursor:pointer; }
+.art-undo:hover { background:var(--ok);color:#fff; }
+/* The Add / Edit form (src/admin/ItemForm.jsx): its Save bar sticks to the bottom of the screen while the
+   form is on it, so the button and what it says are always where she is. Gold edge: changes not saved
+   yet; red edge: it didn't work. The column must not be a scroll box, or the bar would stick to it. */
+.admin-side.is-art { overflow:visible;overflow-x:clip;min-width:0; }
+.art-form-head:focus:not(:focus-visible) { outline:none; }
+.art-save { position:sticky;bottom:0;z-index:20;margin:18px -28px -32px;padding:14px 28px calc(14px + env(safe-area-inset-bottom, 0px));background:#fff;border-top:1px solid var(--border);box-shadow:0 -6px 18px rgba(28,26,24,.08);font-size:16px;line-height:1.5; }
+.art-save.is-dirty { border-top:4px solid var(--gold); }
+.art-save.is-dirty .art-save-words { font-weight:600; }
+.art-save.is-trouble { border-top:4px solid #c0392b; }
+.art-save-words { margin:0 0 10px;color:var(--ink); }
+.art-save .admin-ask-err { margin:0 0 10px; }
+.art-save-btns, .art-leave-btns { display:flex;flex-wrap:wrap;gap:10px;align-items:center; }
+.art-save .btn-p, .art-leave .btn-p { min-height:44px; }
+.admin-wrap .art-save .btn-p:disabled, .admin-wrap .art-leave .btn-p:disabled { background:#ece7ee;color:#5b4a5c;cursor:default; }
+.art-btn-plain { min-height:44px;padding:9px 18px;border:1px solid #5b4a5c;border-radius:2px;background:#fff;color:var(--ink);font:inherit;font-size:16px;letter-spacing:.04em;cursor:pointer; }
+.art-btn-plain:hover { background:#f6eef4; }
+.art-btn-plain:disabled { opacity:.6;cursor:default; }
+/* Leaving with something not saved: asked in the page, in the middle of the screen. */
+.art-leave-bg { position:fixed;inset:0;z-index:950;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(28,26,24,.45); }
+.art-leave { width:100%;max-width:520px;padding:26px 28px 22px;background:#fff;border:1px solid var(--border);border-top:4px solid var(--gold);border-radius:14px;box-shadow:0 24px 64px rgba(28,26,24,.3);font-size:16px;line-height:1.5;color:var(--ink); }
+.art-leave-q { margin:0 0 6px;font-size:19px;font-weight:600;overflow-wrap:anywhere; }
+.art-leave-sub { margin:0 0 18px;color:#5b4a5c; }
+@media (max-width:900px) {
+  .art-save { margin:18px -16px -20px;padding:12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .admin-item .ai-btns .art-acts { margin-top:0; }
+}
+@media (max-width:520px) { .art-leave { padding:22px 20px 18px; } .art-leave-btns > * { flex:1 1 100%; } }
 .orders-tab .mark-paid-ask { margin-top:0;gap:8px 10px; }
 .orders-tab .mark-paid-ask > span:first-child { margin-right:4px; }
 .orders-tab .mark-paid-yes, .orders-tab .mark-paid-no, .orders-tab .ask-danger, .orders-tab .track-save, .orders-tab .track-btn { padding:7px 16px;border-radius:999px;font-family:inherit; }

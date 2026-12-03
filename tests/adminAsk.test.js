@@ -162,32 +162,37 @@ test("Requests: Delete asks in the request; a status that wasn't saved is said",
 const PIECE = { id: "a1", title: "Ocean", category: "Art", image: "https://db.example/storage/v1/object/public/artworks/ocean.jpg", isNew: false, isSold: false };
 const list = async (acts) => {
   const db = adminDb({});
-  const List = await component("src/admin/ItemList.jsx", { ...(await bits()), "../lib/supabase": { SUPABASE_URL: "https://db.example" }, "../lib/adminDb": { adminDb: db.adminDb }, "../components/Pic": { default: () => null }, "../lib/artSaving": await load("src/lib/artSaving.js") });
+  const List = await component("src/admin/ItemList.jsx", { ...(await bits()), "../lib/supabase": { SUPABASE_URL: "https://db.example" }, "../lib/adminDb": { adminDb: db.adminDb }, "../components/Pic": { default: () => null } });
   return { db, screen: draw(List, { data: { items: [PIECE] }, deleteArtwork: async () => {}, patchArtwork: async () => {}, onEdit() {}, ...acts }) };
 };
-test("Artworks: Del asks on the piece; the piece goes first and its photo after; one that couldn't be deleted keeps its photo", async () => {
+test("Artworks: Delete asks on the piece; the piece goes first and its photo after; one that couldn't be deleted keeps its photo", async () => {
   const gone = [];
   const { db, screen } = await list({ deleteArtwork: async (id) => { gone.push(id); } });
-  screen.press("Del");
+  screen.press("Delete");
   assert.match(screen.text(), /Delete “Ocean” from the shop\? This can't be undone\./);
   assert.deepEqual([gone, db.did], [[], []], "asked first");
   await screen.find((x) => x.props.className === "tap ask-danger")[0].props.onClick(); await settle();
   assert.deepEqual([gone, db.did], [["a1"], [["remove", ["ocean.jpg"]]]]);
   const no = await list({ deleteArtwork: async () => { throw new Error("denied"); } });
-  no.screen.press("Del");
+  no.screen.press("Delete");
   await no.screen.find((x) => x.props.className === "tap ask-danger")[0].props.onClick(); await settle();
   assert.deepEqual(no.db.did, [], "its photo is untouched");
   assert.deepEqual(no.screen.alerts(), ["That didn't work (denied). Nothing changed."]);
 });
-test("Artworks: New and Sold that couldn't be saved are said so, on that piece", async () => {
+test("Artworks: New and Sold that couldn't be saved are said so, on that piece, with what the shop still shows", async () => {
   const { screen } = await list({ patchArtwork: async () => { throw new Error("denied"); } });
-  for (const b of screen.find((x) => x.props.className === "ai-toggle")) { await b.props.onClick(); await settle(); assert.deepEqual(screen.alerts(), ["That wasn't saved ( denied ). Please try again."]); }
+  const sold = screen.find((x) => x.props.role === "radio" && screen.text(x) === "Sold")[0];
+  await sold.props.onClick(); await settle();
+  assert.deepEqual(screen.alerts(), ["That wasn't saved (denied). “Ocean” still shows as Available. Please try again."]);
+  const box = screen.find((x) => x.type === "input" && x.props.type === "checkbox")[0];
+  await box.props.onChange({ target: { checked: true } }); await settle();
+  assert.deepEqual(screen.alerts(), ["That wasn't saved (denied). “Ocean” still doesn't show as New. Please try again."]);
 });
 test("Add or Edit Artwork: 'Added' only when it was; if not, everything typed stays", async () => {
   await quiet(async () => {
     let fail = true;
     const saved = [];
-    const Form = await component("src/admin/ItemForm.jsx", { "../lib/useOnce": await once(), "../lib/adminDb": { adminDb: null }, "../utils/hover": { mouseHover: () => ({}) }, "../components/Pic": { default: () => null }, "../lib/artSaving": await load("src/lib/artSaving.js") });
+    const Form = await component("src/admin/ItemForm.jsx", { "../lib/useOnce": await once(), "../lib/adminDb": { adminDb: null }, "../utils/hover": { mouseHover: () => ({}) }, "../components/Pic": { default: () => null } });
     const editItem = { ...PIECE, images: [PIECE.image], description: "", medium: "", dimensions: "", price: "950", salePrice: "" };
     const screen = draw(Form, { data: { categories: ["Art"], items: [] }, updateData() {}, addArtwork: async () => {}, editArtwork: async (...a) => { if (fail) throw new Error("denied"); saved.push(a); }, editItem, setEditItem() {} });
     const title = () => screen.find((x) => x.type === "input" && x.props.value === "Ocean two");
@@ -195,14 +200,14 @@ test("Add or Edit Artwork: 'Added' only when it was; if not, everything typed st
     const save = () => screen.find((x) => x.type === "button" && /btn-p/.test(x.props.className || "") && /Save|Update|Add/.test(screen.text(x)))[0].props.onClick();
     await save(); await settle();
     assert.deepEqual(screen.alerts(), ["⚠ That wasn't saved. Everything you typed is still here: please try again."]);
-    assert.doesNotMatch(screen.text(), /✓ (Updated|Added)/);
+    assert.doesNotMatch(screen.text(), /✓ (Saved|Updated|Added)/);
     assert.equal(title().length, 1, "what was typed is still there");
     fail = false;
     const later = globalThis.setTimeout;
     globalThis.setTimeout = (fn, ms, ...a) => (ms === 3000 ? 0 : later(fn, ms, ...a));
     try { await save(); await settle(); } finally { globalThis.setTimeout = later; }
     assert.equal(saved.length, 1);
-    assert.match(screen.text(), /✓ (Updated|Added)/, "control: saved is said");
+    assert.match(screen.text(), /✓ (Saved|Added)/, "control: saved is said");
   });
 });
 test("the site's own art saves throw when the shop didn't save, and the screen changes only after", () => {
