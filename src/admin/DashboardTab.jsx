@@ -2,17 +2,29 @@ import { useState, useEffect } from "react";
 import { RefreshCw } from "lucide-react";
 import { adminDb as supabase } from "../lib/adminDb";
 import AdminTasksWidget from "./AdminTasksWidget";
-import { isPaid, ORDER_STATUSES, statusLook } from "../lib/orderStatus";
-import { listedOrders } from "../lib/orderRow";
+import { ORDER_STATUSES, statusLook } from "../lib/orderStatus";
+import { lacksPaidAt, listedOrders, revenueOf } from "../lib/orderRow";
 import { ADMIN_EMAIL } from "../lib/adminAuth";
 
-const Stat = ({ label, value, sub, color }) => (
+const Stat = ({ label, value, sub, note, color }) => (
   <div style={{ background:"#fff", border:"1px solid var(--border)", padding:"24px 28px", borderTop:`3px solid ${color||"var(--gold)"}` }}>
     <div style={{ letterSpacing:".14em", textTransform:"uppercase", color:"var(--muted)", marginBottom:10 }}>{label}</div>
     <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:42, fontWeight:600, fontVariantNumeric:"lining-nums", color:"var(--ink)", lineHeight:1 }}>{value}</div>
     {sub && <div style={{ color:"var(--muted)", marginTop:8 }}>{sub}</div>}
+    {note && <div style={{ color:"var(--muted)", marginTop:6, fontStyle:"italic" }}>{note}</div>}
   </div>
 );
+
+// The orders, with the day each was paid (paid_at) when the database keeps it. Until
+// db/2026-12-03-paid-at.sql is run there is no such column: they are read as before, and the revenue
+// counts by order date and says so (dated: false). Any other failure is the failure, said as one.
+const ORDER_COLUMNS = "id,status,amount,created_at,notes";
+async function readOrders() {
+  const withDate = await supabase.from("Orders").select(`${ORDER_COLUMNS},paid_at`);
+  if (!lacksPaidAt(withDate?.error)) return { ...withDate, dated: true };
+  console.warn("Dashboard: no payment dates yet (db/2026-12-03-paid-at.sql), revenue by order date");
+  return { ...(await supabase.from("Orders").select(ORDER_COLUMNS)), dated: false };
+}
 
 export default function DashboardTab({ goToTab, goToSettings }) {
   const [stats, setStats] = useState(null);
@@ -24,7 +36,7 @@ export default function DashboardTab({ goToTab, goToSettings }) {
     setStats(null); setLoadErr(false);
     Promise.all([
       supabase.from("Leads").select("id", { count:"exact", head:true }),
-      supabase.from("Orders").select("id,status,amount,created_at,notes"),
+      readOrders(),
       supabase.from("Clients").select("id", { count:"exact", head:true }),
       supabase.from("Requests").select("id,status"),
       supabase.from("Leads").select("id,email,created_at").eq("source","collectors-request").order("created_at",{ascending:false}),
@@ -44,17 +56,19 @@ export default function DashboardTab({ goToTab, goToSettings }) {
       // Money is counted once the order is Paid (or later: shipped, delivered). Before 11-17 there
       // was no Paid step, so it waited for Shipped. "Confirmed" means the client approved the invoice:
       // NOT paid yet, so it shows apart as "Waiting for payment" (Andy, 2026-11-17).
+      // This month: the sales PAID this month, on the day the money came in (Andy, 2026-12-03: "the day
+      // the money came in ! .... bird in hand not flying !"), not the month they were ordered
+      // (src/lib/revenue.js).
       const sum = (list) => list.reduce((total, o) => total + Number(o.amount || 0), 0);
-      const paid = orders.filter(o => isPaid(o.status));
-      const revenue   = sum(paid);
-      const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
-      const monthRevenue = sum(paid.filter(o => o.created_at >= monthStart));
+      const money = revenueOf(orders, { dated: ordersRes.dated });
+      const revenue   = money.allTime;
+      const monthRevenue = money.month;
       const awaiting  = sum(orders.filter(o => o.status === "confirmed"));
       const newRequests = (requestsRes.data || []).filter(r => r.status === "new").length;
       // Who asked for the Collectors Room (the shop's "Request Access" form). Never the shop itself: its
       // own address signing into its own Room is not a request (DEMAS 1578: Admin listed it).
       const collectorRequests = (collectorsRes.data || []).filter(r => String(r.email || "").trim().toLowerCase() !== ADMIN_EMAIL);
-      setStats({ leads:leadsRes.count||0, orders:orders.length, clients:clientsRes.count||0, pending, confirmed, paidCount, shipped, delivered, revenue, monthRevenue, awaiting, newRequests, collectorRequests });
+      setStats({ leads:leadsRes.count||0, orders:orders.length, clients:clientsRes.count||0, pending, confirmed, paidCount, shipped, delivered, revenue, monthRevenue, monthNote:money.note, awaiting, newRequests, collectorRequests });
     }).catch(e => { console.error("Dashboard load:", e); setLoadErr(true); });
   }, [tick]);
 
@@ -88,7 +102,7 @@ export default function DashboardTab({ goToTab, goToSettings }) {
       )}
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))", gap:2, marginBottom:2 }}>
         <Stat label="Revenue (All Time)" value={`$${stats.revenue.toLocaleString()}`} sub="Paid, shipped + delivered" color="var(--gold)" />
-        <Stat label="Revenue (This Month)" value={`$${stats.monthRevenue.toLocaleString()}`} sub={`Paid, shipped + delivered · ${new Date().toLocaleString("default",{month:"long",year:"numeric"})}`} color="#a07a3a" />
+        <Stat label="Revenue (This Month)" value={`$${stats.monthRevenue.toLocaleString()}`} sub={`Paid, shipped + delivered · ${new Date().toLocaleString("default",{month:"long",year:"numeric"})}`} note={stats.monthNote} color="#a07a3a" />
         <Stat label="Waiting for Payment" value={`$${stats.awaiting.toLocaleString()}`} sub={`${stats.confirmed} client-approved, not paid yet`} color="#b5651d" />
         <Stat label="Total Orders" value={stats.orders} sub={`${stats.pending} pending · ${stats.confirmed} confirmed · ${stats.paidCount} paid`} color="#1e3a52" />
         <Stat label="Clients" value={stats.clients} color="var(--ok)" />

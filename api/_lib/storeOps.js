@@ -20,6 +20,7 @@ import { makePass } from "./cartPass.js";
 import { opUnsubscribe, sendCouponEmail } from "./unsubscribe.js";
 import { appliedWords, couponPrices, moneyWords, ownSizes, sizesOf, sizesWords, sizeWords } from "../../src/lib/couponSize.js";
 import { couldNotSend, markEmailed, mayEmailAgain } from "./emailOnly.js";
+import { paidAtFor } from "./paidAt.js";
 
 // Every public action the shop needs, run on the server with the service key, so the
 // database itself can stay locked to the public key. Each one does exactly what the
@@ -584,7 +585,7 @@ async function markBankFailed(db, order, mail, via, page) {
 // Stripe says this invoice is paid (page: Stripe's record of the paid page): mark the order Paid,
 // with the way Stripe says it was paid (stripe.js paidWith: "klarna", "link", "bank", else
 // "card"; the paid invoice then says "Paid by Klarna", "Paid by card"...), then email the shop and
-// the client in the same words.
+// the client in the same words. The same write keeps the day it was paid (paid_at), once (paidAt.js).
 // The update only matches an order that is still Pending, Confirmed or Payment processing (a bank
 // payment that just cleared), so whoever gets there first (the client coming back, Stripe's
 // webhook, a second tab, a replay) sends the two emails, and everyone after them sends none.
@@ -593,7 +594,7 @@ async function markBankFailed(db, order, mail, via, page) {
 //  - via "webhook" (Stripe's message): email nobody and answer 500, so Stripe sends it again later.
 async function markCardPaid(db, order, mail, via, page) {
   const method = await paidWith(page);
-  const { data: flipped, error } = await db.from("Orders").update({ status: "paid", invoice_approved: true, paid_method: method })
+  const { data: flipped, error } = await db.from("Orders").update({ status: "paid", invoice_approved: true, paid_method: method, ...paidAtFor(order) })
     .eq("id", order.id).in("status", BEFORE_PAID).select("id");
   if (error) {
     console.error(`store card-paid (${via}): could not mark the order Paid:`, error.message);

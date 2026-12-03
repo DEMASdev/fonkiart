@@ -51,6 +51,7 @@ import { artPrice, cardImage, findPricedArtwork, holdArtForOrder, markSoldForOrd
 import { bankClearing, bankState, cardKeys, cardReady, createCartCheckout, expireCheckout, getCheckout, isSessionId, paidWith, publishableKey, StripeError, toCents, WAY_REFUSED } from "./stripe.js";
 import { bankFailed, bankFailedShop, bankFailedShopSubject, bankFailedSubject, cartPaidShop, cartPaidSubject, cartReceived, cartReceivedSubject } from "./cartEmails.js";
 import { couponPrices } from "../../src/lib/couponSize.js";
+import { paidAtFor } from "./paidAt.js";
 
 // The checkout's own words when card payments are off (src/components/CheckoutModal.jsx).
 export const CARD_SOON = "Card payment is being set up. Please use Zelle or contact Fonkiart directly.";
@@ -212,7 +213,8 @@ async function settleCart(db, session, mail, via) {
   if (!cartPaidFor(session, rows)) return { paid: false, why: "not paid", ...view };
 
   const method = await paidWith(session);
-  const { data: flipped, error: flipErr } = await db.from("Orders").update({ status: "paid", paid_method: method })
+  // The same write keeps the day it was paid (paid_at), once (paidAt.js).
+  const { data: flipped, error: flipErr } = await db.from("Orders").update({ status: "paid", paid_method: method, ...paidAtFor(rows) })
     .in("id", ids).in("status", BEFORE_PAID).select("id");
   if (flipErr) {
     console.error(`store cart (${via}): could not mark order ${ref} Paid:`, flipErr.message);

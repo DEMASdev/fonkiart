@@ -130,3 +130,6 @@ export function unfinishedThisWeek(order, now = Date.now()) {
 // that start "Order Ref: FA-1739 · " (api/_lib/storeOps.js opOrder). null for any other order.
 const CART_REF = /^Order Ref: (FA-\d{1,9})(?: · |$)/;
 export const cartRef = (order) => String(order?.notes || "").match(CART_REF)?.[1] || null;
+// Admin -> Dashboard's revenue, on the day the money came in (./revenue.js). Passed on from here because
+// the Dashboard takes its order rules from this file.
+export { lacksPaidAt, revenueOf } from "./revenue.js";

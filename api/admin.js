@@ -6,7 +6,7 @@ import { adminThread, adminReply, adminInboundSetup } from "./_lib/threads.js";
 import { withArt } from "./_lib/emailArt.js";
 import { InputError } from "./_lib/errors.js";
 import { signUpload, removeFiles, adminEmail } from "./_lib/adminOps.js";
-import { queryMarkingSold } from "./_lib/artworks.js";
+import { queryStampingPaid } from "./_lib/paidAt.js";
 import { adminReminderNow } from "./_lib/reminders.js";
 import { couponStatus, couponSend } from "./_lib/unfinishedCoupon.js";
 import { cartsForAdmin, cartCouponSend } from "./_lib/cartCoupon.js";
@@ -36,8 +36,9 @@ export default async function handler(req, res) {
   const send = async (m) => sendBrevo({ ...m, htmlContent: await withArt(db, m.htmlContent) });
   try {
     // The admin's query as before; an Orders write that turns an order paid also marks its
-    // artwork SOLD (Andy, 2026-11-17: "when an item is sold / paid for it should be marked as SOLD").
-    if (body.kind === "query") return res.status(200).json(await queryMarkingSold(db, body.table, body.chain));
+    // artwork SOLD (Andy, 2026-11-17: "when an item is sold / paid for it should be marked as SOLD"),
+    // and keeps the day it was paid, once (paidAt.js; Andy, 2026-12-03: "the day the money came in !").
+    if (body.kind === "query") return res.status(200).json(await queryStampingPaid(db, body.table, body.chain));
     if (body.kind === "storage-sign") return res.status(200).json(await signUpload(db, body.path));
     if (body.kind === "storage-remove") return res.status(200).json(await removeFiles(db, body.paths));
     if (body.kind === "email") return res.status(200).json(isOldGift(body) ? await oldGift(db, body, { send }) : await adminEmail({ send }, body));
