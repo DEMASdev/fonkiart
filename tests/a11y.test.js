@@ -304,7 +304,7 @@ test("every form a shopper fills in: each label belongs to its field (Checkout, 
   for (const file of ["src/components/CheckoutModal.jsx", "src/components/PriceInquiryModal.jsx", "src/pages/ContactPage.jsx", "src/components/BuyerAuthModal.jsx", "src/components/NewPasswordModal.jsx"]) {
     assert.deepEqual(labelsOk(file), { bare: [], missing: [] }, file);
   }
-  assert.match(read("src/components/CheckoutModal.jsx"), /<p id="co-coupon-label" className="checkout-coupon-label">[\s\S]{0,400}<input className="checkout-coupon-input" aria-labelledby="co-coupon-label"/, "the coupon code too");
+  assert.match(read("src/components/CheckoutModal.jsx"), /<p className="checkout-coupon-label">Coupon Code[\s\S]{0,400}<input className="checkout-coupon-input" aria-label="Coupon code \(optional\)"/, "the coupon code too");
 });
 
 test("the checkout: every error in red is said aloud (the coupon's too), and as a pop-up it is a window like the others", () => {

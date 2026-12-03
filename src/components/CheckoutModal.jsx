@@ -670,9 +670,9 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
                 <div className="fld"><label htmlFor="co-country">Country</label><input id="co-country" autoComplete="country-name" value={customer.country} onChange={e=>cv("country",e.target.value)} placeholder="USA" /></div>
               </div>
               <div className="checkout-coupon">
-                <p id="co-coupon-label" className="checkout-coupon-label">Coupon Code <span>(optional)</span></p>
+                <p className="checkout-coupon-label">Coupon Code <span>(optional)</span></p>
                 <div className="checkout-coupon-row">
-                  <input className="checkout-coupon-input" aria-labelledby="co-coupon-label" autoCapitalize="characters" autoComplete="off" value={couponCode} onChange={e=>{ setCouponCode(e.target.value.toUpperCase()); if(couponStatus!=="valid"){setCouponStatus(null);} }}
+                  <input className="checkout-coupon-input" aria-label="Coupon code (optional)" autoCapitalize="characters" autoComplete="off" value={couponCode} onChange={e=>{ setCouponCode(e.target.value.toUpperCase()); if(couponStatus!=="valid"){setCouponStatus(null);} }}
                     placeholder="FK-XXXX-XXXX" disabled={couponStatus==="valid"}
                     style={{ borderBottomColor:couponStatus==="valid"?"var(--ok)":couponStatus&&couponStatus!=="checking"?"#c0392b":undefined, background:couponStatus==="valid"?"var(--ok-tint)":undefined }}
                   />
