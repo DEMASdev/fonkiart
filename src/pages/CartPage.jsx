@@ -70,7 +70,7 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
   // the order from this copy until it is closed, as after a Zelle order.
   const paidByCard = (titles) => { setPlaced([...cart]); onPaid?.(titles); };
   // The shop's own ways the checkout offers, by name ("Zelle, Venmo or Cash App", "Zelle or Cash
-  // App"): Venmo and Cash App only with the shop's name for each in Settings (src/lib/payWays.js).
+  // App"): each only with its name or contact in Settings (src/lib/payWays.js). None: no "or with".
   const byHand = payRows({ ...cartWays(settings), card: false }).map(r => r.label);
   const byHandWords = byHand.length > 1 ? `${byHand.slice(0, -1).join(", ")} or ${byHand.at(-1)}` : byHand[0];
 
@@ -103,7 +103,7 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
         <div className="cart-notice" role="status">
           <p className="cart-notice-title">No payment was taken</p>
           {back.state === "open" && cart.length > 0
-            ? <p className="cart-notice-text">Your cart is just as you left it. Tap Checkout to pay by card again, or with {byHandWords}.</p>
+            ? <p className="cart-notice-text">Your cart is just as you left it. Tap Checkout to pay by card again{byHandWords ? `, or with ${byHandWords}` : ""}.</p>
             : cart.length > 0 && <p className="cart-notice-text">Your cart is just as you left it. Tap Checkout whenever you&apos;re ready.</p>}
         </div>
       )}

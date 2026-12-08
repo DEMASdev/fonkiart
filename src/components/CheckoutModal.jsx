@@ -64,7 +64,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const [picked, setMethod] = useState(null);
   // The way chosen, only while it is offered: Venmo or Cash App without a name is never the way, so
   // no step ever says "Send via Venmo" with no one to send it to.
-  const method = (picked === "venmo" && !shopWays.venmo) || (picked === "cashapp" && !shopWays.cashApp) ? null : picked;
+  const method = (picked === "zelle" && !shopWays.zelle) || (picked === "venmo" && !shopWays.venmo) || (picked === "cashapp" && !shopWays.cashApp) ? null : picked;
   const [step, setStep] = useState(1);
   const [done, setDone] = useState(false);
   const [saving, setSaving] = useState(false);

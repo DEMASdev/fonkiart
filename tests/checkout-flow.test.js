@@ -2830,12 +2830,16 @@ test("NO MADE-UP NAME: back from Stripe's own page, the Cart's calm word names o
     [{ venmoHandle: "" }, "Zelle or Cash App"],
     [{ cashAppHandle: "  " }, "Zelle or Venmo"],
     [{ venmoHandle: undefined, cashAppHandle: "" }, "Zelle"],
+    [{ zelleContact: "" }, "Venmo or Cash App"],
+    [{ zelleContact: " ", venmoHandle: "", cashAppHandle: "" }, null],
   ]) {
     freshWorld();
     savedEarlier([PRINT, PRINT2]);
     const { root } = openShop([PRINT, PRINT2], { cancelledRef: "FA-1739", settings: { ...NO_LINK, ...settings } });
     await settle();
-    assert.deepEqual(statuses(root), [`No payment was takenYour cart is just as you left it. Tap Checkout to pay by card again, or with ${words}.`], words);
+    // None of the three filled in: card only, never a dangling "or with ." (Zelle too since 2026-12-08).
+    const said = words ? `card again, or with ${words}.` : "card again.";
+    assert.deepEqual(statuses(root), [`No payment was takenYour cart is just as you left it. Tap Checkout to pay by ${said}`], String(words));
   }
 });
 

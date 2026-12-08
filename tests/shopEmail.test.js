@@ -30,7 +30,7 @@ test("one place: the shop's email is written once, in src/lib/shopEmail.js", asy
   assert.deepEqual(code.filter((f) => read(f).includes(SHOP)), ["src/lib/shopEmail.js"], "everywhere else reads SHOP_EMAIL");
 });
 
-test("no buyer-facing file shows fonkiart@gmail.com: only the shop's insides and the Zelle default keep it", () => {
+test("no buyer-facing file shows the shop's Gmail address: only the shop's insides keep it", () => {
   // Each line that may still name it, and why.
   const INSIDE = {
     "api/_lib/adminSecret.js": /^export const ADMIN_EMAIL = "fonkiart@gmail\.com";$/, // where the shop's own notices go
@@ -38,7 +38,6 @@ test("no buyer-facing file shows fonkiart@gmail.com: only the shop's insides and
     "src/components/BuyerAuthModal.jsx": /^const ADMIN_EMAIL = "fonkiart@gmail\.com";$/, // Admin signs in at the same window
     "src/App.jsx": /isAdmin=\{user\?\.email\?\.toLowerCase\(\) === "fonkiart@gmail\.com"\}/, // the Collectors Room knows Admin
     "api/_lib/reminders.js": /^\/\/ fonkiart@gmail\.com whenever/, // a note in the code: the daily reminder goes to the shop
-    "src/constants.js": /settings: \{ zelleContact: "fonkiart@gmail\.com", zelleLabel: "email",/, // the Zelle payee until Settings load
     "src/lib/shopEmail.js": /"support@fonkiart\.com which should go to fonkiart@gmail\.com !"/, // Andy's own words, where it is set
   };
   const found = buyerSide.flatMap((f) => read(f).split("\n").filter((l) => l.includes(GMAIL)).map((l) => [f, l.trim()]));
@@ -48,7 +47,7 @@ test("no buyer-facing file shows fonkiart@gmail.com: only the shop's insides and
 
 test("the Zelle payee is read only to pay by Zelle", () => {
   const reads = others.filter((f) => /zelleContact/.test(read(f)));
-  assert.deepEqual(reads.sort(), ["src/components/CheckoutModal.jsx", "src/constants.js", "src/lib/invoiceView.js"], "not the Privacy or Contact page");
+  assert.deepEqual(reads.sort(), ["src/components/CheckoutModal.jsx", "src/constants.js", "src/lib/invoiceView.js", "src/lib/payWays.js"], "not the Privacy or Contact page");
   for (const l of read("src/components/CheckoutModal.jsx").split("\n").filter((x) => x.includes("zelleContact"))) assert.match(l, /zelle-contact|→ Zelle/, l.trim().slice(0, 160));
   assert.match(read("src/lib/invoiceView.js"), /const zelle {3}= allowed\("zelle"\) {3}\? \(val\(order\.zelle_contact\) \|\| val\(settings\.zelleContact\)\) : null;/);
 });

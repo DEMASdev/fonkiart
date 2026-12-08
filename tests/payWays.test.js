@@ -112,15 +112,15 @@ test("NO MADE-UP NAME: the Cart's checkout offers Venmo and Cash App only with t
   assert.equal(typeof cartWays, "function", "cartWays");
   assert.equal(typeof shopName, "function", "shopName");
   for (const none of ["", "   ", undefined, null, 0, {}]) {
-    assert.deepEqual(cartWays({ venmoHandle: none, cashAppHandle: none }), { venmo: false, cashApp: false }, String(JSON.stringify(none)));
+    assert.deepEqual(cartWays({ zelleContact: none, venmoHandle: none, cashAppHandle: none }), { zelle: false, venmo: false, cashApp: false }, String(JSON.stringify(none)));
     assert.equal(shopName(none), "", String(JSON.stringify(none)));
   }
-  for (const settings of [undefined, null, {}]) assert.deepEqual(cartWays(settings), { venmo: false, cashApp: false }, String(JSON.stringify(settings)));
-  assert.deepEqual(cartWays({ venmoHandle: "", cashAppHandle: "$Shop-Cash-Test" }), { venmo: false, cashApp: true }, "as the live shop is: Cash App only");
-  assert.deepEqual(cartWays({ venmoHandle: " @Shop-Venmo-Test ", cashAppHandle: "" }), { venmo: true, cashApp: false });
+  for (const settings of [undefined, null, {}]) assert.deepEqual(cartWays(settings), { zelle: false, venmo: false, cashApp: false }, String(JSON.stringify(settings)));
+  assert.deepEqual(cartWays({ zelleContact: "z@example.com", venmoHandle: "", cashAppHandle: "$Shop-Cash-Test" }), { zelle: true, venmo: false, cashApp: true }, "as the live shop is: Cash App only");
+  assert.deepEqual(cartWays({ zelleContact: "z@example.com", venmoHandle: " @Shop-Venmo-Test ", cashAppHandle: "" }), { zelle: true, venmo: true, cashApp: false });
   assert.equal(shopName("  @Shop-Venmo-Test "), "@Shop-Venmo-Test", "trimmed, nothing added");
-  assert.deepEqual(ids(payRows({ ...cartWays({ venmoHandle: "", cashAppHandle: "" }), ways: ALL })), ["zelle", "card", "klarna", "bank"]);
-  assert.deepEqual(ids(payRows({ ...cartWays({ venmoHandle: "@V", cashAppHandle: "$C" }), ways: ALL })), ["zelle", "venmo", "cashapp", "card", "klarna", "bank"], "control: with both names, both rows");
+  assert.deepEqual(ids(payRows({ ...cartWays({ zelleContact: "z@example.com", venmoHandle: "", cashAppHandle: "" }), ways: ALL })), ["zelle", "card", "klarna", "bank"]);
+  assert.deepEqual(ids(payRows({ ...cartWays({ zelleContact: "z@example.com", venmoHandle: "@V", cashAppHandle: "$C" }), ways: ALL })), ["zelle", "venmo", "cashapp", "card", "klarna", "bank"], "control: with both names, both rows");
 });
 
 test("NO MADE-UP NAME: nowhere in src/ or api/ is a Venmo or Cash App name written in, nor anything put in place of the shop's own when it is blank", () => {
@@ -151,19 +151,34 @@ test("THE FOOTER: Accepted Payments shows Venmo and Cash App exactly when the Ca
     const f = draw(Footer, { settings, onTrackOrder() {}, onPrivacy() {} });
     return f.find((n) => n.type === "svg" && n.props["aria-label"]).map((n) => n.props["aria-label"]);
   };
-  const ALWAYS = ["Visa", "Mastercard", "American Express", "Discover", "UnionPay", "Klarna", "Bank", "Zelle"];
+  const ALWAYS = ["Visa", "Mastercard", "American Express", "Discover", "UnionPay", "Klarna", "Bank"];
+  const Z = { zelleContact: "z@example.com" }; // Zelle shows only with its email or phone in Settings (2026-12-08)
   const SETTINGS = [
-    [{ venmoHandle: "", cashAppHandle: "$Shop-Cash-Test" }, ["Cash App"], "as the live shop is: no Venmo name, a Cash App one"],
-    [{ venmoHandle: " @Shop-Venmo-Test ", cashAppHandle: "  " }, ["Venmo"], "Venmo only"],
-    [{ venmoHandle: "", cashAppHandle: "" }, [], "no names: neither"],
-    [{ venmoHandle: "@V", cashAppHandle: "$C" }, ["Venmo", "Cash App"], "control: with both names, both badges"],
+    [{ ...Z, venmoHandle: "", cashAppHandle: "$Shop-Cash-Test" }, ["Zelle", "Cash App"], "as the live shop is: no Venmo name, a Cash App one"],
+    [{ ...Z, venmoHandle: " @Shop-Venmo-Test ", cashAppHandle: "  " }, ["Zelle", "Venmo"], "Venmo only"],
+    [{ ...Z, venmoHandle: "", cashAppHandle: "" }, ["Zelle"], "no names: neither"],
+    [{ zelleContact: "", venmoHandle: "@V", cashAppHandle: "$C" }, ["Venmo", "Cash App"], "Zelle box EMPTY: no Zelle badge, the rest as before"],
+    [{ zelleContact: "  ", venmoHandle: "", cashAppHandle: "" }, [], "Zelle box blank: nothing of the shop's own"],
+    [{ ...Z, venmoHandle: "@V", cashAppHandle: "$C" }, ["Zelle", "Venmo", "Cash App"], "control: with all three, all three badges"],
     [undefined, [], "still loading: neither"],
     [null, [], "still loading: neither"],
   ];
   for (const [settings, own, why] of SETTINGS) {
     const shown = badges(settings);
     assert.deepEqual(shown, [...ALWAYS, ...own], why);
-    const checkout = payRows({ ...payWays.cartWays(settings), card: false }).map((r) => r.label).filter((l) => l === "Venmo" || l === "Cash App");
-    assert.deepEqual(shown.filter((l) => l === "Venmo" || l === "Cash App"), checkout, `${why}: the same as the checkout's rows`);
+    const checkout = payRows({ ...payWays.cartWays(settings), card: false }).map((r) => r.label).filter((l) => l === "Zelle" || l === "Venmo" || l === "Cash App");
+    assert.deepEqual(shown.filter((l) => l === "Zelle" || l === "Venmo" || l === "Cash App"), checkout, `${why}: the same as the checkout's rows`);
   }
+});
+
+// Zelle follows the same rule (Andy, 2026-12-02): shown only with its email or phone in Admin -> Settings.
+// The built-in settings no longer carry one, so an emptied box hides Zelle everywhere.
+test("ZELLE: offered only with its contact in Settings (checkout rows and footer); the built-in settings have none", async () => {
+  const { DEFAULT_STATE } = await import("../src/constants.js");
+  assert.equal(payWays.shopName(DEFAULT_STATE.settings.zelleContact), "", "no built-in Zelle contact to fall back on");
+  const rows = (s) => ids(payRows({ ...payWays.cartWays(s), card: false }));
+  assert.deepEqual(rows({ zelleContact: "z@example.com" }), ["zelle"], "filled: shows");
+  assert.deepEqual(rows({ zelleContact: "" }), [], "empty: hidden");
+  assert.deepEqual(rows(DEFAULT_STATE.settings), [], "built-in settings: hidden");
+  assert.notDeepEqual(rows({ zelleContact: "z@example.com" }), rows({ zelleContact: "" }), "positive control: the two states differ");
 });

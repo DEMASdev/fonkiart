@@ -8,7 +8,7 @@ export const DEFAULT_CATEGORIES = ["The Ladies", "Ocean", "Mountain", "Windows",
 export const DEFAULT_STATE = {
   items: [],
   categories: DEFAULT_CATEGORIES,
-  settings: { zelleContact: "fonkiart@gmail.com", zelleLabel: "email", venmoHandle: "", cashAppHandle: "", stripeLink: "", couponDiscount: 15, instagram: "", facebook: "", tiktok: "", navVisible: {} }
+  settings: { zelleContact: "", zelleLabel: "email", venmoHandle: "", cashAppHandle: "", stripeLink: "", couponDiscount: 15, instagram: "", facebook: "", tiktok: "", navVisible: {} }
 };
 
 export const NAV_ITEMS = [

@@ -4,7 +4,7 @@ const SocialLink = ({ href, title, children }) => href ? (
   <a href={href} target="_blank" rel="noopener noreferrer" title={title}>{children}</a>
 ) : null;
 
-// Accepted Payments shows Venmo and Cash App only when the Cart's checkout offers them: with the shop's
+// Accepted Payments shows Zelle, Venmo and Cash App only when the Cart's checkout offers them: with the shop's
 // own name for each in Admin -> Settings (cartWays, src/lib/payWays.js). No settings yet: neither, so a
 // badge never shows for a way the shop may not take. tests/payWays.test.js ("THE FOOTER") holds it.
 // Care & Delivery (src/pages/CarePage.jsx) sits beside Privacy (Andy, 2026-12-02); tests/care.test.js holds it.
@@ -38,7 +38,7 @@ export default function Footer({ settings, onTrackOrder, onCare, onPrivacy }) {
             <svg viewBox="0 0 48 30" xmlns="http://www.w3.org/2000/svg" aria-label="UnionPay"><rect width="48" height="30" rx="4" fill="#00447C"/><path d="M4 0h13l-6 30H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" fill="#E21836"/><path d="M31 0h13a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H25z" fill="#007B84"/><text x="24" y="19" fontFamily="Arial,sans-serif" fontSize="8.5" fontWeight="bold" fill="#FFFFFF" textAnchor="middle">UnionPay</text></svg>
             <svg viewBox="0 0 48 30" xmlns="http://www.w3.org/2000/svg" aria-label="Klarna"><rect width="48" height="30" rx="4" fill="#FFB3C7"/><text x="24" y="19.5" fontFamily="Arial,sans-serif" fontSize="10" fontWeight="bold" fill="#0B051D" textAnchor="middle">Klarna.</text></svg>
             <svg viewBox="0 0 48 30" xmlns="http://www.w3.org/2000/svg" aria-label="Bank"><rect width="48" height="30" rx="4" fill="#fff" stroke="#e0e0e0" strokeWidth="1"/><path d="M6 12.5L13 8l7 4.5z" fill="#1F2A44"/><rect x="7.5" y="13.5" width="2" height="6" fill="#1F2A44"/><rect x="12" y="13.5" width="2" height="6" fill="#1F2A44"/><rect x="16.5" y="13.5" width="2" height="6" fill="#1F2A44"/><rect x="6" y="20.5" width="14" height="2" fill="#1F2A44"/><text x="33" y="19" fontFamily="Arial,sans-serif" fontSize="10" fontWeight="bold" fill="#1F2A44" textAnchor="middle">Bank</text></svg>
-            <svg viewBox="0 0 48 30" xmlns="http://www.w3.org/2000/svg" aria-label="Zelle"><rect width="48" height="30" rx="4" fill="#6D1ED4"/><text x="24" y="20" fontFamily="Arial,sans-serif" fontSize="13" fontWeight="bold" fill="#FFFFFF" textAnchor="middle">Zelle</text></svg>
+            {own.zelle && <svg viewBox="0 0 48 30" xmlns="http://www.w3.org/2000/svg" aria-label="Zelle"><rect width="48" height="30" rx="4" fill="#6D1ED4"/><text x="24" y="20" fontFamily="Arial,sans-serif" fontSize="13" fontWeight="bold" fill="#FFFFFF" textAnchor="middle">Zelle</text></svg>}
             {own.venmo && <svg viewBox="0 0 48 30" xmlns="http://www.w3.org/2000/svg" aria-label="Venmo"><rect width="48" height="30" rx="4" fill="#3D95CE"/><text x="24" y="20" fontFamily="Arial,sans-serif" fontSize="11" fontWeight="bold" fill="#FFFFFF" textAnchor="middle" letterSpacing=".5">Venmo</text></svg>}
             {own.cashApp && <svg viewBox="0 0 48 30" xmlns="http://www.w3.org/2000/svg" aria-label="Cash App"><rect width="48" height="30" rx="4" fill="#00D632"/><text x="24" y="14" fontFamily="Arial,sans-serif" fontSize="7.5" fontWeight="bold" fill="#FFFFFF" textAnchor="middle" letterSpacing=".3">CASH</text><text x="24" y="23" fontFamily="Arial,sans-serif" fontSize="7.5" fontWeight="bold" fill="#FFFFFF" textAnchor="middle" letterSpacing=".3">APP</text></svg>}
           </div>
