@@ -32,7 +32,10 @@ export default function WelcomeModal({ onClose, discount = 15, artworks = [], sa
     setSubmitted(true);
   };
 
-  const previewImgs = artworks.filter(a => a.image && !a.isSold).slice(0, 3);
+  // Unsold pieces first, SOLD ones to fill the rest, so the three boxes are always art (Andy, 2026-12-02:
+  // "we need the art to be shown either way !"; every piece is sold today). Shown whole, never cropped.
+  const withArt = artworks.filter(a => a.image);
+  const previewImgs = [...withArt.filter(a => !a.isSold), ...withArt.filter(a => a.isSold)].slice(0, 3);
   const box = useDialog(onClose); // a window for the keyboard and a screen reader (src/lib/a11y.js)
 
   return (
