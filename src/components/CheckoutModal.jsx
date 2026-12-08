@@ -561,7 +561,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
         <h2 className="checkout-thanks">Thank you!</h2>
         <p style={{ color:"var(--muted)", fontSize:16, lineHeight:1.7, marginBottom:16 }}>
           Your order for <strong>{itemsLabel}</strong> has been received.<br />
-          Fonkiart will confirm and reach out about shipping.
+          We will confirm your order within 24–48 hours, then carefully pack your {items.length > 1 ? "pieces so they arrive" : "piece so it arrives"} as beautifully as {items.length > 1 ? "they" : "it"} left the studio. Your tracking number will follow as soon as {items.length > 1 ? "they ship" : "it ships"}.
         </p>
         {/* Their art, shining (Andy, 2026-11-24); it was only a painter's palette. */}
         <div className="checkout-own"><OwnArt pieces={items.map(i => ({ title: i.title, image: i.image }))} /></div>

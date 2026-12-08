@@ -317,7 +317,7 @@ export function orderBuyer({ firstName, orderRef, items, total, applied, addr })
     + (total ? `<p style="margin:8px 0 0;font-family:${SANS};font-size:23px;font-weight:bold;color:${C.gold};">Total: $${money(total)}${applied ? ` &nbsp;<span style="font-size:16px;font-weight:normal;color:${C.ok};">✓ ${e(applied)}</span>` : ""}</p>` : "")
     + (addr ? `<p style="margin:10px 0 0;font-size:16px;color:${C.muted};"><strong>Ship to:</strong> ${e(addr)}</p>` : "");
   return frame(`Thank you, ${e(firstName)}!`,
-    p("Your order has been received. Fonkiart will confirm and reach out about shipping within 24–48 hours.")
+    p(`Your order has been received. We will confirm your order within 24–48 hours, then carefully pack your ${items.length > 1 ? "pieces so they arrive" : "piece so it arrives"} as beautifully as ${items.length > 1 ? "they" : "it"} left the studio. Your tracking number will follow as soon as ${items.length > 1 ? "they ship" : "it ships"}.`)
     + panel("Order Summary", summary)
     + salesTerms
     + small(`Questions? Reply to this email and quote your reference number. You can also reach us at ${shopEmail}.`)
