@@ -59,13 +59,11 @@ test("the collectors' rooms show money in Cormorant Garamond 600 with lining fig
   }
 });
 
-// Andy, 2026-11-18: "the ticker text at the top is 30% too big". Shown 16 / 14 / 11px side by side, he
-// picked "ticker 2ao" = 11px: his own exception to the 16px floor. Pinned so a later floor sweep
-// doesn't raise it again.
-test("the ticker at the top stays at 11px (Andy's pick, 11-18)", () => {
+// Andy, 2026-12-08: the ticker's words go to 16px (they were 11px, his pick on 11-18). tests/marqueeStrip.test.js holds the rest.
+test("the ticker at the top is 16px, spacing unchanged", () => {
   const r = rule(".marquee-item");
   assert.ok(r, ".marquee-item is in src/index.css");
-  assert.match(r, /font-size:11px;/, ".marquee-item: 11px");
+  assert.match(r, /font-size:16px;/, ".marquee-item: 16px");
   assert.match(r, /letter-spacing:\.14em;/, ".marquee-item: the spacing he saw in the picture");
 });
 
