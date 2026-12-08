@@ -6,17 +6,19 @@ import { SALES_FINAL, DAMAGED } from "../lib/salesTerms";
 // professional !"), linked at the bottom of the site beside Privacy. Written the way a gallery would:
 // warm, confident, short.
 // ⛔ Every sentence is a promise of care or something the shop already does. It must NOT say, unless Andy
-// says the shop does it: insured, tracking numbers, museum-grade, archival, acid-free, white-glove, a
+// says the shop does it: insured, museum-grade, archival, acid-free, white-glove, a
 // delivery time, a certificate, a signature on delivery, crates. And nothing about what shipping costs:
 // the shop pays it and says nothing about it (Andy's ruling). "Ships worldwide" is his ruling too.
 // The damage promise is the one he picked, "110bm", word for word, and his "sales are final" with it:
 // both from src/lib/salesTerms.js, the same words the checkout, the invoice page and the order emails
 // use, so they can never drift apart. tests/care.test.js holds all of it.
+// Tracking is allowed since 2026-12-08, in ONE sentence only (part II), Andy: "228bm yes, always tracked !"
+// Any other tracking claim stays forbidden.
 const DAMAGE_PROMISE = DAMAGED;
 
 const PARTS = [
   ["I", "Every piece, every collector", "We look over each piece before it leaves our studio, and we look after every order as if the art were going to hang on our own wall. Your first piece or your tenth, you are a collector to us, and we are grateful you are here."],
-  ["II", "How your art travels", "We pack every piece with the same care it was created with, so it is protected for its journey. From the Florida Keys, we ship worldwide."],
+  ["II", "How your art travels", "We pack every piece with the same care it was created with, so it is protected for its journey. From the Florida Keys, we ship worldwide. Every order ships with a tracking number, so you can follow your piece to your door."],
 ];
 
 export default function CarePage({ setPage }) {

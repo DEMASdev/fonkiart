@@ -45,6 +45,8 @@ function draw(Component, props) {
 const care = async (props = {}) => draw(await component("src/pages/CarePage.jsx", { "../lib/shopEmail": shopEmail, "../lib/salesTerms": salesTerms }), props);
 
 const NAME = "Care & Delivery";
+// Andy, 2026-12-08: "228bm yes, always tracked !" The one tracking sentence the page may carry (part II).
+const TRACKING = "Every order ships with a tracking number, so you can follow your piece to your door.";
 const DAMAGE = "If your piece arrives damaged, email support@fonkiart.com with photos within 48 hours of delivery and we'll replace it or refund you.";
 
 // ── 1. the site around it ───────────────────────────────────────
@@ -123,7 +125,8 @@ test("no word about what shipping costs, and no claim the shop can't prove", asy
   const p = await care();
   const all = p.words();
   assert.doesNotMatch(all, COST, "the shop pays shipping and says nothing about it");
-  assert.doesNotMatch(all.replace(DAMAGE, ""), UNPROVEN, "only what the shop keeps, or a promise of care");
+  assert.equal(all.split(TRACKING).length, 2, "the approved tracking sentence, once, word for word");
+  assert.doesNotMatch(all.replace(DAMAGE, "").replace(TRACKING, ""), UNPROVEN, "only what the shop keeps, or a promise of care");
   assert.doesNotMatch(all, /free shipping/i);
   assert.match(all, /\bwe ship worldwide\b/, "ships worldwide (Andy's ruling)");
   // The footer's link says no more than the page's name.
