@@ -50,7 +50,7 @@ export default function CollectorsSection() {
             <button className="collectors-submit" onClick={handleJoin} disabled={loading}>
               {loading ? "Joining…" : "Join the Collectors Club →"}
             </button>
-            <p style={{ fontSize:16, color:"var(--ink)", opacity:.45, letterSpacing:".03em" }}>No spam. Unsubscribe anytime.</p>
+            <p style={{ fontSize:16, color:"var(--ink)", opacity:.64, letterSpacing:".03em" }}>No spam. Unsubscribe anytime.</p>
           </>
         )}
       </div>

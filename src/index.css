@@ -1,7 +1,7 @@
 * { box-sizing:border-box;margin:0;padding:0; }
 body { font-family:'DM Sans',sans-serif;background:#fff;color:#1c1a18; }
 :root {
-  --cream:#fff;--white:#fff;--ink:#1c1a18;--muted:#9e7fa0;--accent:#b8923f;--border:#e8c97a;--gold:#b8923f;--label:#df88cc;--pink:#ffcdf4;--sidebar-bg:#DF88B7;--sidebar:0px;--sidebar-w:272px;--topbar:58px;--marquee:38px;
+  --cream:#fff;--white:#fff;--ink:#1c1a18;--muted:#8b698d;--accent:#b8923f;--border:#e8c97a;--gold:#b8923f;--label:#df88cc;--pink:#ffcdf4;--sidebar-bg:#DF88B7;--sidebar:0px;--sidebar-w:272px;--topbar:58px;--marquee:38px;
   /* ── "IT WORKED" COLOURS: paid, done, applied, copied, signed in. NO GREEN anywhere on the site
      (Andy, 2026-11-22: "i do not like the green no green on the sile maybe soft lilac or violet but no
      green"). Two choices from the site's plum family, for Andy to pick by eye, A "soft lilac" and B "violet":
@@ -148,7 +148,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .hero-title em { font-style:italic;color:#ffe066;font-weight:600;font-size:1.25em; }
 .hero-sub { font-size:17px;color:#fff;line-height:1.55;max-width:340px; }
 .hero-right { position:relative;overflow:hidden;background:#fff;border:3px solid #d4a847; }
-.hero-shop-btn { position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(10,8,6,.55);backdrop-filter:blur(6px);border:1px solid rgba(212,168,71,.6);color:#fff;padding:11px 22px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;transition:all .25s;white-space:nowrap; }
+.hero-shop-btn { position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(10,8,6,.56);backdrop-filter:blur(6px);border:1px solid rgba(212,168,71,.6);color:#fff;padding:11px 22px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;transition:all .25s;white-space:nowrap; }
 .hero-shop-btn:hover { background:#d4a847;border-color:#d4a847; }
 /* The two hero buttons. Their sizes were inline until 2026-11-18; phones stack them, below. */
 .hero-buttons .btn-p { font-size:16px;letter-spacing:.16em;padding:13px 28px; }
@@ -776,7 +776,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 /* The "Collectors Club" heading: the same deeper rose as "Shop Now" (contrast 4.66; it was 1.83). The Join button keeps its pink. */
 .collectors-badge { display:inline-block;font-family:'Cormorant Garamond',serif;font-size:clamp(28px,3.5vw,46px);font-weight:600;letter-spacing:.08em;color:#9c3a76;margin-bottom:8px;line-height:1; }
 .collectors-title { font-family:'Cormorant Garamond',serif;font-size:clamp(21px,1.9vw,26px);font-weight:300;line-height:1.3;color:var(--ink);margin-bottom:8px;opacity:.8; }
-.collectors-sub { font-size:17px;color:var(--ink);opacity:.55;line-height:1.6;max-width:420px; }
+.collectors-sub { font-size:17px;color:var(--ink);opacity:.64;line-height:1.6;max-width:420px; }
 .collectors-form { display:flex;flex-direction:column;gap:8px;max-width:380px; }
 .collectors-input { border:1px solid var(--label);padding:11px 14px;background:#fff;font-family:'DM Sans',sans-serif;font-size:16px;color:var(--ink); }
 .collectors-input:focus { border-color:var(--sidebar-bg); }
@@ -784,7 +784,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .collectors-submit:hover { background:var(--label); }
 
 /* ── MOBILE BOTTOM NAV ── */
-.mobile-bottom-nav-btn { flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:none;cursor:pointer;font-size:16px;letter-spacing:.01em;text-transform:none;color:#bbb;transition:color .18s;padding:8px 0 4px;font-family:'DM Sans',sans-serif;position:relative; }
+.mobile-bottom-nav-btn { flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:none;cursor:pointer;font-size:16px;letter-spacing:.01em;text-transform:none;color:#757575;transition:color .18s;padding:8px 0 4px;font-family:'DM Sans',sans-serif;position:relative; }
 .mobile-bottom-nav-btn::before { content:'';position:absolute;top:-2px;left:50%;transform:translateX(-50%);width:0;height:3px;background:var(--sidebar-bg);transition:width .2s ease;border-radius:0 0 4px 4px; }
 .mobile-bottom-nav-btn.active { color:var(--sidebar-bg); }
 .mobile-bottom-nav-btn.active::before { width:36px; }
