@@ -60,7 +60,7 @@ export default function CatalogPage({ data, addToCart, cart, onCheckout, initial
       <div className="catalog-search-wrap">
         <input className="catalog-search" aria-label="Search artworks" placeholder="Search artworks…" value={search} onChange={e => handleSearch(e.target.value)} />
         <select aria-label="Sort" value={sort} onChange={e => { setSort(e.target.value); setPage(1); }}
-          style={{ border:"1px solid var(--border)", padding:"8px 12px", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".04em", background:"var(--cream)", color:"var(--ink)", outline:"none", cursor:"pointer" }}>
+          style={{ border:"1px solid var(--border)", padding:"8px 12px", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".04em", background:"var(--cream)", color:"var(--ink)", cursor:"pointer" }}>
           <option value="default">Sort: Default</option>
           <option value="price-asc">Price: Low → High</option>
           <option value="price-desc">Price: High → Low</option>

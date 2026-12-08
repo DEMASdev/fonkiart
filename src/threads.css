@@ -39,7 +39,7 @@
 .rq-msg-body { white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink); }
 
 .rq-reply { display:flex;flex-direction:column;gap:10px; }
-.rq-input { width:100%;border:1px solid var(--border);padding:12px 14px;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.5;color:var(--ink);outline:none;resize:vertical;background:#fff; }
+.rq-input { width:100%;border:1px solid var(--border);padding:12px 14px;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.5;color:var(--ink);resize:vertical;background:#fff; }
 .rq-input:focus { border-color:var(--accent); }
 .rq-reply-row { display:flex;justify-content:space-between;align-items:center;gap:12px; }
 .rq-reply-row .btn-p { flex-shrink:0;min-height:44px;font-size:16px; }

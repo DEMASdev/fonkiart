@@ -45,7 +45,7 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
   const CR = { bg:"#0f0e0c", card:"#1a1816", border:"#2e2a24", gold:"#c9a96e", muted:"#7a6f63", text:"#f2f2f2" };
 
   return (
-    <div style={{ minHeight:"100vh", background:CR.bg, color:CR.text, fontFamily:"'DM Sans',sans-serif" }}>
+    <div style={{ "--ring":CR.text, minHeight:"100vh", background:CR.bg, color:CR.text, fontFamily:"'DM Sans',sans-serif" }}>
       <div style={{ position:"sticky", top:0, zIndex:100, background:CR.bg, borderBottom:`1px solid ${CR.border}`, padding:"8px clamp(16px, 4vw, 40px)", minHeight:60, display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:"6px 16px" }}>
         <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:"clamp(15px, 4.6vw, 20px)", fontWeight:600, letterSpacing:".18em", textTransform:"uppercase", color:CR.gold, display:"flex", alignItems:"center", gap:10 }}>
           <div style={{ width:6, height:6, borderRadius:"50%", background:CR.gold }} />
@@ -151,14 +151,14 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
                   <div key={id}>
                     <label style={{ fontSize:16, letterSpacing:".08em", textTransform:"uppercase", color:CR.muted, display:"block", marginBottom:6 }}>{label}</label>
                     <input type={type} autoCapitalize={type === "email" ? "none" : undefined} value={val} onChange={e=>setCommForm(f=>({...f,[key]:e.target.value}))}
-                      style={{ width:"100%", background:CR.card, border:`1px solid ${CR.border}`, color:CR.text, padding:"12px 16px", fontFamily:"'DM Sans',sans-serif", fontSize:16, outline:"none", boxSizing:"border-box" }}
+                      style={{ width:"100%", background:CR.card, border:`1px solid ${CR.border}`, color:CR.text, padding:"12px 16px", fontFamily:"'DM Sans',sans-serif", fontSize:16, boxSizing:"border-box" }}
                       onFocus={e=>e.target.style.borderColor=CR.gold} onBlur={e=>e.target.style.borderColor=CR.border} />
                   </div>
                 ))}
                 <div>
                   <label style={{ fontSize:16, letterSpacing:".08em", textTransform:"uppercase", color:CR.muted, display:"block", marginBottom:6 }}>Your Idea</label>
                   <textarea value={commForm.idea} onChange={e=>setCommForm(f=>({...f,idea:e.target.value}))} placeholder="Describe the piece you have in mind…"
-                    style={{ width:"100%", background:CR.card, border:`1px solid ${CR.border}`, color:CR.text, padding:"12px 16px", fontFamily:"'DM Sans',sans-serif", fontSize:16, outline:"none", minHeight:120, resize:"vertical", boxSizing:"border-box" }}
+                    style={{ width:"100%", background:CR.card, border:`1px solid ${CR.border}`, color:CR.text, padding:"12px 16px", fontFamily:"'DM Sans',sans-serif", fontSize:16, minHeight:120, resize:"vertical", boxSizing:"border-box" }}
                     onFocus={e=>e.target.style.borderColor=CR.gold} onBlur={e=>e.target.style.borderColor=CR.border} />
                 </div>
                 {commErr && <p role="alert" style={{ fontSize:16, lineHeight:1.5, color:"#ff8fa3" }}>{commErr}</p>}

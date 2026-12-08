@@ -75,7 +75,7 @@ export default function AuthModal({ user, onClose, artworks = [] }) {
               <>
                 <p>Enter your email and we'll send a secure sign-in link. No password needed.</p>
                 <input type="email" autoComplete="email" aria-label="Your email" aria-invalid={err ? true : undefined} value={email} onChange={e => { setEmail(e.target.value); setErr(""); }} placeholder="your@email.com" onKeyDown={e => e.key === "Enter" && sendOtp()}
-                  style={{ width:"100%", border:"1px solid var(--border)", padding:"11px 14px", fontFamily:"'DM Sans',sans-serif", fontSize:16, outline:"none", marginBottom:8 }} />
+                  style={{ width:"100%", border:"1px solid var(--border)", padding:"11px 14px", fontFamily:"'DM Sans',sans-serif", fontSize:16, marginBottom:8 }} />
                 {err && <p role="alert" style={{ color:"#c0392b", fontSize:16, lineHeight:1.5, marginBottom:8 }}>{err}</p>}
                 <button className="btn-p" style={{ width:"100%", background:"var(--sidebar-bg)", marginBottom:10, padding:"14px", fontSize:16 }} onClick={sendOtp} disabled={loading}>
                   {loading ? "Sending…" : "Send Request →"}

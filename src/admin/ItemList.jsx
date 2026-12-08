@@ -95,7 +95,7 @@ export default function ItemList({ data, deleteArtwork, patchArtwork, onEdit }) 
           placeholder="Search by title or category…"
           value={search}
           onChange={e => handleSearch(e.target.value)}
-          style={{ flex:1, minWidth:0, border:"1px solid var(--border)", padding:"7px 11px", outline:"none" }}
+          style={{ flex:1, minWidth:0, border:"1px solid var(--border)", padding:"7px 11px" }}
         />
         {search && <button className="btn-s" onClick={() => handleSearch("")}>Clear</button>}
         <span style={{ color:"var(--muted)", whiteSpace:"nowrap" }}>{filtered.length} result{filtered.length!==1?"s":""}</span>

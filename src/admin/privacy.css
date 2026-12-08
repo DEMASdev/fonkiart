@@ -7,7 +7,7 @@
 .pv-lead { color:var(--ink); margin:0 0 20px; max-width:760px; }
 .pv-find label { display:block; font-size:16px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
 .pv-find-row { display:flex; gap:10px; flex-wrap:wrap; }
-.pv-find-row input { flex:1; min-width:240px; border:1px solid var(--border); background:#fff; padding:10px 14px; font-family:'DM Sans',sans-serif; color:var(--ink); outline:none; }
+.pv-find-row input { flex:1; min-width:240px; border:1px solid var(--border); background:#fff; padding:10px 14px; font-family:'DM Sans',sans-serif; color:var(--ink); }
 .pv-find-row input:focus { border-color:var(--accent); }
 .pv-err { color:#c0392b; margin:14px 0; }
 .pv-found { margin-top:28px; }

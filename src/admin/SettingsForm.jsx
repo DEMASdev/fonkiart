@@ -53,7 +53,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       <div className="fld" style={{ maxWidth: 320, marginBottom: 18 }}>
         <label>Section</label>
         <select value={section} onChange={e => setSection(e.target.value)}
-          style={{ border:"1px solid var(--border)", padding:"10px 12px", letterSpacing:".04em", background:"#fff", color:"var(--ink)", outline:"none", cursor:"pointer", width:"100%" }}>
+          style={{ border:"1px solid var(--border)", padding:"10px 12px", letterSpacing:".04em", background:"#fff", color:"var(--ink)", cursor:"pointer", width:"100%" }}>
           {SETTINGS_SECTIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
       </div>
@@ -128,7 +128,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
           <div style={{ display:"flex", gap:8 }}>
             <input value={newCat} onChange={e=>setNewCat(e.target.value)} placeholder="New category…"
               onKeyDown={e=>e.key==="Enter"&&(()=>{ const c=newCat.trim();if(c&&!cats.includes(c)){setCats([...cats,c]);setNewCat("");}})()}
-              style={{ flex:1, border:"1px solid var(--border)", padding:"8px 12px", outline:"none" }} />
+              style={{ flex:1, border:"1px solid var(--border)", padding:"8px 12px" }} />
             <button className="btn-s" onClick={()=>{ const c=newCat.trim();if(c&&!cats.includes(c)){setCats([...cats,c]);setNewCat("");} }}>Add</button>
           </div>
         </div>

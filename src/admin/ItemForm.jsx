@@ -216,7 +216,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
                   addCategory();
                 }
               }}
-              style={{flex:1,border:"1px solid var(--border)",padding:"8px 12px",outline:"none"}} />
+              style={{flex:1,border:"1px solid var(--border)",padding:"8px 12px"}} />
             <button className="btn-p" style={{padding:"8px 16px",flexShrink:0}} onClick={() => {
               addCategory();
             }}>Add</button>

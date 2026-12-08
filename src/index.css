@@ -52,6 +52,13 @@ body { font-family:'DM Sans',sans-serif;background:#fff;color:#1c1a18; }
 main:focus, [role="dialog"]:focus, [data-focus-here]:focus { outline:none; }
 /* A piece's picture opens it: with the keyboard too, and its ring drawn inside the frame. */
 img[role="button"]:focus-visible { outline:3px solid var(--ink);outline-offset:-3px; }
+/* TYPING BOXES (Andy, 2026-12-08): the box being typed in gets a dark ring (17:1 on white) with a small gap, so
+   nobody is lost. Only the focused box shows it; each box keeps its own border and colours. A dark page sets --ring. */
+input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=button],[type=submit],[type=reset],[type=image],[type=hidden]):focus-visible, textarea:focus-visible, select:focus-visible { outline:3px solid var(--ring,var(--ink));outline-offset:2px; }
+@supports not selector(:focus-visible) { input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=button],[type=submit],[type=reset],[type=image],[type=hidden]):focus, textarea:focus, select:focus { outline:3px solid var(--ring,var(--ink));outline-offset:2px; } }
+/* the coupon box is a frame round a bare input: the frame wears the ring */
+.orders-tab .o-coupon-box input:focus-visible { outline:none; }
+.orders-tab .o-coupon-box:focus-within { outline:3px solid var(--ink);outline-offset:2px; }
 .sidebar-logo {
   padding:calc(var(--marquee) + 16px) 24px 22px;
   border-bottom:2px solid var(--border);
@@ -193,7 +200,7 @@ img[role="button"]:focus-visible { outline:3px solid var(--ink);outline-offset:-
 
 /* ── CATALOG SEARCH ── */
 .catalog-search-wrap { padding:12px 48px;background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px; }
-.catalog-search { max-width:360px;width:100%;border:1px solid var(--border);padding:8px 14px;font-family:'DM Sans',sans-serif;font-size:16px;outline:none;background:var(--cream); }
+.catalog-search { max-width:360px;width:100%;border:1px solid var(--border);padding:8px 14px;font-family:'DM Sans',sans-serif;font-size:16px;background:var(--cream); }
 .catalog-search:focus { border-color:var(--accent); }
 .catalog-search-count { font-size:16px;color:var(--muted); }
 
@@ -310,7 +317,7 @@ img[role="button"]:focus-visible { outline:3px solid var(--ink);outline-offset:-
 .admin-main h2 { font-family:'DM Sans',sans-serif;font-size:17px;font-weight:600;margin-bottom:18px; }
 .fld { margin-bottom:16px; }
 .fld label { display:block;font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px; }
-.fld input,.fld textarea,.fld select { width:100%;border:1px solid var(--border);background:#fff;padding:9px 13px;font-family:'DM Sans',sans-serif;font-size:15px;color:var(--ink);outline:none;transition:border-color .2s; }
+.fld input,.fld textarea,.fld select { width:100%;border:1px solid var(--border);background:#fff;padding:9px 13px;font-family:'DM Sans',sans-serif;font-size:15px;color:var(--ink);transition:border-color .2s; }
 .fld input:focus,.fld textarea:focus,.fld select:focus { border-color:var(--accent); }
 .fld textarea { resize:vertical;min-height:76px; }
 .img-drop { width:100%;height:170px;border:2px dashed var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;margin-bottom:14px;transition:border-color .2s;color:var(--muted);font-size:16px; }
@@ -360,7 +367,7 @@ img[role="button"]:focus-visible { outline:3px solid var(--ink);outline-offset:-
 .crm-table th { font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 14px;text-align:left;border-bottom:2px solid var(--border);background:var(--cream); }
 .crm-table td { padding:12px 14px;border-bottom:1px solid var(--border);font-size:16px;vertical-align:middle; }
 .crm-table tr:hover td { background:#f7f7f7; }
-.crm-search { width:100%;border:1px solid var(--border);padding:9px 14px;font-family:'DM Sans',sans-serif;font-size:16px;outline:none;margin-bottom:20px; }
+.crm-search { width:100%;border:1px solid var(--border);padding:9px 14px;font-family:'DM Sans',sans-serif;font-size:16px;margin-bottom:20px; }
 .crm-search:focus { border-color:var(--accent); }
 .crm-empty { text-align:center;padding:60px 0;color:var(--muted);font-size:17px; }
 .crm-add-form { background:#fff;border:1px solid var(--border);padding:24px;margin-bottom:24px;max-width:560px; }
@@ -771,7 +778,7 @@ img[role="button"]:focus-visible { outline:3px solid var(--ink);outline-offset:-
 .collectors-title { font-family:'Cormorant Garamond',serif;font-size:clamp(21px,1.9vw,26px);font-weight:300;line-height:1.3;color:var(--ink);margin-bottom:8px;opacity:.8; }
 .collectors-sub { font-size:17px;color:var(--ink);opacity:.55;line-height:1.6;max-width:420px; }
 .collectors-form { display:flex;flex-direction:column;gap:8px;max-width:380px; }
-.collectors-input { border:1px solid var(--label);padding:11px 14px;background:#fff;font-family:'DM Sans',sans-serif;font-size:16px;outline:none;color:var(--ink); }
+.collectors-input { border:1px solid var(--label);padding:11px 14px;background:#fff;font-family:'DM Sans',sans-serif;font-size:16px;color:var(--ink); }
 .collectors-input:focus { border-color:var(--sidebar-bg); }
 .collectors-submit { background:var(--sidebar-bg);color:#fff;border:none;padding:12px 22px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.1em;text-transform:uppercase;transition:background .2s; }
 .collectors-submit:hover { background:var(--label); }
@@ -1387,7 +1394,7 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .ship-dlg-label { display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px;font-size:16px;color:var(--muted); }
 .ship-dlg-needed { font-size:16px;color:#9a4a0c; }
 /* margin-top:auto: when one label in a row runs to two lines, the two boxes still line up. */
-.ship-dlg-field input { width:100%;min-width:0;margin-top:auto;padding:10px 14px;font-family:inherit;font-size:17px;color:var(--ink);background:#fff;border:1px solid var(--border);border-radius:10px;outline:none;transition:border-color .15s,box-shadow .15s; }
+.ship-dlg-field input { width:100%;min-width:0;margin-top:auto;padding:10px 14px;font-family:inherit;font-size:17px;color:var(--ink);background:#fff;border:1px solid var(--border);border-radius:10px;transition:border-color .15s,box-shadow .15s; }
 .ship-dlg-field.is-needed input { background:#fffaf5;border-color:#f3c49b; }
 .ship-dlg-field input:focus { border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,146,63,.2); }
 .ship-dlg-err { margin:14px 0 0;font-size:16px;color:#c0392b; }
@@ -1668,7 +1675,7 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 /* The fields: a line to write on, not a box. */
 .checkout-gallery .fld { margin-bottom:18px; }
 .checkout-gallery .fld label { font-size:16px;letter-spacing:.1em;color:var(--quiet);margin-bottom:2px; }
-.checkout-gallery .fld input, .checkout-coupon-input { -webkit-appearance:none;appearance:none;width:100%;min-width:0;font-family:'DM Sans',sans-serif;font-size:17px;color:var(--ink);padding:8px 0 9px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;outline:none;transition:border-color .2s,box-shadow .2s; }
+.checkout-gallery .fld input, .checkout-coupon-input { -webkit-appearance:none;appearance:none;width:100%;min-width:0;font-family:'DM Sans',sans-serif;font-size:17px;color:var(--ink);padding:8px 0 9px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;transition:border-color .2s,box-shadow .2s; }
 .checkout-gallery .fld input:focus, .checkout-coupon-input:focus { border-bottom-color:var(--gold);box-shadow:0 1px 0 var(--gold); }
 .checkout-coupon { margin:6px 0 0; }
 .checkout-coupon-label { font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:var(--quiet);margin-bottom:4px; }

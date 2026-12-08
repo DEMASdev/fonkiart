@@ -68,7 +68,7 @@ export default function WelcomeModal({ onClose, discount = 15, artworks = [], sa
               <>
                 <p>Enter your email and we'll send your unique coupon instantly.</p>
                 <input type="email" autoComplete="email" aria-label="Your email" aria-invalid={err ? true : undefined} value={email} onChange={e => { setEmail(e.target.value); setErr(""); }} placeholder="your@email.com" onKeyDown={e => e.key === "Enter" && handleSubmit()}
-                  style={{ width:"100%", border:"1px solid var(--border)", padding:"11px 14px", fontFamily:"'DM Sans',sans-serif", fontSize:16, outline:"none", marginBottom:8 }} />
+                  style={{ width:"100%", border:"1px solid var(--border)", padding:"11px 14px", fontFamily:"'DM Sans',sans-serif", fontSize:16, marginBottom:8 }} />
                 {err && <p role="alert" style={{ color:"#c0392b", fontSize:16, marginBottom:6 }}>{err}</p>}
                 <button className="btn-p" style={{ width:"100%", background:"var(--gold)", marginBottom:10, padding:"14px", fontSize:16 }} onClick={handleSubmit} disabled={loading}>
                   {loading ? "Sending…" : "Get My Coupon →"}
