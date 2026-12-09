@@ -1,0 +1,284 @@
+{
+  "_about": "Every table.column the shop's code reads or writes, kept in step with the code by tests/schemaExpected.test.js (offline) and proven against the live database by tools/schema-check.mjs. control = a column that must exist on that table (the check's positive control). Add a column here in the same commit as the code that uses it, and run the SQL in db/ first.",
+  "tables": {
+    "admin_auth": {
+      "control": "id",
+      "columns": [
+        "id",
+        "password_hash",
+        "reset_expires_at",
+        "reset_requested_at",
+        "reset_token_hash",
+        "token_secret",
+        "updated_at"
+      ]
+    },
+    "Artworks": {
+      "control": "id",
+      "columns": [
+        "category",
+        "created_at",
+        "description",
+        "dimensions",
+        "id",
+        "image",
+        "images",
+        "isChildren",
+        "isCollectorsOnly",
+        "isEarlyAccess",
+        "isNew",
+        "isSold",
+        "medium",
+        "price",
+        "salePrice",
+        "stripeLink",
+        "title"
+      ]
+    },
+    "Orders": {
+      "control": "id",
+      "columns": [
+        "amount",
+        "art_held",
+        "bank_page",
+        "client_email",
+        "client_name",
+        "created_at",
+        "due_date",
+        "id",
+        "invoice_approved",
+        "invoice_token",
+        "item_title",
+        "notes",
+        "paid_at",
+        "paid_method",
+        "payment_methods",
+        "ship_address",
+        "ship_city",
+        "ship_country",
+        "ship_name",
+        "ship_phone",
+        "ship_state",
+        "ship_zip",
+        "status",
+        "stripe_link",
+        "tracking_carrier",
+        "tracking_number",
+        "tracking_url",
+        "zelle_contact"
+      ]
+    },
+    "Leads": {
+      "control": "id",
+      "columns": [
+        "cart",
+        "cart_at",
+        "coupon_code",
+        "coupon_size",
+        "coupon_used",
+        "created_at",
+        "email",
+        "id",
+        "source"
+      ]
+    },
+    "Clients": {
+      "control": "id",
+      "columns": [
+        "address",
+        "city",
+        "country",
+        "created_at",
+        "email",
+        "id",
+        "name",
+        "notes",
+        "password",
+        "phone",
+        "state",
+        "zip"
+      ]
+    },
+    "customer_resets": {
+      "control": "email",
+      "columns": [
+        "email",
+        "expires_at",
+        "requested_at",
+        "token_hash"
+      ]
+    },
+    "RequestMessages": {
+      "control": "id",
+      "columns": [
+        "body",
+        "created_at",
+        "direction",
+        "email_message_id",
+        "id",
+        "request_id",
+        "via"
+      ]
+    },
+    "Requests": {
+      "control": "id",
+      "columns": [
+        "created_at",
+        "email",
+        "id",
+        "message",
+        "name",
+        "status",
+        "thread_token"
+      ]
+    },
+    "Settings": {
+      "control": "id",
+      "columns": [
+        "cashAppHandle",
+        "categories",
+        "couponDiscount",
+        "facebook",
+        "id",
+        "instagram",
+        "stripeLink",
+        "tiktok",
+        "venmoHandle",
+        "zelleContact",
+        "zelleLabel"
+      ]
+    }
+  },
+  "opaque": [
+    {
+      "file": "api/_lib/cartCheckout.js",
+      "table": "Orders",
+      "what": "...paidAtFor(rows)",
+      "why": "paidAtFor() returns { paid_at } or nothing (api/_lib/paidAt.js)",
+      "columns": [
+        "paid_at"
+      ]
+    },
+    {
+      "file": "api/_lib/storeOps.js",
+      "table": "Orders",
+      "what": "...paidAtFor(order)",
+      "why": "same as above",
+      "columns": [
+        "paid_at"
+      ]
+    },
+    {
+      "file": "api/_lib/cartCheckout.js",
+      "table": "Orders",
+      "what": "...checked.ship",
+      "why": "the checked shipping address: the ship_* fields of SHIP_LIMITS",
+      "keysFrom": {
+        "file": "api/_lib/shipAddress.js",
+        "anchor": "export const SHIP_LIMITS\\s*="
+      }
+    },
+    {
+      "file": "api/_lib/erasePerson.js",
+      "table": "Orders",
+      "what": "update(blankedSale(row, now))",
+      "why": "blankedSale(): client_email, notes, invoice_token and the BLANKED columns",
+      "columns": [
+        "client_email",
+        "notes",
+        "invoice_token"
+      ],
+      "stringsFrom": {
+        "file": "api/_lib/erasePerson.js",
+        "anchor": "const BLANKED\\s*="
+      }
+    },
+    {
+      "file": "api/_lib/storeOps.js",
+      "table": "Requests",
+      "what": "...row",
+      "why": "toShop() callers send { name, email, message } (and the inquiry's note)",
+      "columns": [
+        "name",
+        "email",
+        "message"
+      ]
+    },
+    {
+      "file": "src/App.jsx",
+      "table": "Artworks",
+      "what": "update(patch)",
+      "why": "patchArtwork(): Admin's list switches (src/admin/ItemList.jsx choose: isSold, isNew)",
+      "columns": [
+        "isSold",
+        "isNew"
+      ]
+    },
+    {
+      "file": "src/admin/OrdersTab.jsx",
+      "table": "Orders",
+      "what": "...rest",
+      "why": "the + Add Order form, minus paid_method: its blank state",
+      "keysFrom": {
+        "file": "src/admin/OrdersTab.jsx",
+        "anchor": "const blank\\s*="
+      }
+    },
+    {
+      "file": "src/admin/OrdersTab.jsx",
+      "table": "Orders",
+      "what": "...statusChange(form.status, paid_method)",
+      "why": "statusChange() (src/lib/orderStatus.js): status, paid_method",
+      "columns": [
+        "status",
+        "paid_method"
+      ]
+    },
+    {
+      "file": "src/admin/OrdersTab.jsx",
+      "table": "Orders",
+      "what": "update(change)",
+      "why": "a status change: status, paid_method (src/lib/orderStatus.js statusChange) - or, at the tracking save, the tracking fields + status (src/lib/tracking.js trackingSave)",
+      "columns": [
+        "status",
+        "paid_method",
+        "tracking_carrier",
+        "tracking_number",
+        "tracking_url"
+      ]
+    },
+    {
+      "file": "src/admin/OrdersTab.jsx",
+      "table": "Orders",
+      "what": "update(NO_TRACKING)",
+      "why": "NO_TRACKING (src/lib/tracking.js)",
+      "keysFrom": {
+        "file": "src/lib/tracking.js",
+        "anchor": "export const NO_TRACKING\\s*="
+      }
+    },
+    {
+      "file": "src/admin/OrdersTab.jsx",
+      "table": "Orders",
+      "what": "update(fields)",
+      "why": "the ship-to dialog (src/admin/ShipAddressDialog.jsx): the ship_* fields",
+      "keysFrom": {
+        "file": "api/_lib/shipAddress.js",
+        "anchor": "export const SHIP_LIMITS\\s*="
+      }
+    },
+    {
+      "file": "src/lib/shopSettings.js",
+      "table": "Settings",
+      "what": "...settings",
+      "except": [
+        "navVisible"
+      ],
+      "why": "the Settings form's values: the built-in defaults (src/constants.js), minus navVisible which is kept in the browser",
+      "keysFrom": {
+        "file": "src/constants.js",
+        "anchor": "settings:\\s*(?=\\{\\s*zelleContact)"
+      }
+    }
+  ]
+}
