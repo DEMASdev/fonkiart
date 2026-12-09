@@ -62,6 +62,7 @@ test("a new category typed but not added is added by the main button, as part of
     await pick(screen, "__new__");
     screen.type(newCatBox(screen), "Minis"); await settle();
     assert.equal(main(screen).props.disabled, false, "nothing else to press first");
+    assert.match(barWords(screen), /^Ready to add “Wild hibiscus flower” to the gallery, in the new category “Minis”\./, "the bar says it goes with it");
     await tap(main(screen));
     assert.deepEqual(updates, [["Art", "Prints", "Minis"]], "the category is saved to the shop's list first");
     assert.equal(added.length, 1);
@@ -216,6 +217,10 @@ test("what blocks a save is said at the button, and the button takes her to that
       assert.deepEqual(s.alerts(), ["⚠ Give the piece a title first."]);
       assert.deepEqual(p.went, ["art-title"], "the title box, under her finger");
       assert.equal(added.length, 0);
+      const { screen: v } = await form({ editItem: null });
+      await newPiece(v);
+      v.type(box(v, "Price (USD)"), "160"); v.type(box(v, "Sale Price"), "250"); await settle();
+      assert.deepEqual([box(v, "Sale Price").props["aria-invalid"], box(v, "Price (USD)").props["aria-invalid"]], [true, undefined], "the sale price box is the one marked (a red frame)");
       const { screen: t } = await form({ editItem: null });
       t.type(title(t), "Sky"); await settle();
       await tap(main(t));
@@ -266,7 +271,7 @@ test("a photo still uploading: shown at once, said at the button, and the button
   assert.ok(s.find(x => x.props.role === "status").some(x => /Uploading…/.test(s.text(x))), "Uploading… on the photo itself");
   await go();
   assert.equal(main(s).props.disabled, false, "in: ready");
-  assert.match(barWords(s), /Ready to add “Sky” to the gallery\./);
+  assert.match(barWords(s), /Ready to add “Sky” to the gallery, in Art\./, "and where it goes");
 });
 
 test("a photo that didn't upload says why, and Try again sends it again", async () => {

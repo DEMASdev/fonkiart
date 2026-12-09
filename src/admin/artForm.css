@@ -32,6 +32,9 @@
 .art-photos .photo-add:focus-visible { outline:3px solid var(--ink);outline-offset:2px; }
 .art-photos .photo-add-plus { font-size:32px;line-height:1;color:var(--gold); }
 
+/* A box that keeps the piece from being saved (the sale price, a new category's name): a red frame. */
+.admin-wrap .art-form input[aria-invalid="true"], .art-form input[aria-invalid="true"] { border-color:#c0392b !important;box-shadow:0 0 0 1px #c0392b; }
+
 /* Two boxes side by side: price and sale price, medium and size. */
 .art-pair { display:grid;grid-template-columns:1fr 1fr;gap:10px; }
 .art-pair > .fld { min-width:0; }

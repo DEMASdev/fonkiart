@@ -3,7 +3,7 @@ import { adminDb as supabase } from "../lib/adminDb";
 import Pic from "../components/Pic";
 import { useOnce } from "../lib/useOnce";
 import { priceProblem } from "../lib/salePrice";
-import { NEW_CAT, categoryName, findCategory, changedFields, unsavedWords, listWords, stillNeeded, whyNot, notSavedWords, savedWords, shopLink, mainWords, SWITCHES } from "../lib/artForm";
+import { NEW_CAT, categoryName, findCategory, changedFields, unsavedWords, listWords, stillNeeded, whyNot, notSavedWords, savedWords, shopLink, mainWords, whereItIs, SWITCHES } from "../lib/artForm";
 import "./artForm.css";
 
 // Admin -> Artworks, the Add / Edit form (DEMAS 1579, for Aliana: "it doesn't have 'save' button ...
@@ -211,6 +211,8 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
   const kind = saving ? "saving" : note?.kind;
   const done = (kind === "saved" || kind === "added") && !dirty;
   const need = stillNeeded(form);
+  // Where the piece goes when it is saved: a new category typed and not added yet is added with it.
+  const goesIn = form.category === NEW_CAT ? `in the new category “${categoryName(newCat)}”` : whereItIs(form);
   let words, tone = "";
   if (kind === "saving") words = isNew ? `Adding “${categoryName(note?.title) || "Untitled"}” to the gallery…` : `Saving your changes to “${categoryName(note?.title) || "Untitled"}”…`;
   else if (kind === "fail" || kind === "need") { words = note.words; tone = "trouble"; }
@@ -219,7 +221,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
   else if (uploading) words = "⏳ A photo is uploading. The button is ready once it's in.";
   else if (done) { words = note.words; tone = "done"; }
   else if (kind === "thrown") words = "Your changes were thrown away.";
-  else if (dirty && isNew) { words = need.length ? `Not in the gallery yet. Still needed: ${listWords(need)}.` : `Ready to add “${categoryName(form.title)}” to the gallery.`; tone = "dirty"; }
+  else if (dirty && isNew) { words = need.length ? `Not in the gallery yet. Still needed: ${listWords(need)}.` : `Ready to add “${categoryName(form.title)}” to the gallery, ${goesIn}.`; tone = "dirty"; }
   else if (dirty) { words = `${unsavedWords(changed.length)} · ${changed.join(", ")}`; tone = "dirty"; }
   else words = isNew ? "Add a photo and a title to start." : "No changes yet.";
   const trouble = tone === "trouble";
