@@ -170,6 +170,22 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .modal-thumb { width:52px;height:52px;border:2px solid rgba(255,255,255,.35);padding:0;background:none;cursor:pointer;flex-shrink:0;overflow:hidden;transition:border-color .2s; }
 .modal-thumb.active { border-color:var(--gold); }
 .modal-thumb img { width:100%;height:100%;object-fit:contain;display:block;background:#fff; }
+/* A piece's pictures, to swipe (ArtworkModal.jsx; Andy, 2026-12-09: "In phone version should be a swipe to
+   go through images"): one row across the whole frame, edge to edge, each picture a page of its own that the
+   finger carries and that settles into place, one at a time, as the checkout's wall of several pieces does.
+   Each picture is whole in its page (.modal-img: contain), in the middle; the row is as tall as the tallest. */
+.modal-row { flex:none;align-self:stretch;width:calc(100% + 48px);margin:0 -24px;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none; }
+.modal-row::-webkit-scrollbar { display:none; }
+.modal-slide { flex:0 0 100%;min-width:0;display:flex;align-items:center;justify-content:center;padding:0 24px;scroll-snap-align:center;scroll-snap-stop:always; }
+/* The thumbnails' dark tray (64px) sits below the art, never over its lower edge: the whole picture shows. */
+.modal-gallery-wrap.is-many { padding-bottom:88px; }
+/* Larger, several pictures: the next one slides in from the side it came from, and a quiet "2 / 3" below. */
+.modal-zoom-img.is-from-right { animation:zoomFromRight .34s cubic-bezier(.25,.46,.45,.94); }
+.modal-zoom-img.is-from-left { animation:zoomFromLeft .34s cubic-bezier(.25,.46,.45,.94); }
+@keyframes zoomFromRight { from { opacity:0;transform:translateX(56px); } to { opacity:1;transform:none; } }
+@keyframes zoomFromLeft { from { opacity:0;transform:translateX(-56px); } to { opacity:1;transform:none; } }
+.modal-zoom-count { position:fixed;left:0;right:0;bottom:max(12px, env(safe-area-inset-bottom, 0px));margin:0;text-align:center;font-size:16px;letter-spacing:.2em;color:rgba(255,255,255,.82);pointer-events:none; }
+@media (prefers-reduced-motion:reduce) { .modal-zoom-img.is-from-right, .modal-zoom-img.is-from-left { animation:none; } }
 
 /* ── SECTION PAGE ── */
 .page { padding:48px; }
