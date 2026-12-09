@@ -14,8 +14,12 @@ const RESET_MS = 30 * 60 * 1000;
 const RESEND_MS = 2 * 60 * 1000;
 
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
-export const isMissingTable = (error) =>
-  /PGRST205|42P01/.test(String(error?.code)) || /does not exist|schema cache/i.test(String(error?.message));
+// The table itself is not there: PostgREST's PGRST205 or Postgres's 42P01, by the error's CODE only.
+// Never by its words: "Could not query the database for the schema cache. Retrying." (PGRST002, the
+// database busy or restarting) matched /schema cache/ and was read as "no table", so Admin quietly
+// switched to the ADMIN_PASSWORD env var as its signing secret: every token already handed out was
+// refused, and the old env password signed in again. Same trap for "column ... does not exist" (42703).
+export const isMissingTable = (error) => /^(PGRST205|42P01)$/.test(String(error?.code ?? ""));
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16);
@@ -36,18 +40,23 @@ async function readRow(db) {
   const { data, error } = await db.from("admin_auth").select("*").eq("id", 1).maybeSingle();
   if (error) {
     if (isMissingTable(error)) return null;
-    throw new Error(`admin_auth read: ${error.message}`);
+    throw new Error(`admin_auth read: ${error.code || "no code"} ${error.message}`);
   }
   return data || null;
 }
 
+// { check, secret, source }: source "stored" (reset from the site) or "env" (ADMIN_PASSWORD, only while
+// nothing is stored). null: no admin password at all. Throws when the stored one can't be read, so the
+// callers answer "try again in a minute" (503) instead of signing in or out with the wrong secret.
 export async function adminCredentials(db) {
   const row = db ? await readRow(db) : null;
   if (row?.password_hash && row?.token_secret) {
-    return { check: (p) => checkPassword(p, row.password_hash), secret: row.token_secret };
+    return { check: (p) => checkPassword(p, row.password_hash), secret: row.token_secret, source: "stored" };
   }
+  // Half a stored password (one of the two without the other) is never a reason to go back to the env one.
+  if (row?.password_hash || row?.token_secret) throw new Error("admin_auth read: the stored password and its signing secret must both be there");
   const env = process.env.ADMIN_PASSWORD;
-  return env ? { check: (p) => samePassword(p, env), secret: env } : null;
+  return env ? { check: (p) => samePassword(p, env), secret: env, source: "env" } : null;
 }
 
 export async function opResetRequest(db, body, mail, siteUrl, now = Date.now()) {

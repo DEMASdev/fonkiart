@@ -1,5 +1,5 @@
 import { getServiceClient } from "./_lib/supabaseAdmin.js";
-import { isValidAdminToken, bearer } from "./_lib/adminToken.js";
+import { adminTokenProblem, bearer } from "./_lib/adminToken.js";
 import { adminCredentials } from "./_lib/adminSecret.js";
 import { sendBrevo, senderAddress } from "./_lib/brevo.js";
 import { adminThread, adminReply, adminInboundSetup } from "./_lib/threads.js";
@@ -29,7 +29,11 @@ export default async function handler(req, res) {
     console.error("admin:", e?.message || e);
     return res.status(503).json({ error: { message: "Admin login unavailable, try again in a minute" } });
   }
-  if (!creds || !isValidAdminToken(bearer(req), creds.secret)) {
+  // Refused: ONE line in the server log saying exactly why (never the token or a secret), so a refusal
+  // is never again a guess between "the sign-in ran out" and "the server changed its secret".
+  const why = creds ? adminTokenProblem(bearer(req), creds.secret) : "no admin password is set up on the server";
+  if (why) {
+    console.warn(`admin: refused (401): ${why}${creds ? ` · secret: ${creds.source}` : ""} · ${String(req.body?.kind || "no kind").replace(/[^\w-]/g, "").slice(0, 40)}`);
     return res.status(401).json({ error: { message: "Admin login required" } });
   }
   const body = req.body || {};

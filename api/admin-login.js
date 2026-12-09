@@ -26,6 +26,9 @@ export default async function handler(req, res) {
 
   const { password } = req.body || {};
   if (!creds.check(password)) {
+    // Which password it was checked against (never what was typed): "env" here after a reset means the
+    // stored one could not be used.
+    console.warn(`admin-login: wrong password · checked against: ${creds.source}`);
     return res.status(401).json({ ok: false, error: "Incorrect password" });
   }
 

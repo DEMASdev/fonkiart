@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { adminLogin, adminVerify, adminLogout, adminHasToken, requestAdminReset } from "../lib/adminAuth";
+import { adminLogin, adminVerify, adminLogout, adminHasToken, requestAdminReset, onAdminSignInEnded } from "../lib/adminAuth";
 import { keep } from "../lib/keep";
 import PasswordInput from "../components/PasswordInput";
 import AdminPanel from "./AdminPanel";
+import SignInAgain from "./SignInAgain";
 import { mouseHover } from "../utils/hover";
 
 const ADMIN_EMAIL = "fonkiart@gmail.com";
@@ -16,6 +17,10 @@ export default function AdminPage({ data, updateData, addArtwork, editArtwork, d
   const [loggingIn, setLoggingIn] = useState(false);
   const [countdown, setCountdown] = useState(60);
   const [reset, setReset] = useState(""); // "" | "sending" | "sent" | an error message
+  // Her sign-in ended while Admin is open: the password box over the page (SignInAgain). Admin itself
+  // stays open underneath, never swapped for the login page, so nothing she typed is lost.
+  const [ended, setEnded] = useState(false);
+  useEffect(() => onAdminSignInEnded(() => setEnded(true)), []);
 
   // "Forgot password?" — the same one-time link the sign-in box sends to the admin inbox.
   const forgot = async () => {
@@ -95,6 +100,9 @@ export default function AdminPage({ data, updateData, addArtwork, editArtwork, d
     </div>
   );
 
-  return <AdminPanel data={data} updateData={updateData} addArtwork={addArtwork} editArtwork={editArtwork} deleteArtwork={deleteArtwork} patchArtwork={patchArtwork} loadArtworks={loadArtworks} onBack={onBack} onViewRoom={onViewRoom} tab={tab} setTab={setTab}
-    onLogout={() => { adminLogout(); keep.remove("fonkiart-admin-tab"); keep.set("fonkiart-page","home"); setTab("dashboard"); setAuthed(false); setPw(""); onBack(); }} />;
+  return <>
+    <AdminPanel data={data} updateData={updateData} addArtwork={addArtwork} editArtwork={editArtwork} deleteArtwork={deleteArtwork} patchArtwork={patchArtwork} loadArtworks={loadArtworks} onBack={onBack} onViewRoom={onViewRoom} tab={tab} setTab={setTab}
+      onLogout={() => { adminLogout(); keep.remove("fonkiart-admin-tab"); keep.set("fonkiart-page","home"); setTab("dashboard"); setAuthed(false); setEnded(false); setPw(""); onBack(); }} />
+    {ended && <SignInAgain onDone={() => setEnded(false)} onLater={() => setEnded(false)} />}
+  </>;
 }

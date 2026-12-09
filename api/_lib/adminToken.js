@@ -11,13 +11,27 @@ export function issueAdminToken(secret, now = Date.now()) {
   return `${expires}.${sign(secret, String(expires))}`;
 }
 
-export function isValidAdminToken(token, secret, now = Date.now()) {
-  if (!secret || typeof token !== "string") return false;
+// Why a token is refused, in plain words for the server log, or null when it is good. Never says the
+// token or the secret: only which check failed, and when the token was signed (its first half is just
+// a time). 12-08: every Admin save was refused for 2.5 minutes and nothing said why, so the cause could
+// only be guessed; this is the line that answers it next time.
+export function adminTokenProblem(token, secret, now = Date.now()) {
+  if (!secret) return "no signing secret on the server";
+  if (typeof token !== "string" || !token) return "no token sent";
   const [expiresStr, sig] = token.split(".");
   const expires = Number(expiresStr);
-  if (!expires || !/^[0-9a-f]{64}$/i.test(sig || "") || now > expires) return false;
+  if (!expires || !/^[0-9a-f]{64}$/i.test(sig || "")) return "malformed token";
+  const signed = `signed ${Math.round((now - (expires - TTL_MS)) / 60000)} min ago`;
+  if (now > expires) return `expired ${Math.round((now - expires) / 60000)} min ago (${signed})`;
   const expected = sign(secret, expiresStr);
-  return crypto.timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expected, "hex"));
+  if (!crypto.timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expected, "hex"))) {
+    return `signature does not match: signed with another secret, or changed (${signed})`;
+  }
+  return null;
+}
+
+export function isValidAdminToken(token, secret, now = Date.now()) {
+  return adminTokenProblem(token, secret, now) === null;
 }
 
 export function samePassword(given, actual) {

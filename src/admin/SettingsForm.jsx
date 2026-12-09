@@ -41,7 +41,9 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       setOk(true); setTimeout(() => setOk(false), 3000);
     } catch (e) {
       console.error("Settings save:", e);
-      setErr(e?.message === SETTINGS_UNREAD ? SETTINGS_UNREAD : "Error saving settings. Please try again.");
+      setErr(e?.message === SETTINGS_UNREAD ? SETTINGS_UNREAD
+        : e?.signedOut ? "Not saved: your Admin sign-in has ended. Sign in again in the box on the screen, then press Save All Settings. Everything you typed is still here."
+        : "Error saving settings. Please try again.");
     }
   };
 

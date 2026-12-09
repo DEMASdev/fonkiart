@@ -75,3 +75,20 @@ export function adminTokenValue() {
 export function adminLogout() {
   keep.remove(TOKEN_KEY);
 }
+
+// Her Admin sign-in ended while Admin is open (the server answered 401: it ran out, or the password was
+// reset). 12-08: Andy's new category and his piece's Save were refused for 2.5 minutes and the form could
+// only say "try again", which could never work. Now the Admin page hears it at once and puts a password
+// box on the screen, over what she was doing, so nothing typed is lost (src/admin/SignInAgain.jsx).
+// SIGNED_OUT: the words a refused save carries, for the screens that show a save's error in their own words.
+export const SIGN_IN_AGAIN = "Your Admin sign-in has ended. Sign in again here — everything you typed stays.";
+export const SIGNED_OUT = "Admin sign-in ended: sign in again in the box on the screen";
+const listening = new Set();
+// fn() each time a request is refused for the sign-in; returns the way to stop listening.
+export function onAdminSignInEnded(fn) {
+  listening.add(fn);
+  return () => { listening.delete(fn); };
+}
+export function adminSignInEnded() {
+  for (const fn of [...listening]) fn();
+}

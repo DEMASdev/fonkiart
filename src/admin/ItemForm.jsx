@@ -27,6 +27,10 @@ const photoPath = (file, form) => {
 };
 // Two values the same for the form ("950" typed is 950 saved; an unticked box is no box).
 const norm = (v) => (Array.isArray(v) ? JSON.stringify(v) : v == null || v === false ? "" : String(v));
+// The Category menu's "＋ New Category…" while it is picked: never a category (12-08: a piece was saved
+// with "__new__" as its category, so nothing in the shop's menu found it). Save waits until it is added.
+const NEW_CAT = "__new__";
+const NEW_CAT_FIRST = "Finish the new category first: type its name and press Add, or pick one from the Category list.";
 
 export default function ItemForm({ data, updateData, addArtwork, editArtwork, editItem, setEditItem, onUnsaved, leaving, onGo, onStay }) {
   const blank = { title:"", description:"", medium:"", dimensions:"", category:data.categories[0]||"", price:"", salePrice:"", images:[], image:"", isNew:false, isSold:false, isChildren:false, isCollectorsOnly:false, isEarlyAccess:false, stripeLink:"" };
@@ -81,7 +85,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
       const { data: { publicUrl } } = supabase.storage.from("artworks").getPublicUrl(path);
       setPhotos(imgs => [...imgs, publicUrl]);
     } catch(err) {
-      console.error("Photo upload:", err); put(() => ({ said: { kind:"upload-error" } }));
+      console.error("Photo upload:", err); put(() => ({ said: { kind: err?.signedOut ? "upload-signed-out" : "upload-error" } }));
     }
     setUploading(false);
   };
@@ -91,13 +95,13 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
   // Saved is said only when it was; if not, everything typed stays in the form. true when it was saved.
   const save = () => once(async () => {
     if (!form.title || form.images.length === 0) { put(() => ({ said: { kind:"warn" } })); return false; }
-    if (priceProblem(form)) return false; // its words are already showing, beside the box and at the button
+    if (priceProblem(form) || form.category === NEW_CAT) return false; // its words are already showing, at the button
     setSaving(true); put(() => ({ said: null }));
     const entry = { ...form, image: form.images[0]||"", images: form.images, id: editItem ? editItem.id : Date.now().toString() };
     try {
       if (editItem) { await editArtwork(editItem.id, entry); }
       else { await addArtwork(entry); }
-    } catch (e) { console.error("Artwork save:", e); setSaving(false); put(() => ({ said: { kind:"save-error" } })); return false; }
+    } catch (e) { console.error("Artwork save:", e); setSaving(false); put(() => ({ said: { kind: e?.signedOut ? "signed-out" : "save-error" } })); return false; }
     // An edit stays open, showing what is saved now; a new piece leaves the form empty for the next.
     setSaving(false);
     put(() => ({ edits: {}, thrown: null, said: editItem ? { kind:"saved" } : { kind:"added", title: entry.title } }));
@@ -114,12 +118,13 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
   const stay = () => { onStay?.(); barRef.current?.scrollIntoView?.({ block:"end", behavior:"smooth" }); };
   const saveAndGo = async () => { if (await save()) onGo?.(); else stay(); };
 
-  // "＋ New Category…" saves the shop's list at once; chosen only once it is saved.
+  // "＋ New Category…" saves the shop's list at once; chosen only once it is saved, and only then in the
+  // menu (App.jsx updateData changes the list after the shop has saved it, never before).
   const addCategory = async () => {
     const cat = newCatInput.trim();
-    if (!cat || data.categories.includes(cat)) return;
+    if (!cat || cat === NEW_CAT || data.categories.includes(cat)) return;
     try { await updateData({ categories: [...data.categories, cat] }); }
-    catch (e) { console.error("New category:", e); put(() => ({ said: { kind:"cat-error" } })); return; }
+    catch (e) { console.error("New category:", e); put(() => ({ said: { kind: e?.signedOut ? "cat-signed-out" : "cat-error" } })); return; }
     f("category", cat); setNewCatInput("");
   };
 
@@ -130,6 +135,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
     saving: "Saving…",
     warn: "⚠ Title and at least one photo are required.",
     "save-error": "⚠ That wasn't saved. Everything you typed is still here: please try again.",
+    "signed-out": `⚠ That wasn't saved: your Admin sign-in has ended. Sign in again in the box on the screen, then press ${editItem ? "Save changes" : "Add to Gallery"}. Everything you typed is still here.`,
     saved: "✓ Saved. The shop shows these changes now.",
     added: `✓ Added “${note?.title || "Untitled"}” to the shop.`,
     thrown: "Your changes were thrown away.",
@@ -137,8 +143,10 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
     : editItem ? "No changes yet." : "A new piece needs a title and at least one photo.");
   // The prices must follow the shop's one rule (src/lib/salePrice.js): the sale price above 0 and lower than the price.
   const problem = priceProblem(form);
-  const trouble = kind === "warn" || kind === "save-error" || !!problem;
-  const plain = !problem && dirty && !["saving", "warn", "save-error", "saved", "added", "thrown"].includes(kind); // "not saved yet"
+  // What keeps Save from working, said at the button: the price rule, or a new category not added yet.
+  const stop = problem || (form.category === NEW_CAT ? NEW_CAT_FIRST : "");
+  const trouble = kind === "warn" || kind === "save-error" || kind === "signed-out" || !!stop;
+  const plain = !stop && dirty && !["saving", "warn", "save-error", "signed-out", "saved", "added", "thrown"].includes(kind); // "not saved yet"
   const quiet = !editItem && !dirty && !kind; // an empty Add form: its bar waits at its end, not on the screen
   const mainWord = saving ? "Saving…" : !editItem ? "Add to Gallery" : kind === "saved" && !dirty ? "✓ Saved" : "Save changes";
 
@@ -200,18 +208,19 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
         </div>
         {uploading && <p style={{color:"var(--muted)",marginTop:8}}>Uploading photo…</p>}
         {note?.kind === "upload-error" && <div className="warn-msg" role="alert" style={{marginTop:8}}>⚠ Upload failed. Check that the &quot;artworks&quot; bucket is public in Supabase Storage.</div>}
+        {note?.kind === "upload-signed-out" && <div className="warn-msg" role="alert" style={{marginTop:8}}>⚠ The photo wasn&apos;t added: your Admin sign-in has ended. Sign in again in the box on the screen, then add the photo again.</div>}
         {form.images.length > 1 && <p style={{color:"var(--muted)",marginTop:8}}>First photo is the main gallery image. Remove and re-add to change order.</p>}
         <input ref={multiFileRef} type="file" accept="image/*" style={{display:"none"}} onChange={handleAddPhoto} />
       </div>
 
       <div className="fld"><label>Title *</label><input value={form.title} onChange={e=>f("title",e.target.value)} placeholder="e.g. Lady in Blue" /></div>
       <div className="fld"><label>Category</label>
-        <select value={form.category === "__new__" ? "__new__" : form.category}
-          onChange={e => { if (e.target.value === "__new__") { f("category","__new__"); setNewCatInput(""); } else f("category", e.target.value); }}>
+        <select value={form.category}
+          onChange={e => { if (e.target.value === NEW_CAT) { f("category",NEW_CAT); setNewCatInput(""); } else f("category", e.target.value); }}>
           {data.categories.map(c => <option key={c} value={c}>{c}</option>)}
-          <option value="__new__">＋ New Category…</option>
+          <option value={NEW_CAT}>＋ New Category…</option>
         </select>
-        {form.category === "__new__" && (
+        {form.category === NEW_CAT && (
           <div style={{display:"flex",gap:8,marginTop:8}}>
             <input value={newCatInput} onChange={e=>setNewCatInput(e.target.value)}
               placeholder="Category name…" autoFocus
@@ -227,6 +236,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
           </div>
         )}
         {note?.kind === "cat-error" && <p className="admin-ask-err" role="alert" style={{marginTop:8}}>⚠ The new category wasn&apos;t saved. Please try again.</p>}
+        {note?.kind === "cat-signed-out" && <p className="admin-ask-err" role="alert" style={{marginTop:8}}>⚠ The new category wasn&apos;t saved: your Admin sign-in has ended. Sign in again in the box on the screen, then press Add.</p>}
       </div>
       <div className="fld"><label>Description</label><textarea value={form.description} onChange={e=>f("description",e.target.value)} placeholder="About this piece…" /></div>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
@@ -264,9 +274,9 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
 
       {/* The Save bar: where things stand, said at the button. */}
       <div ref={barRef} className={`art-save${plain ? " is-dirty" : ""}${trouble ? " is-trouble" : ""}${quiet ? " is-quiet" : ""}`}>
-        <p className={trouble ? "admin-ask-err" : "art-save-words"} role={trouble ? "alert" : "status"}>{problem ? `⚠ ${problem}` : words}</p>
+        <p className={trouble ? "admin-ask-err" : "art-save-words"} role={trouble ? "alert" : "status"}>{stop ? `⚠ ${stop}` : words}</p>
         <div className="art-save-btns">
-          <button className="btn-p" onClick={save} disabled={saving || !dirty || !!problem}>{mainWord}</button>
+          <button className="btn-p" onClick={save} disabled={saving || !dirty || !!stop}>{mainWord}</button>
           {kind === "thrown" && thrown && <button type="button" className="art-undo" onClick={undoDiscard}>Undo</button>}
           {dirty
             ? <button type="button" className="art-btn-plain" onClick={discard} disabled={saving}>{editItem ? "Discard changes" : "Discard"}</button>

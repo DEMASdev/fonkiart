@@ -342,12 +342,14 @@ export default function App() {
     document.title = titles[page] || "Fonkiart";
   }, [page, cardReturn]);
 
+  // The screen (and this browser's copy) change only once the shop has saved it: a refused save threw
+  // here AFTER showing the new category, so it sat in the menu as if saved (12-08, "Minis").
   const updateData = async (patch) => {
     const { items: _, ...rest } = patch;
     const next = { ...data, ...rest };
+    if (rest.settings || rest.categories) await shop.save(next.settings, next.categories);
     setData(next);
     await saveData(next);
-    if (rest.settings || rest.categories) await shop.save(next.settings, next.categories);
   };
 
   const cleanArtwork = (item) => {
