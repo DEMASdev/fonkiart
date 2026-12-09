@@ -8,11 +8,6 @@ export function generateCouponCode() {
   return `FK-${part(4)}-${part(4)}`;
 }
 
-export async function hashPassword(pw) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
-
 // Admin screens only: /api/admin refuses to send unless the admin is logged in.
 // Public forms send their emails from /api/store instead.
 // Pass `heading` + `content` (src/lib/adminEmails.js) for the shared Fonkiart look, and

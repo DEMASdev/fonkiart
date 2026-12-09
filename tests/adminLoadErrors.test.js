@@ -42,8 +42,8 @@ test("Requests, Clients and Leads: a list that couldn't be read is said, never a
     const cases = [
       ["Requests", "src/admin/RequestsTab.jsx", (db) => ({ "../lib/adminDb": { adminDb: db, adminAction: async () => ({ messages: [] }) }, "../components/ThreadBubble": nothing, "./AskRow": nothing }),
         { id: 1, name: "Ana Test", email: "ana@example.com", message: "Hello", status: "new" }, /No requests yet/, /Ana Test/],
-      ["Clients", "src/admin/ClientsTab.jsx", async (db) => ({ "../lib/adminDb": { adminDb: db }, "../utils/helpers": { hashPassword: async () => "" }, "../components/PasswordInput": nothing, "../components/PasswordRules": nothing,
-        "../lib/pwRules": { pwRulesMet: () => true }, "./AskRow": await askRow(), "../lib/useOnce": await once() }),
+      ["Clients", "src/admin/ClientsTab.jsx", async (db) => ({ "../lib/adminDb": { adminDb: db, adminAction: async () => ({ ok: true }) }, "../components/PasswordInput": nothing, "../components/PasswordRules": nothing,
+        "../components/CopyButton": nothing, "../lib/pwRules": { pwRulesMet: () => true }, "../lib/newPassword": { makePassword: () => "", collectorNote: () => "" }, "./AskRow": await askRow(), "../lib/useOnce": await once() }),
         { id: 1, name: "Bo Test", email: "bo@example.com" }, /No clients yet/, /Bo Test/],
       ["Leads", "src/admin/LeadsTab.jsx", async (db) => ({ "../lib/adminDb": { adminDb: db, adminAction: async () => ({ emails: [] }) }, "./AskRow": await askRow(), "../lib/useOnce": await once(),
         "../utils/helpers": { generateCouponCode() {} }, "../lib/couponSize": await load("src/lib/couponSize.js") }),

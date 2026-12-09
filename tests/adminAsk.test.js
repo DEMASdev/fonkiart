@@ -97,7 +97,7 @@ test("Leads: Reset a used coupon asks the same way", async () => {
 const CLIENTS = [{ id: 5, name: "Ana", email: "Ana@example.com", created_at: null }];
 const clients = async (opts, orders = []) => {
   const db = adminDb({ Clients: CLIENTS, Orders: orders }, opts);
-  const Tab = await component("src/admin/ClientsTab.jsx", { ...(await bits()), "../lib/adminDb": { adminDb: db.adminDb }, "../utils/helpers": { hashPassword: async () => "hash" }, "../components/PasswordInput": { default: () => null }, "../components/PasswordRules": { default: () => null }, "../lib/pwRules": { pwRulesMet: () => true } });
+  const Tab = await component("src/admin/ClientsTab.jsx", { ...(await bits()), "../lib/adminDb": { adminDb: db.adminDb, adminAction: async () => ({ ok: true }) }, "../components/PasswordInput": { default: () => null }, "../components/PasswordRules": { default: () => null }, "../components/CopyButton": { default: () => null }, "../lib/pwRules": { pwRulesMet: () => true }, "../lib/newPassword": { makePassword: () => "Made-Pass-1", collectorNote: () => "" } });
   const screen = draw(Tab);
   await settle();
   return { db, screen };

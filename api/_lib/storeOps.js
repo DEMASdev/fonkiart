@@ -2,7 +2,8 @@ import crypto from "crypto";
 import { InputError } from "./errors.js";
 import * as T from "./emails.js";
 import { bearer } from "./adminToken.js";
-import { ADMIN_EMAIL, checkPassword } from "./adminSecret.js";
+import { ADMIN_EMAIL } from "./adminSecret.js";
+import { checkCollectorPassword, isScrambled, scrambleCollectorPassword } from "./collectorPassword.js";
 import { opCustomerResetRequest, opCustomerResetSet } from "./customerReset.js";
 import { siteUrl } from "./site.js";
 import { clientKey, tryTwice, tellShop } from "./shopTrouble.js";
@@ -749,16 +750,17 @@ export async function opLegacyLogin(db, body) {
   const theirs = onlyTheirs(rows, "email", email);
   const client = theirs.find(c => c.password) || theirs[0];
   if (!client?.password) return { ok: false };
-  const safe = { id: client.id, name: client.name, email: client.email };
-  // Passwords saved by "Forgot password?" are scrypt hashes; the admin still saves sha256.
-  if (client.password.startsWith("scrypt$")) return checkPassword(password, client.password) ? { ok: true, client: safe } : { ok: false };
-  const hashed = sha256hex(password);
-  if (client.password === hashed) return { ok: true, client: safe };
-  if (client.password === password) {
-    await db.from("Clients").update({ password: hashed }).eq("id", client.id);
-    return { ok: true, client: safe };
+  // Every kind a Collectors Room password has ever been kept as (collectorPassword.js), never the stored text
+  // itself as a password: an old unsalted fingerprint typed in no longer opens the room.
+  if (!checkCollectorPassword(password, client.password)) return { ok: false };
+  // Right, and kept as an older kind (the password itself, or a quick unsalted fingerprint): replaced at once
+  // with the slow salted scramble. Only if it is still the same one (a reset meanwhile wins). Not saved: they
+  // are still signed in (the password was right), the log says so, and their next sign-in tries again.
+  if (!isScrambled(client.password)) {
+    const { error } = await db.from("Clients").update({ password: scrambleCollectorPassword(password) }).eq("id", client.id).eq("password", client.password);
+    if (error) console.error("legacy-login: a right password was not re-saved scrambled:", error.message || error);
   }
-  return { ok: false };
+  return { ok: true, client: { id: client.id, name: client.name, email: client.email } };
 }
 
 export async function opBuyer(db, req, mail) {

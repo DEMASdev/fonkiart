@@ -227,8 +227,13 @@ test("legacy login: hash match, plaintext upgrade, wrong password — never retu
   assert.deepEqual(await store.opLegacyLogin(db, { email: "ANN@x.co", password: "pw1" }), { ok: true, client: { id: 1, name: "Ann", email: "ann@x.co" } });
   const bo = await store.opLegacyLogin(db, { email: "bo@x.co", password: "plain" });
   assert.equal(bo.ok, true);
-  assert.equal(db.tables.Clients[1].password, store.sha256hex("plain"));
+  // Both older kinds are replaced at their first right sign-in by the salted slow scramble (tests/collectorPassword.test.js).
+  for (const [row, pw] of [[db.tables.Clients[0], "pw1"], [db.tables.Clients[1], "plain"]]) {
+    assert.match(row.password, /^scrypt\$/);
+    assert.equal(checkPassword(pw, row.password), true);
+  }
   assert.deepEqual(await store.opLegacyLogin(db, { email: "ann@x.co", password: "nope" }), { ok: false });
+  assert.equal((await store.opLegacyLogin(db, { email: "ann@x.co", password: "pw1" })).ok, true);
 });
 
 test("buyer data: needs a real signed-in, confirmed user; strips the password", async () => {

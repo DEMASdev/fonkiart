@@ -48,6 +48,36 @@ const TRACKING_RULES = [
   ["tracking_url", isHttpsLink, "Bad tracking link"],
 ];
 
+// Collectors Room passwords (Clients.password) never pass through this door, either way: a query naming the
+// column (to read it, filter or sort on it, or write it) is refused before the database is touched, and the
+// rows a query does read come back without it (scrubClients). Setting one is its own action, which scrambles
+// it on the server first (collectorPassword.js opClientPassword); reading one back is not possible at all.
+export const PASSWORD_REFUSED = "Collectors Room passwords are kept scrambled: one is set with Set password or Reset password, and none can be read back.";
+const namesPassword = (s) => typeof s === "string" && /password/i.test(s);
+function refusePasswordColumn(chain) {
+  for (const { m, a = [] } of chain) {
+    const [first] = a;
+    if (WRITES.has(m)) {
+      for (const row of [].concat(first ?? [])) {
+        if (row && typeof row === "object" && Object.keys(row).some(namesPassword)) throw new InputError(PASSWORD_REFUSED);
+      }
+    } else if (namesPassword(first)) {
+      throw new InputError(PASSWORD_REFUSED);
+    }
+  }
+}
+
+// Clients rows as Admin may see them: password_set (true or false) instead of the password column.
+export function scrubClients(data) {
+  const scrub = (row) => {
+    if (!row || typeof row !== "object" || !Object.hasOwn(row, "password")) return row;
+    const rest = { ...row, password_set: typeof row.password === "string" && row.password !== "" };
+    delete rest.password;
+    return rest;
+  };
+  return Array.isArray(data) ? data.map(scrub) : scrub(data);
+}
+
 export function validateChain(table, chain) {
   if (!ADMIN_TABLES.has(table)) throw new InputError("Unknown table");
   if (!Array.isArray(chain) || chain.length === 0 || chain.length > 30) throw new InputError("Bad query");
@@ -55,6 +85,7 @@ export function validateChain(table, chain) {
     if (!step || typeof step.m !== "string" || !Array.isArray(step.a ?? [])) throw new InputError("Bad query");
     if (!(i === 0 ? ACTIONS : MODIFIERS).has(step.m)) throw new InputError(`Not allowed: ${step.m}`);
   });
+  if (table === "Clients") refusePasswordColumn(chain);
   // A write that sets paid_method must use one of PAID_METHODS, one that sets tracking must follow
   // TRACKING_RULES, and a shipping address field must be text no longer than the checkout
   // allows (SHIP_LIMITS); anything else is refused (400) before the database is touched, so
@@ -82,7 +113,7 @@ export async function runQuery(db, table, chain) {
   for (const { m, a = [] } of chain) q = q[m](...a);
   const { data, error, count } = await q;
   return {
-    data: data ?? null,
+    data: table === "Clients" ? scrubClients(data ?? null) : data ?? null,
     count: count ?? null,
     error: error ? { message: error.message, details: error.details, hint: error.hint, code: error.code } : null,
   };

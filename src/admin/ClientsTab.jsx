@@ -1,11 +1,19 @@
 import { useState, useEffect, Fragment } from "react";
-import { adminDb as supabase } from "../lib/adminDb";
-import { hashPassword } from "../utils/helpers";
+import { adminDb as supabase, adminAction } from "../lib/adminDb";
 import PasswordInput from "../components/PasswordInput";
 import PasswordRules from "../components/PasswordRules";
+import CopyButton from "../components/CopyButton";
 import { pwRulesMet } from "../lib/pwRules";
+import { makePassword, collectorNote } from "../lib/newPassword";
 import AskRow from "./AskRow";
 import { useOnce } from "../lib/useOnce";
+// A Collectors Room password (2026-12-09): typed here or made by "Make one for me", sent once to the server,
+// which keeps only a scramble of it (api/_lib/collectorPassword.js). Admin sees it ONCE, right after it is
+// saved, to give to the collector, with a note for them (newPassword.js); after "Done" it is gone from this screen too.
+// The list never has it: each client comes with password_set (yes or no) instead, so a password can only be
+// replaced (Reset password), never read back.
+const PW_NOTE = "The Collectors Room password is shown once, right after you save, to give to them. After that it is kept scrambled: no one can read it, not even here.";
+
 export default function ClientsTab() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,6 +26,9 @@ export default function ClientsTab() {
   const [expandedClientId, setExpandedClientId] = useState(null);
   const [asking, setAsking] = useState(null);   // the client being asked about: "Delete …?"
   const [saveErr, setSaveErr] = useState("");
+  const [pwOpen, setPwOpen] = useState(false); // editing a client who has a password: Reset password tapped
+  const [given, setGiven] = useState(null);    // { name, email, password }: the one time it is shown
+  const [makeErr, setMakeErr] = useState("");
   const once = useOnce();
   const [clientOrders, setClientOrders] = useState({});
   const [historyErr, setHistoryErr] = useState({});
@@ -36,23 +47,43 @@ export default function ClientsTab() {
   useEffect(() => { load(); }, []);
   const save = () => once(async () => {
     if (!form.name||!form.email) return;
-    if (form.password && !pwRulesMet(form.password)) return;
-    const payload = { ...form };
-    if (form.password) {
-      payload.password = await hashPassword(form.password);
-    } else if (editClient) {
-      delete payload.password; // keep existing hash if field left blank while editing
-    }
+    const password = form.password || "";
+    if (password && !pwRulesMet(password)) return;
+    // The card's own details only: the password never goes in a Clients write (the server refuses one).
     // The email as a sign-in has it, so this client and their orders find each other.
-    payload.email = payload.email.trim().toLowerCase();
+    const card = { name: form.name, email: form.email.trim().toLowerCase(), phone: form.phone, address: form.address, city: form.city, state: form.state, zip: form.zip, country: form.country, notes: form.notes };
     setSaveErr("");
-    const { error } = editClient
-      ? await supabase.from("Clients").update(payload).eq("id", editClient.id)
-      : await supabase.from("Clients").insert([payload]);
+    const { data, error } = editClient
+      ? await supabase.from("Clients").update(card).eq("id", editClient.id)
+      : await supabase.from("Clients").insert([card]).select("id");
     // The form closes only once it is saved.
     if (error) { setSaveErr(`That wasn't saved (${error.message || "unknown error"}). Please try again.`); return; }
-    setForm(blank); setAdding(false); setEditClient(null); load();
+    const id = editClient ? editClient.id : data?.[0]?.id;
+    if (password && id == null) {
+      // Saved, but the new card's number didn't come back, so the password has nothing to go on yet.
+      setForm(blank); setAdding(false); setEditClient(null); setPwOpen(false); load();
+      setSaveErr(`${card.name} is saved, but the Collectors Room password isn't yet. Tap Edit on their card and set it there.`);
+      return;
+    }
+    if (password) {
+      try {
+        await adminAction("client-password", { id, password });
+      } catch (e) {
+        // The card is saved; the password is not. The form stays open on this client, password still typed,
+        // so Update Client tries the password again.
+        setEditClient(c => c || { id, ...card, password_set: false });
+        setSaveErr(`${card.name} is saved, but the Collectors Room password isn't yet (${e?.message || "unknown error"}). Press Update Client to try again.`);
+        load();
+        return;
+      }
+      setGiven({ name: card.name, email: card.email, password });
+    }
+    setForm(blank); setAdding(false); setEditClient(null); setPwOpen(false); load();
   });
+  const makeOne = () => {
+    setMakeErr("");
+    try { f("password", makePassword()); } catch (e) { setMakeErr(e.message); }
+  };
   const toggleHistory = async (client) => {
     if (expandedClientId === client.id) { setExpandedClientId(null); return; }
     setExpandedClientId(client.id);
@@ -64,8 +95,10 @@ export default function ClientsTab() {
       setHistoryErr(prev => ({...prev, [client.id]: !!error}));
     }
   };
-  const startEdit = (c) => { setEditClient(c); setForm({...blank,...c, password:""}); setAdding(true); };
-  const cancelForm = () => { setAdding(false); setEditClient(null); setForm(blank); setSaveErr(""); };
+  const startEdit = (c) => { setEditClient(c); setForm({...blank,...c, password:""}); setAdding(true); setPwOpen(false); setMakeErr(""); setSaveErr(""); };
+  const cancelForm = () => { setAdding(false); setEditClient(null); setForm(blank); setSaveErr(""); setPwOpen(false); setMakeErr(""); };
+  const hasPassword = !!editClient?.password_set;
+  const pwField = !hasPassword || pwOpen;
   // Asked on the row itself (AskRow): they leave the list only once the database has deleted them.
   const deleteClient = async (id) => {
     const { error } = await supabase.from("Clients").delete().eq("id",id);
@@ -81,7 +114,7 @@ export default function ClientsTab() {
     <div className="crm-wrap">
       <div className="crm-header">
         <span className="crm-title">Clients ({clients.length})</span>
-        <button className="btn-p" onClick={()=>{ if(adding){cancelForm();}else{setAdding(true);} }}>{adding?"Cancel":"+ Add Client"}</button>
+        <button className="btn-p" onClick={()=>{ if(adding){cancelForm();}else{setAdding(true); setSaveErr("");} }}>{adding?"Cancel":"+ Add Client"}</button>
       </div>
       {adding && (
         <div className="crm-add-form">
@@ -99,7 +132,26 @@ export default function ClientsTab() {
             <div className="fld"><label>Country</label><input value={form.country||""} onChange={e=>f("country",e.target.value)} placeholder="USA" /></div>
           </div>
           <div className="fld"><label>Notes</label><textarea value={form.notes||""} onChange={e=>f("notes",e.target.value)} placeholder="Any notes about this client…" /></div>
-          <div className="fld"><label>Collectors Password {editClient ? <span style={{fontWeight:300,textTransform:"none",letterSpacing:0}}>(leave blank to keep existing)</span> : ""}</label><PasswordInput value={form.password||""} onChange={e=>f("password",e.target.value)} placeholder={editClient ? "Enter new password to change…" : "Set a password for this client"} autoComplete="new-password" />{form.password && <PasswordRules value={form.password} />}</div>
+          <div className="fld">
+            <label htmlFor="client-pw">Collectors Room Password</label>
+            {!pwField ? (
+              <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",fontSize:16,lineHeight:1.5}}>
+                <span><span style={{color:"var(--gold)"}}>✓</span> A password is set. It is kept scrambled, so it can&apos;t be shown, only replaced.</span>
+                <button type="button" className="btn-s" onClick={()=>{ setPwOpen(true); f("password",""); }}>Reset password</button>
+              </div>
+            ) : (
+              <>
+                <PasswordInput id="client-pw" value={form.password||""} onChange={e=>f("password",e.target.value)} placeholder={hasPassword ? "Their new password" : "Optional: a password for the Collectors Room"} autoComplete="new-password" />
+                <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:8}}>
+                  <button type="button" className="btn-s" onClick={makeOne}>Make one for me</button>
+                  {hasPassword && <button type="button" className="btn-s" onClick={()=>{ setPwOpen(false); f("password",""); }}>Keep the current one</button>}
+                </div>
+                {makeErr && <p role="alert" style={{color:"#c0392b",fontSize:16,lineHeight:1.5,marginTop:8}}>{makeErr}</p>}
+                {form.password && <PasswordRules value={form.password} />}
+                <p style={{fontSize:16,lineHeight:1.5,color:"var(--muted)",marginTop:8}}>{PW_NOTE}</p>
+              </>
+            )}
+          </div>
           <div style={{display:"flex",gap:10}}>
             <button className="btn-p" onClick={save} disabled={!!form.password && !pwRulesMet(form.password)}>{editClient ? "Update Client" : "Save Client"}</button>
             <button className="btn-s" onClick={cancelForm}>Cancel</button>
@@ -107,6 +159,19 @@ export default function ClientsTab() {
           {saveErr && <p role="alert" style={{color:"#c0392b",fontSize:16,lineHeight:1.5,marginTop:10}}>{saveErr}</p>}
         </div>
       )}
+      {given && (
+        <div className="crm-add-form" role="status" aria-live="polite" style={{borderColor:"var(--gold)",borderTop:"3px solid var(--gold)",padding:"26px 28px"}}>
+          <p style={{fontSize:16,letterSpacing:".14em",textTransform:"uppercase",color:"var(--gold)",marginBottom:6}}>Collectors Room</p>
+          <h3 style={{fontFamily:"'Cormorant Garamond',serif",fontSize:30,fontWeight:400,lineHeight:1.2,marginBottom:6}}>New password for {given.name}</h3>
+          <p style={{fontSize:16,lineHeight:1.5,marginBottom:14}}>Shown once: copy it now and give it to them. It opens the room for {given.email}.</p>
+          <p style={{fontFamily:"'DM Mono',ui-monospace,Menlo,Consolas,monospace",fontSize:26,letterSpacing:".08em",textAlign:"center",color:"var(--ink)",background:"#fff",border:"1px solid var(--gold)",padding:"14px 16px",overflowWrap:"anywhere",marginBottom:10}}>{given.password}</p>
+          <CopyButton text={given.password} label="Copy the password" caption="Copy the password" size={16} />
+          <CopyButton text={collectorNote(given)} label="Copy a note for them" caption="Copy a welcome note for them, with the password" size={16} />
+          <p style={{fontSize:16,lineHeight:1.5,color:"var(--muted)",margin:"14px 0"}}>After Done it can&apos;t be shown again, not even here: it is kept scrambled. If it is ever lost, tap Edit on their card, then Reset password.</p>
+          <button className="btn-p" onClick={()=>setGiven(null)}>Done</button>
+        </div>
+      )}
+      {saveErr && !adding && <p role="alert" style={{color:"#c0392b",fontSize:16,lineHeight:1.5,margin:"0 0 12px"}}>{saveErr}</p>}
       <input className="crm-search" placeholder="Search by name or email…" value={search} onChange={e=>setSearch(e.target.value)} />
       {loadErr && <p role="alert" style={{color:"#c0392b",fontSize:16,lineHeight:1.5,margin:"0 0 12px"}}>⚠ {loadErr} <button className="btn-s" style={{marginLeft:8}} onClick={()=>{ setLoading(true); load(); }}>Try again</button></p>}
       {loading ? <p className="crm-empty">Loading…</p>
@@ -121,7 +186,7 @@ export default function ClientsTab() {
                   <td data-label="Email" className="crm-wide">{c.email}</td>
                   <td data-label="Phone">{c.phone||"—"}</td>
                   <td data-label="Notes" style={{maxWidth:180,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{c.notes||"—"}</td>
-                  <td data-label="Login">{c.password ? <span style={{color:"var(--ok)",fontWeight:600}}>✓ Set</span> : <span style={{color:"#aaa"}}>—</span>}</td>
+                  <td data-label="Login">{c.password_set ? <span style={{color:"var(--ok)",fontWeight:600}}>✓ Set</span> : <span style={{color:"#aaa"}}>—</span>}</td>
                   <td data-label="Date Added">{c.created_at?new Date(c.created_at).toLocaleDateString():"—"}</td>
                   <td className="crm-wide">
                     <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>

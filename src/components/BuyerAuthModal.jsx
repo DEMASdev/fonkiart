@@ -11,6 +11,8 @@ import { useDialog } from "../lib/a11y";
 const ADMIN_EMAIL = "fonkiart@gmail.com";
 // Nobody could check the password (no internet, the shop out of reach): never "incorrect".
 const CANT_CHECK = "We couldn't check that just now. Please check your internet and try again.";
+// Asked, and the password is not the one: said gently, with the way back in.
+const WRONG_PASSWORD = "That email and password don't match. Please try again, or choose “Forgot password?”.";
 const linkBtn = { background:"none", border:"none", cursor:"pointer", color:"var(--gold)", fontSize:16, fontFamily:"'DM Sans',sans-serif", textDecoration:"underline", textUnderlineOffset:3, padding:0 };
 
 const TabBtn = ({ label, active, onClick }) => (
@@ -82,7 +84,7 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
       if (r.ok && r.client) { onClientLogin(r.client); return; }
     } catch (e) { console.warn("Legacy login:", e); if (e.status !== 400) unreached = true; }
 
-    setLoginErr(unreached ? CANT_CHECK : "Incorrect email or password.");
+    setLoginErr(unreached ? CANT_CHECK : WRONG_PASSWORD);
     setLoginLoading(false);
   });
 

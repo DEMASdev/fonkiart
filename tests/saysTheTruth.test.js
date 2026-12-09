@@ -74,7 +74,7 @@ test("Sign In: 'incorrect' only when every place a password is kept said so; out
       await screen.press("Sign In →"); await settle();
       return screen.text();
     };
-    assert.match(await signIn(), /Incorrect email or password\./, "control: it was asked, and it isn't the password");
+    assert.match(await signIn(), /That email and password don't match\. Please try again, or choose “Forgot password\?”\./, "control: it was asked, and it isn't the password");
     for (const [why, over, email] of [
       ["the sign-in server can't be reached", { supabase: { signInWithPassword: async () => ({ error: { message: "Failed to fetch", status: 0 } }) } }],
       ["...or is down", { supabase: { signInWithPassword: async () => ({ error: { message: "x", status: 503 } }) } }],
@@ -86,7 +86,7 @@ test("Sign In: 'incorrect' only when every place a password is kept said so; out
       assert.ok(said.includes(CANT), `${why}: ${said}`);
       assert.doesNotMatch(said, /Incorrect/, why);
     }
-    assert.match(await signIn({ store: status(400, "Invalid email") }), /Incorrect email or password\./, "an email the shop won't look up isn't a customer's");
+    assert.match(await signIn({ store: status(400, "Invalid email") }), /That email and password don't match\. Please try again, or choose “Forgot password\?”\./, "an email the shop won't look up isn't a customer's");
   });
 });
 test("Forgot password, for a customer and for Admin: 'on its way' only when it was asked", async () => {

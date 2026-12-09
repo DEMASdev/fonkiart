@@ -14,6 +14,7 @@ import { couponGift, isOldGift, oldGift, unsubscribedLeads } from "./_lib/leadsC
 import { cardCheck } from "./_lib/stripe.js";
 import { siteUrl } from "./_lib/site.js";
 import { personFind, personErase } from "./_lib/erasePerson.js";
+import { opClientPassword } from "./_lib/collectorPassword.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: { message: "Method not allowed" } });
@@ -65,6 +66,8 @@ export default async function handler(req, res) {
     // Admin -> Privacy: everything the shop keeps for one email, then erase it (erasePerson.js).
     if (body.kind === "person-find") return res.status(200).json(await personFind(db, body));
     if (body.kind === "person-erase") return res.status(200).json(await personErase(db, body));
+    // Admin -> Clients: a Collectors Room password, scrambled here before it is saved; the answer is { ok } only.
+    if (body.kind === "client-password") return res.status(200).json(await opClientPassword(db, body));
     return res.status(400).json({ error: { message: "Unknown request" } });
   } catch (e) {
     if (e instanceof InputError) return res.status(e.status).json({ error: { message: e.message } });
