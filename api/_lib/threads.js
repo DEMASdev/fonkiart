@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { InputError } from "./errors.js";
 import { oneLine } from "./brevo.js";
 import * as T from "./emails.js";
+import { tryTwice } from "./shopTrouble.js";
 import { siteUrl } from "./site.js";
 
 // Request conversations (Andy, 2026-11-12: "is there a way to answer from the site to
@@ -60,11 +61,16 @@ async function ensureToken(db, request) {
   return token;
 }
 
-const tellShop = (mail, request, message, via, replyTo) =>
+// A customer's reply puts the request back to New (that is what Admin -> Requests and the daily reminder
+// show as waiting). Tried twice; if it still can't be saved, the shop's email about the reply (which goes
+// out anyway) says so, because Admin will not show the request as waiting.
+const flagNew = (db, request) => tryTwice(() => db.from("Requests").update({ status: "new" }).eq("id", request.id));
+
+const tellShopOfReply = (mail, request, message, via, replyTo, { flagFailed = false, saveFailed = false } = {}) =>
   mail.send({
     to: mail.sender,
     subject: `New reply from ${oneLine(request.name || request.email || "a customer")}`,
-    htmlContent: T.requestReplyStore({ name: request.name, email: request.email, message, via, requestText: request.message }),
+    htmlContent: T.requestReplyStore({ name: request.name, email: request.email, message, via, requestText: request.message, flagFailed, saveFailed }),
     replyTo: replyTo || request.email || undefined,
   }).catch(e => console.warn("thread alert:", e?.message || e));
 
@@ -93,10 +99,16 @@ export async function adminReply(db, body, mail) {
     request_id: request.id, direction: "out", via: "site", body: message, email_message_id: sent?.messageId || null,
   }]);
   if (error) throw new InputError(`The email was sent, but it couldn't be saved to the conversation: ${error.message}`, 500);
+  // The answer is sent and saved by now. If "In progress" can't be saved the request keeps saying New in
+  // Admin, so the screen is told (statusSaved: false) and says so; nothing is shown as changed.
   if (!request.status || request.status === "new") {
-    await db.from("Requests").update({ status: "in_progress" }).eq("id", request.id);
+    const moved = await tryTwice(() => db.from("Requests").update({ status: "in_progress" }).eq("id", request.id));
+    if (moved.error) {
+      console.error("admin reply: the request's status was not saved:", moved.error.message || moved.error);
+      return { ok: true, statusSaved: false };
+    }
   }
-  return { ok: true };
+  return { ok: true, statusSaved: true };
 }
 
 // Creates Brevo's inbound webhook once (run from the admin; safe to run again).
@@ -153,8 +165,8 @@ export async function opThreadReply(db, body, mail) {
   if (today.length >= DAILY_LIMIT) throw new InputError("Too many messages today. Please email us instead.", 429);
   const { error } = await db.from("RequestMessages").insert([{ request_id: request.id, direction: "in", via: "site", body: message }]);
   if (error) throw error;
-  await db.from("Requests").update({ status: "new" }).eq("id", request.id);
-  await tellShop(mail, request, message, "site");
+  const flagged = await flagNew(db, request);
+  await tellShopOfReply(mail, request, message, "site", undefined, { flagFailed: !!flagged.error });
   return { ok: true };
 }
 
@@ -231,8 +243,9 @@ export async function opInbound(db, req, mail) {
     const { error } = await db.from("RequestMessages").insert([{ request_id: request.id, direction: "in", via: "email", body, email_message_id: msgId }]);
     if (error) console.warn("inbound save:", error.message);
     else saved++;
-    await db.from("Requests").update({ status: "new" }).eq("id", request.id);
-    await tellShop(mail, request, body, "email", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from) ? from : undefined);
+    const saveFailed = !!error;
+    const flagged = await flagNew(db, request);
+    await tellShopOfReply(mail, request, body, "email", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from) ? from : undefined, { flagFailed: !!flagged.error, saveFailed });
   }
   return { ok: true, saved };
 }

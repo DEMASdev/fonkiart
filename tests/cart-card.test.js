@@ -1024,6 +1024,19 @@ test("paid another way after all (cart-other): its card page is closed, then the
   assert.equal(inserts(db), 1, "still ONE order");
 });
 
+test("paid another way, but the database refuses the note that releases the emails: the buyer still gets their answer and the SHOP is emailed that nothing went out (it used to be the log only)", async () => {
+  fakeStripe();
+  const fail = {};
+  const db = shop({}, { fail });
+  const first = await cartCard(db, checkout({ couponCode: "FK-1111-2222" }));
+  fail["Orders.update"] = "database is read-only";
+  const mail = mailbox();
+  assert.deepEqual(await cartOther(db, otherWay(first, "zelle"), mail), { ok: true, ref: "FA-2710" });
+  assert.deepEqual(mail.sent.map(m => m.subject), ["Needs a hand: Order FA-2710 was not confirmed to you"]);
+  assert.equal(mail.sent[0].to, "shop@fonkiart.com");
+  assert.match(mail.sent[0].htmlContent, /neither &quot;order received&quot; email has gone out|neither "order received" email has gone out/);
+});
+
 test("paid another way: the same checks as paying again (reference, rows, email, the cart's own pieces, every row Pending), and only Zelle, Venmo or Cash App", async () => {
   const stripe = fakeStripe();
   const db = shop();

@@ -47,7 +47,8 @@
 //    Pending, the pieces back on sale, and the buyer gets one short email (bankCart).
 
 import { InputError } from "./errors.js";
-import { artPrice, cardImage, findPricedArtwork, holdArtForOrder, markSoldForOrder, otherPageClearing, PAID_STATUSES, releaseArtForOrder } from "./artworks.js";
+import { tryTwice, tellShop } from "./shopTrouble.js";
+import { artPrice, cardImage, findPricedArtwork, heldStuck, holdArtForOrder, markSoldForOrder, otherPageClearing, PAID_STATUSES, releaseArtForOrder } from "./artworks.js";
 import { bankClearing, bankState, cardKeys, cardReady, createCartCheckout, expireCheckout, getCheckout, isSessionId, paidWith, publishableKey, StripeError, toCents, WAY_REFUSED } from "./stripe.js";
 import { bankFailed, bankFailedShop, bankFailedShopSubject, bankFailedSubject, cartPaidShop, cartPaidSubject, cartReceived, cartReceivedSubject } from "./cartEmails.js";
 import { couponPrices } from "../../src/lib/couponSize.js";
@@ -263,7 +264,7 @@ async function bankCart(db, session, rows, view, mail, via) {
     } else {
       const now = new Set((moved || []).map(r => r.id));
       for (const row of rows) {
-        if (now.has(row.id) || row.status === CLEARING) await holdArtForOrder(db, row, { page: session.id, fresh: now.has(row.id) });
+        if (now.has(row.id) || row.status === CLEARING) await holdArtForOrder(db, row, { page: session.id, fresh: now.has(row.id), mail });
       }
     }
     return { paid: false, processing: true, ...view };
@@ -280,11 +281,16 @@ async function bankCart(db, session, rows, view, mail, via) {
   const moved = new Set((back || []).map(r => r.id));
   const freed = rows.filter(r => moved.has(r.id));
   if (freed.length) {
-    const check = [];
-    for (const row of freed) if (await releaseArtForOrder(db, row) === "check") check.push(row.item_title);
+    const check = [], stuck = [];
+    for (const row of freed) {
+      const released = await releaseArtForOrder(db, row);
+      if (released === "check") check.push(row.item_title);
+      else if (released === "stuck") stuck.push(row);
+    }
     const email = rows[0].client_email;
     const who = rows[0].ship_name || email || "The customer";
     await Promise.allSettled([
+      ...stuck.map(row => heldStuck(mail, row)),
       mail.send({ to: email, subject: bankFailedSubject(view), htmlContent: bankFailed(view) }),
       ...(check.length ? [mail.send({ to: mail.sender, subject: bankFailedShopSubject(view), htmlContent: bankFailedShop({ ...view, who, email, back: "pending", check }) })] : []),
     ]);
@@ -535,10 +541,15 @@ export async function opCartOther(db, body, mail, orderReceived, helpers = {}) {
   }
   const was = String(rows[0].notes ?? "");
   if (was.endsWith(CARD_NOTE) && rows.every(r => r.notes === was)) {
-    const { data: changed, error } = await db.from("Orders").update({ notes: `${was.slice(0, -CARD_NOTE.length)} · Paying by ${way}` })
-      .in("id", ids).eq("notes", was).eq("status", "pending").select("id");
-    if (error) console.error(`store cart-other: couldn't note ${ref} as paid by ${way}, so its emails wait:`, error.message);
-    else if (changed?.length) {
+    const { data: changed, error } = await tryTwice(() => db.from("Orders").update({ notes: `${was.slice(0, -CARD_NOTE.length)} · Paying by ${way}` })
+      .in("id", ids).eq("notes", was).eq("status", "pending").select("id"));
+    if (error) {
+      console.error(`store cart-other: couldn't note ${ref} as paid by ${way}, so its emails wait:`, error.message);
+      // The buyer chose another way to pay, and the "order received" emails (theirs and the shop's) wait for this note.
+      await tellShop(mail, { what: `Order ${ref} was not confirmed to you`,
+        lose: `The buyer chose to pay order ${ref} by ${way}, but the website could not save that, so neither "order received" email has gone out (theirs or yours).`,
+        fix: "Open the order in Admin → Orders, and write to the buyer yourself about how to pay.", pieces: rows.map(x => x.item_title) });
+    } else if (changed?.length) {
       const r = rows[0], coupon = COUPON_RE.exec(was);
       await Promise.allSettled(orderReceived(mail, {
         firstName: firstName(r.ship_name), fullName: String(r.ship_name || "").trim(), email: r.client_email, phone: r.ship_phone || "",

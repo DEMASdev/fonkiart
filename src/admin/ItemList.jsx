@@ -33,12 +33,16 @@ export default function ItemList({ data, deleteArtwork, patchArtwork, onEdit }) 
   const [note, setNote] = useState(null);
   const [busy, setBusy] = useState({}); // pieces whose choice is being saved: { [id]: true }
   const inFlight = useRef(new Set());   // the same, at once: a double tap saves once
+  // A deleted piece's photo the shop could not remove from storage: said above the list, in words, until the
+  // next delete. (adminDb answers { error }, it never throws, so a refused removal used to pass unseen.)
+  const [photoLeft, setPhotoLeft] = useState("");
   const PER_PAGE = 15;
 
   // Asked on the piece itself (AskRow). The piece first, its photo after: a delete that fails leaves
   // the shop showing the piece, so it must still have its picture.
   const handleDelete = async id => {
     const item = data.items.find(i => i.id === id);
+    setPhotoLeft("");
     await deleteArtwork(id);
     setAsking(null);
     setNote(n => (n?.id === id ? null : n));
@@ -46,7 +50,8 @@ export default function ItemList({ data, deleteArtwork, patchArtwork, onEdit }) 
       const storageBase = `${SUPABASE_URL}/storage/v1/object/public/artworks/`;
       if (item.image.startsWith(storageBase)) {
         const path = item.image.slice(storageBase.length).split("?")[0];
-        supabase.storage.from("artworks").remove([path]).catch(() => {});
+        const gone = await supabase.storage.from("artworks").remove([path]).catch(e => ({ error: e }));
+        if (gone?.error) setPhotoLeft(`${name(item)} was deleted, but its photo could not be removed from storage. It no longer shows in the shop and nothing else is needed. The file is still in the artworks bucket in Supabase Storage, and can be removed there.`);
       }
     }
   };
@@ -74,7 +79,8 @@ export default function ItemList({ data, deleteArtwork, patchArtwork, onEdit }) 
   };
   const again = (id, { key, on, undoing }) => { const item = data.items.find(i => i.id === id); if (item) choose(item, key, on, undoing); };
 
-  if (!data.items.length) return <p style={{ color:"var(--muted)" }}>No artworks yet. Add your first piece.</p>;
+  const photoNote = photoLeft && <p className="admin-ask-err" role="alert" style={{ margin:"0 0 14px" }}>{photoLeft}</p>;
+  if (!data.items.length) return <>{photoNote}<p style={{ color:"var(--muted)" }}>No artworks yet. Add your first piece.</p></>;
 
   const q = search.toLowerCase();
   const filtered = q ? data.items.filter(i =>
@@ -89,6 +95,7 @@ export default function ItemList({ data, deleteArtwork, patchArtwork, onEdit }) 
 
   return (
     <>
+      {photoNote}
       <div style={{ display:"flex", gap:8, marginBottom:14, alignItems:"center" }}>
         <input
           type="search"

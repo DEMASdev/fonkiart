@@ -59,6 +59,9 @@ function fakeDb(tables = {}, { leads = AFTER, fail = {} } = {}) {
       update(v) { op = "update"; payload = v; return b; },
       eq(k, v) { tests.push(r => String(r[k]) === String(v)); return b; },
       in(k, vs) { tests.push(r => vs.map(String).includes(String(r[k]))); return b; },
+      // The client card's lookup (sameEmail.js withEmail) asks with ilike. This stand-in had none, so every
+      // order here quietly failed to make a client card; the server now emails the shop when that happens.
+      ilike(k, v) { tests.push(r => String(r[k] ?? "").toLowerCase() === String(v).toLowerCase()); return b; },
       not(k, o, v) { assert.equal(o, "is"); tests.push(r => (v === null ? r[k] != null : r[k] !== v)); return b; },
       order(k, { ascending = true } = {}) { sort = { k, ascending }; return b; },
       limit(n) { lim = n; return b; },

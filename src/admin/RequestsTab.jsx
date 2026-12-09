@@ -118,10 +118,15 @@ function RequestDetail({ request: r, onBack, onStatus, onDelete, onPatch }) {
     setSending(true);
     setResult({ ok: false, note: "" });
     try {
-      await adminAction("request-reply", { id: r.id, message: text });
+      const sent = await adminAction("request-reply", { id: r.id, message: text });
       setText("");
-      setResult({ ok: true, note: `Sent to ${r.email}.` });
-      if ((r.status || "new") === "new") onPatch(r.id, { status: "in_progress" });
+      // Sent either way. If the shop could not save "In progress", say so and leave the list as it is
+      // (it still says New), never showing a change that was not saved.
+      if (sent.statusSaved === false) setResult({ ok: false, note: `Sent to ${r.email}. But the request could not be marked In progress, so it still says New. Change its status by hand.` });
+      else {
+        setResult({ ok: true, note: `Sent to ${r.email}.` });
+        if ((r.status || "new") === "new") onPatch(r.id, { status: "in_progress" });
+      }
       setMessages((await fetchThread()).messages || []);
     } catch (e) { setResult({ ok: false, note: e.message }); }
     finally { setSending(false); }

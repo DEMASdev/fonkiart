@@ -17,6 +17,7 @@ import { InputError } from "./errors.js";
 import { validateChain } from "./adminOps.js";
 import { PAID_STATUSES, queryMarkingSold } from "./artworks.js";
 import { lacksPaidAt, PAID_AT_SQL } from "../../src/lib/revenue.js";
+import { tryTwice } from "./shopTrouble.js";
 
 const notThere = (where) => console.warn(`paid_at (${where}): not recorded, the column isn't there yet (${PAID_AT_SQL})`);
 
@@ -45,7 +46,10 @@ const turnsPaid = (row) => !!row && typeof row === "object" && PAID_STATUSES.has
 //  - upsert: Admin never sends one for Orders; it saves as before, with no date.
 //  - a write cut short (limit, range) can't be told beforehand: no date, a line in the log.
 // The date is never a reason to refuse a save: if it can't be written, the save stands, the order counts
-// on its order date, and the log says why.
+// on its order date, the log says why, and the answer carries a `notice` in plain words that Admin -> Orders
+// shows on screen (OrdersTab.jsx updateStatus): Dashboard revenue would otherwise land on the wrong day
+// with nothing to say so. (No email: the admin's save path is never handed the mailer, on purpose, and
+// tests/shipAddressEmail.test.js holds it to that.)
 export async function queryStampingPaid(db, table, chain) {
   validateChain(table, chain);
   const [first, ...rest] = chain;
@@ -69,7 +73,11 @@ export async function queryStampingPaid(db, table, chain) {
     else turning = await aboutToTurnPaid(db, rest);
   }
   const result = await queryMarkingSold(db, table, chain);
-  if (!result.error && turning.length) await stamp(db, turning, at);
+  const unread = turning.failed === true;
+  const unsaved = !result.error && turning.length ? await stamp(db, turning, at) : null;
+  if (!result.error && (unread || unsaved)) {
+    return { ...result, notice: "Saved as Paid, but the day the money came in could not be saved. Until it is, Dashboard revenue counts this sale on the day the order was made, which may be the wrong month. Tell Andy, so the date can be added." };
+  }
   return result;
 }
 
@@ -95,7 +103,7 @@ async function aboutToTurnPaid(db, modifiers) {
     if (error) {
       if (lacksPaidAt(error)) notThere("Admin");
       else console.error("paid_at (Admin): couldn't read the orders before they turn paid, no date recorded:", error.message);
-      return [];
+      return lacksPaidAt(error) ? [] : Object.assign([], { failed: true });
     }
     const list = Array.isArray(data) ? data : [];
     // A database that answered without the column (only a stand-in does): treated as not there.
@@ -103,19 +111,16 @@ async function aboutToTurnPaid(db, modifiers) {
     return list.filter(o => !PAID_STATUSES.has(o.status) && o.paid_at == null).map(o => o.id);
   } catch (e) {
     console.error("paid_at (Admin): couldn't read the orders before they turn paid, no date recorded:", e?.message || e);
-    return [];
+    return Object.assign([], { failed: true });
   }
 }
 
 // Today's date on exactly these orders, only where they still have none and are paid now.
+// Tried twice. true when the date could not be saved (the column missing is not that: notThere says so).
 async function stamp(db, ids, at) {
-  try {
-    const { error } = await db.from("Orders").update({ paid_at: at }).in("id", ids).is("paid_at", null).in("status", [...PAID_STATUSES]);
-    if (error) {
-      if (lacksPaidAt(error)) notThere("Admin");
-      else console.error("paid_at (Admin): the order is saved, but its payment date couldn't be:", error.message);
-    }
-  } catch (e) {
-    console.error("paid_at (Admin): the order is saved, but its payment date couldn't be:", e?.message || e);
-  }
+  const { error } = await tryTwice(() => db.from("Orders").update({ paid_at: at }).in("id", ids).is("paid_at", null).in("status", [...PAID_STATUSES]));
+  if (!error) return false;
+  if (lacksPaidAt(error)) { notThere("Admin"); return false; }
+  console.error("paid_at (Admin): the order is saved, but its payment date couldn't be:", error?.message || error);
+  return true;
 }

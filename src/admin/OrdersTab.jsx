@@ -268,8 +268,10 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const updateStatus = async (id, status, paidMethod, { email = true } = {}) => {
     setStatusErr("");
     const change = statusChange(status, paidMethod);
-    const { error } = await supabase.from("Orders").update(change).eq("id",id);
+    const { error, notice } = await supabase.from("Orders").update(change).eq("id",id);
     if (error) { setStatusErr(`Could not save the new status (${error.message || "unknown error"}). Nothing was emailed.`); return false; }
+    // Saved, but the server says something small was lost (the day it was paid): said, never silent.
+    if (notice) setStatusErr(notice);
     setAsk(null);
     const order = orders.find(o => o.id === id);
     setOrders(orders.map(o=>o.id===id?{...o,...change}:o));

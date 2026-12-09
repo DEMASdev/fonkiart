@@ -1,5 +1,6 @@
 import { validateChain, runQuery } from "./adminOps.js";
 import { sellPrice } from "../../src/lib/salePrice.js";
+import { tryTwice, tellShop } from "./shopTrouble.js";
 
 // The artwork an order is for. An order keeps only the item's TITLE (item_title; there is no
 // artwork id on it), so the piece is found by its title. Used twice (Andy, 2026-11-17):
@@ -141,7 +142,7 @@ const HOLD_SQL = "db/2026-11-21-bank-hold.sql";
 // order: the order as read before (select "*"), now Payment processing. page: the payment page.
 // fresh: the order has just turned Payment processing (not a message sent again), so what it kept
 // from an earlier bank payment is replaced. Returns { held } (this call marked the piece Sold).
-export async function holdArtForOrder(db, order, { page, fresh = false } = {}) {
+export async function holdArtForOrder(db, order, { page, fresh = false, mail = null } = {}) {
   const title = order?.item_title;
   const ref = `order ${order?.id ?? "(new)"}`;
   let held = false;
@@ -163,8 +164,14 @@ export async function holdArtForOrder(db, order, { page, fresh = false } = {}) {
     return { held };
   }
   const note = { bank_page: page, ...(fresh || held ? { art_held: held } : {}) };
-  const { error } = await db.from("Orders").update(note).eq("id", order.id);
-  if (error) console.error(`artworks: ${ref} could not keep its bank payment's hold:`, error.message);
+  const { error } = await tryTwice(() => db.from("Orders").update(note).eq("id", order.id));
+  if (error) {
+    console.error(`artworks: ${ref} could not keep its bank payment's hold:`, error.message || error);
+    // Without this note, a failed payment would never put the piece back on sale. The shop is told.
+    if (mail && held) await tellShop(mail, { what: `“${title}” may stay Sold if the bank payment fails`,
+      lose: `The website marked “${title}” Sold while ${ref}'s bank payment clears, but could not note that this order is the one holding it. If that payment fails, the piece will not go back on sale by itself.`,
+      fix: "If the bank payment fails, untick Mark as Sold on that piece in Admin → Artworks.", pieces: [title] });
+  }
   return { held };
 }
 
@@ -178,7 +185,8 @@ export const otherPageClearing = (order, page) => typeof order?.bank_page === "s
 // "released": back on sale. "kept": stays as it is (not held by this order, or another order's
 // now). "check": a person must look: the piece is Sold and the website can't tell whether this
 // order's hold did it (HOLD_SQL not run), the title no longer names exactly one artwork, or the
-// database failed.
+// database failed. "stuck": the piece is dealt with, but the order still says it is holding one (its note
+// could not be cleared, even tried twice): the caller tells the shop (heldStuck).
 export async function releaseArtForOrder(db, order) {
   const title = order?.item_title;
   const ref = `order ${order?.id ?? "(new)"}`;
@@ -212,8 +220,11 @@ export async function releaseArtForOrder(db, order) {
       console.log(`artworks: "${title}" is for sale again (${ref}'s bank payment failed)`);
     }
     if (known) {
-      const { error } = await db.from("Orders").update({ art_held: false }).eq("id", order.id);
-      if (error) console.error(`artworks: ${ref} could not note that its hold is over:`, error.message);
+      const { error } = await tryTwice(() => db.from("Orders").update({ art_held: false }).eq("id", order.id));
+      if (error) {
+        console.error(`artworks: ${ref} could not note that its hold is over:`, error.message || error);
+        return "stuck";
+      }
     }
     return others.length ? "kept" : "released";
   } catch (e) {
@@ -259,3 +270,9 @@ export async function queryMarkingSold(db, table, chain) {
   if (!result.error) for (const order of turning) await markSoldForOrder(db, order);
   return result;
 }
+
+// The shop's email for a "stuck" release (see releaseArtForOrder): the order keeps "holding a piece", and
+// Admin -> Privacy refuses to erase an order that does (erasePerson.js).
+export const heldStuck = (mail, order) => tellShop(mail, { what: "An order still says it is holding a piece",
+  lose: `The bank payment for “${order?.item_title}” failed and the piece is dealt with, but the website could not clear the order's hold note. Until it is cleared, that order cannot be erased in Admin → Privacy.`,
+  fix: "Tell Andy the order number so he can clear it. Nothing else is needed: the piece itself is correct.", pieces: [order?.item_title].filter(Boolean) });

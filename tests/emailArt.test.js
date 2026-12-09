@@ -114,6 +114,7 @@ const ABOUT_ONE = {
   "Order status: shipped, with tracking (buyer)": ([t]) => adminSent({ ...AE.statusEmailFor({ status: "shipped", order: { ...ORDER, item_title: t, tracking_carrier: "usps", tracking_number: "9400100000000000000000" }, name: "Ana", sender: "shop@fonkiart.com" }), pieces: [t] }),
   "Reply to a price inquiry (buyer)": ([t]) => T.requestReply({ name: "Ana Test", message: "It is still available.", link: "https://fonkiart.com/?thread=x", requestText: inquiryText(t, "is it available?") }),
   "Customer replied to a price inquiry (shop)": ([t]) => T.requestReplyStore({ name: "Ana Test", email: "ana@example.com", message: "Great!", via: "site", requestText: inquiryText(t) }),
+  "A save that failed, said to the shop": ([t]) => T.shopTrouble({ what: "Ana Test is not under Clients", lose: "The order was saved, but no client card was made.", fix: "Add them in Admin -> Clients.", pieces: [t] }),
 };
 // The buyer's own emails: their pieces BIG, in the shining frame, a ribbon of stars above and below
 // (Andy, 2026-11-24: "any art that is added to a cart should display the pic nicely exciting even as the
@@ -387,6 +388,6 @@ test("the table: every email the server can build is either about its pieces or 
   // unfinishedCoupon: about its pieces, big (its own test above).
   assert.deepEqual(emails, ["adminReset", "cardPaidShop", "contactBuyer", "contactStore", "couponGift", "customerReset", "inboundUnmatched", "inquiryBuyer",
     "inquiryStore", "invoiceApproved", "orderBuyer", "orderStore", "paymentReceived", "reminderStore", "requestReply", "requestReplyStore",
-    "shipAddressShop", "trackOrders", "unfinishedCoupon", "welcomeAgain", "welcomeCoupon", "welcomeUsed"], "a new email? add it to this table and to ABOUT_ONE / ABOUT_PIECES or the no-piece list");
+    "shipAddressShop", "shopTrouble", "trackOrders", "unfinishedCoupon", "welcomeAgain", "welcomeCoupon", "welcomeUsed"], "a new email? add it to this table and to ABOUT_ONE / ABOUT_PIECES or the no-piece list");
   assert.deepEqual(Object.keys(CE).filter(k => !k.endsWith("Subject")).sort(), ["bankFailed", "bankFailedShop", "cartPaidShop", "cartReceived"]);
 });

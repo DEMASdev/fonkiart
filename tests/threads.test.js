@@ -52,7 +52,7 @@ const withEnv = async (vars, fn) => {
 test("admin reply: emails the customer their private link, keeps the message, New becomes In progress", async () => {
   const db = fakeDb({ Requests: [request()], RequestMessages: [] });
   const mail = mailbox();
-  assert.deepEqual(await adminReply(db, { id: "r1", message: "Yes! <b>Send</b> me a photo." }, mail), { ok: true });
+  assert.deepEqual(await adminReply(db, { id: "r1", message: "Yes! <b>Send</b> me a photo." }, mail), { ok: true, statusSaved: true });
   const token = db.tables.Requests[0].thread_token;
   assert.match(token, /^[a-f0-9]{40}$/);
   const email = mail.sent[0];

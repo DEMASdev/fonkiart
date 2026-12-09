@@ -56,6 +56,15 @@ export default function LeadsTab({ discount = 15 }) {
     setLeads(list => list.map(l => l.id === lead.id ? {...l, coupon_used: false} : l));
   };
 
+  // A coupon the website could not mark used after an order (it emails the shop when that happens):
+  // marked by hand here, so it can't be used a second time.
+  const markCouponUsed = async (lead) => {
+    const { error } = await supabase.from("Leads").update({ coupon_used: true }).eq("id", lead.id);
+    if (error) throw error;
+    setAsk(null);
+    setLeads(list => list.map(l => l.id === lead.id ? {...l, coupon_used: true} : l));
+  };
+
   const createCoupon = () => once(async () => {
     const email = newEmail.trim().toLowerCase();
     if (!email || !email.includes("@")) { setCreateMsg({ type:"err", text:"Please enter a valid email." }); return; }
@@ -148,7 +157,10 @@ export default function LeadsTab({ discount = 15 }) {
                         <span style={{color:"var(--ok)",fontWeight:500}}>✓ Used</span>
                         <button className="btn-s" style={{fontSize:16,padding:"4px 12px"}} onClick={()=>setAsk({ kind:"reset", id:l.id })}>Reset</button>
                       </div>
-                    : <span style={{color:"var(--muted)"}}>No</span>}
+                    : <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                        <span style={{color:"var(--muted)"}}>No</span>
+                        {l.coupon_code && <button className="btn-s" style={{fontSize:16,padding:"4px 12px",whiteSpace:"nowrap"}} onClick={()=>setAsk({ kind:"use", id:l.id })}>Mark used</button>}
+                      </div>}
                 </td>
                 <td data-label="Date">{l.created_at ? new Date(l.created_at).toLocaleDateString() : "—"}</td>
                 <td className="crm-wide"><button className="btn-d" onClick={() => setAsk({ kind:"delete", id:l.id })}>Delete</button></td>
@@ -157,6 +169,8 @@ export default function LeadsTab({ discount = 15 }) {
                 <tr className="crm-detail crm-ask"><td colSpan={6}>
                   {ask.kind === "delete"
                     ? <AskRow key="delete" question={`Delete ${l.email || "this lead"}${l.coupon_code ? ` and coupon ${l.coupon_code}` : ""}? This can't be undone.`} yes="Delete" onYes={() => deleteLead(l.id)} onNo={() => setAsk(null)} />
+                    : ask.kind === "use"
+                    ? <AskRow key="use" question={`Mark coupon ${l.coupon_code} for ${l.email} as used? It can't be used again.`} yes="Mark used" danger={false} onYes={() => markCouponUsed(l)} onNo={() => setAsk(null)} />
                     : <AskRow key="reset" question={`Reset coupon ${l.coupon_code} for ${l.email}? It can be used again.`} yes="Reset" danger={false} onYes={() => resetCoupon(l)} onNo={() => setAsk(null)} />}
                 </td></tr>
               )}

@@ -5,7 +5,8 @@ import { bearer } from "./adminToken.js";
 import { ADMIN_EMAIL, checkPassword } from "./adminSecret.js";
 import { opCustomerResetRequest, opCustomerResetSet } from "./customerReset.js";
 import { siteUrl } from "./site.js";
-import { artPrice, cardPicture, findPricedArtwork, holdArtForOrder, markSoldForOrder, otherPageClearing, releaseArtForOrder } from "./artworks.js";
+import { tryTwice, tellShop } from "./shopTrouble.js";
+import { artPrice, cardPicture, findPricedArtwork, heldStuck, holdArtForOrder, markSoldForOrder, otherPageClearing, releaseArtForOrder } from "./artworks.js";
 import { opThread, opThreadReply, opInbound } from "./threads.js";
 import { opReminders } from "./reminders.js";
 import { invoiceNumber } from "./invoiceNumber.js";
@@ -298,7 +299,8 @@ export function checkoutDetails(c) {
 export async function clientOnce(db, d) {
   const { data: existing } = await withEmail(db.from("Clients").select("id,email"), "email", d.email.toLowerCase()).limit(5);
   if (onlyTheirs(existing, "email", d.email.toLowerCase()).length) return;
-  await db.from("Clients").insert([{ name: d.fullName, email: d.email, phone: d.phone || null, address: d.address || null, city: d.city || null, state: d.state || null, zip: d.zip || null, country: d.country || null }]);
+  const { error } = await db.from("Clients").insert([{ name: d.fullName, email: d.email, phone: d.phone || null, address: d.address || null, city: d.city || null, state: d.state || null, zip: d.zip || null, country: d.country || null }]);
+  if (error) throw new Error(`Clients insert: ${error.message}`);
 }
 
 // price (server only, never from a browser): the Cart's card payment (cartCheckout.js). It
@@ -349,12 +351,29 @@ export async function opOrder(db, body, mail, { price } = {}) {
     .insert(items.map(i => ({ client_email: email, item_title: i.title, amount: i.amount, status: "pending", notes: notesFor(orderRef), ...ship }))).select("id");
   if (orderErr) console.error("store order insert:", orderErr.message);
   const ids = (savedRows || []).map(r => r.id).filter(id => Number.isSafeInteger(id));
-  if (ids.length) orderRef = await ownRef(db, ids, orderRef, notesFor);
+  let numberUnsaved = false;
+  if (ids.length) orderRef = await ownRef(db, ids, orderRef, notesFor, () => { numberUnsaved = true; });
 
-  await Promise.allSettled([
-    clientOnce(db, d),
-    couponLead ? db.from("Leads").update({ coupon_used: true }).eq("id", couponLead.id) : null,
-    ...(price ? [] : orderReceived(mail, { firstName, orderRef, items, total, applied, fullName, email, phone, addr, saveFailed: !!orderErr, flags })),
+  // The emails start at once; the client card and the spent coupon are written beside them, each tried
+  // twice. A buyer never waits on them or sees them fail, but the shop is emailed what was lost
+  // (shopTrouble.js): before 2026-12-08 their errors were thrown away, so a buyer could be missing from
+  // Admin -> Clients and a spent coupon could be used again, with no trace anywhere.
+  const emails = price ? [] : orderReceived(mail, { firstName, orderRef, items, total, applied, fullName, email, phone, addr, saveFailed: !!orderErr, flags });
+  const [cardSide, couponSide] = await Promise.all([
+    tryTwice(() => clientOnce(db, d)),
+    couponLead ? tryTwice(() => db.from("Leads").update({ coupon_used: true }).eq("id", couponLead.id)) : {},
+    Promise.allSettled(emails),
+  ]);
+  await Promise.all([
+    cardSide.error && tellShop(mail, { what: `${fullName} is not under Clients`,
+      lose: `The order ${orderRef} was saved, but the website could not make a client card for ${email}, so they will not show in Admin → Clients.`,
+      fix: "In Admin → Clients, tap + Add Client and enter them by hand.", pieces: items.map(i => i.title) }),
+    numberUnsaved && tellShop(mail, { what: `Order ${orderRef} may share its number`,
+      lose: `The order was saved with the number ${orderRef}, which was a guess made before it was saved, and the website could not replace it with its own. Another order placed at the same moment may carry the same number.`,
+      fix: "In Admin → Orders, look for two orders with this number. If you find them, tell the buyer the right one.", pieces: items.map(i => i.title) }),
+    couponSide.error && tellShop(mail, { what: `Coupon ${code} was not marked used`,
+      lose: `${email} used coupon ${code} on order ${orderRef}, but the website could not mark it used, so the same coupon works again.`,
+      fix: "In Admin → Leads, find that coupon and tap Mark used.", pieces: items.map(i => i.title) }),
   ]);
   if (!price) return { ok: true, saved: !orderErr, ref: orderRef };
   return { ok: true, saved: !orderErr && ids.length === items.length, ids, items, total, orderRef, email, ...(couponLead ? { coupon: code, couponWords: sizeWords(cut.size, cut.off) } : {}) };
@@ -362,12 +381,13 @@ export async function opOrder(db, body, mail, { price } = {}) {
 
 // The order's own number, from its first row, written into its rows' notes when they were saved with a
 // guess. If the notes can't be written, the number in them stands: the two must always agree.
-async function ownRef(db, ids, guess, notesFor) {
+async function ownRef(db, ids, guess, notesFor, onFail = () => {}) {
   const own = formatOrderRef(Math.min(...ids));
   if (own === guess) return guess;
   const { data, error } = await db.from("Orders").update({ notes: notesFor(own) }).in("id", ids).select("id");
   if (!error && data?.length === ids.length) return own;
   console.error("store order: couldn't write the order's own number:", error?.message || `${data?.length ?? 0} of ${ids.length} rows`);
+  onFail();
   return guess;
 }
 
@@ -529,7 +549,7 @@ async function settleInvoice(db, order, mail, via, page) {
     throw new InputError("Couldn't check the bank payment right now", 502);
   }
   if (state === "processing") {
-    await markClearing(db, order, via, page);
+    await markClearing(db, order, via, page, mail);
     return { paid: false, processing: true };
   }
   await markBankFailed(db, order, mail, via, page);
@@ -540,7 +560,7 @@ async function settleInvoice(db, order, mail, via, page) {
 // Confirmed, so never over a Paid one), and its piece held for this client (artworks.js
 // holdArtForOrder). A message sent again holds it again, which changes nothing. If the database
 // refuses: via "webhook", 500, so Stripe sends it again; via "redirect", the log.
-async function markClearing(db, order, via, page) {
+async function markClearing(db, order, via, page, mail = null) {
   const { data: moved, error } = await db.from("Orders").update({ status: CLEARING })
     .eq("id", order.id).in("status", NOT_PAID_STATUSES).select("id");
   if (error) {
@@ -549,7 +569,7 @@ async function markClearing(db, order, via, page) {
     return;
   }
   const fresh = !!moved?.length;
-  if (fresh || order.status === CLEARING) await holdArtForOrder(db, order, { page: page.id, fresh });
+  if (fresh || order.status === CLEARING) await holdArtForOrder(db, order, { page: page.id, fresh, mail });
 }
 
 // That bank payment failed: the order goes back to Confirmed (Pending if it was never confirmed),
@@ -576,6 +596,7 @@ async function markBankFailed(db, order, mail, via, page) {
   const link = `${siteUrl()}/?invoice=${encodeURIComponent(order.invoice_token)}`;
   const who = order.client_name || order.client_email || "The client";
   await Promise.allSettled([
+    ...(released === "stuck" ? [heldStuck(mail, order)] : []),
     mail.send({ to: order.client_email, subject: bankFailedSubject(view), htmlContent: bankFailed({ ...view, link }) }),
     ...(released === "check" ? [mail.send({ to: mail.sender, subject: bankFailedShopSubject(view),
       htmlContent: bankFailedShop({ ...view, who, email: order.client_email, back, check: [order.item_title] }) })] : []),
@@ -732,7 +753,7 @@ export async function opLegacyLogin(db, body) {
   return { ok: false };
 }
 
-export async function opBuyer(db, req) {
+export async function opBuyer(db, req, mail) {
   const token = bearer(req);
   if (!token) throw new InputError("Sign in required", 401);
   const { data, error } = await db.auth.getUser(token);
@@ -749,7 +770,14 @@ export async function opBuyer(db, req) {
   if (ordersRes.error) throw ordersRes.error;
   let client = onlyTheirs(clientRes.data, "email", email)[0] || null;
   if (!client && !clientRes.error && user.user_metadata?.name) {
-    await db.from("Clients").insert([{ name: user.user_metadata.name, email }]);
+    const made = await tryTwice(() => db.from("Clients").insert([{ name: user.user_metadata.name, email }]));
+    if (made.error) {
+      // Opening their account never fails for it; the shop is emailed (once a day for the same person,
+      // since every visit tries again) so they can be added to Admin -> Clients by hand.
+      if (mail) await tellShop(mail, { what: "A signed-in buyer is not under Clients",
+        lose: `${email} signed in and opened their account, but the website could not make their client card, so they will not show in Admin → Clients.`,
+        fix: "In Admin → Clients, tap + Add Client and enter them by hand.", once: `client-card:${email}`, db });
+    }
     client = onlyTheirs((await cards()).data, "email", email)[0] || null;
   }
   if (client) delete client.password;
@@ -799,7 +827,7 @@ export const STORE_OPS = {
   "klarna-line": () => ({ publishableKey: publishableKey() }),
   "track": (db, req, mail) => opTrack(db, req.body || {}, mail),
   "legacy-login": (db, req) => opLegacyLogin(db, req.body || {}),
-  "buyer": (db, req) => opBuyer(db, req),
+  "buyer": (db, req, mail) => opBuyer(db, req, mail),
   "reset-request": (db, req, mail) => opCustomerResetRequest(db, req.body || {}, mail, siteUrl()),
   "reset-set": (db, req) => opCustomerResetSet(db, req.body || {}),
   "thread": (db, req) => opThread(db, req.body || {}),

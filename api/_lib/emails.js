@@ -394,6 +394,16 @@ export function orderStore({ orderRef, items, total, applied, fullName, email, p
     + footnote, items.map(i => i.title));
 }
 
+// A write the website could not save, said to the shop (shopTrouble.js tellShop): what, what is missing
+// now, and what to do by hand in Admin. Same words each time, so a person learns them.
+export function shopTrouble({ what, lose, fix, pieces = [] }) {
+  return frame("The website needs a hand",
+    p(`<strong>⚠ ${e(what)}</strong>`)
+    + p(e(lose))
+    + p(`<strong>What to do:</strong> ${e(fix)}`)
+    + footnote, pieces);
+}
+
 export function inquiryStore({ art, name, email, phone, message }) {
   const details = [
     art.category && `Category: ${e(art.category)}`,
@@ -516,12 +526,14 @@ export function paymentReceived({ order, invNum }) {
     + footnote, { big: [order.item_title] });
 }
 
-export function requestReplyStore({ name, email, message, via, requestText }) {
+export function requestReplyStore({ name, email, message, via, requestText, flagFailed = false, saveFailed = false }) {
   return frame("New reply to a request",
-    field("From", `${e(name || "—")}${email ? ` · ${link(`mailto:${email}`, e(email))}` : ""}`)
+    (saveFailed ? p(`<strong>⚠ The website could not save this reply with the request. This email is the only copy, so keep it.</strong>`) : "")
+    + (flagFailed ? p(`<strong>⚠ The website could not mark this request New, so it may not show as waiting in Admin → Requests. Open Requests and answer it from there.</strong>`) : "")
+    + field("From", `${e(name || "—")}${email ? ` · ${link(`mailto:${email}`, e(email))}` : ""}`)
     + field("Came in", via === "email" ? "by email" : "on fonkiart.com")
     + `<div style="margin:14px 0 16px;padding:14px 18px;border-left:3px solid ${C.gold};background:#ffffff;font-size:17px;line-height:1.7;">${multiline(message)}</div>`
-    + small("It's saved with the request. Answer it in the admin, under Requests, so the whole conversation stays in one place.")
+    + small(saveFailed ? "Answer it in the admin, under Requests, so the whole conversation stays in one place." : "It's saved with the request. Answer it in the admin, under Requests, so the whole conversation stays in one place.")
     + footnote, aboutRequest(requestText));
 }
 
