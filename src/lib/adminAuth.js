@@ -28,14 +28,18 @@ export async function adminLogin(password) {
 // Re-checks the stored token against the server. A token that's expired,
 // forged, or left over from a rotated password fails here even though it's
 // still kept in this browser.
+// The kept sign-in is removed ONLY when the server answered OK and said valid: false in so many words.
+// A hiccup (a 503 while the database is busy, an answer that isn't JSON) says nothing about the token:
+// Admin shows its sign-in page this time, but the sign-in is kept, so it works again once the server
+// does (12-08: the same class of bug as the secret that switched on a database hiccup).
 export async function adminVerify() {
   const token = keep.get(TOKEN_KEY);
   if (!token) return false;
   try {
     const res = await fetch(`/api/admin-verify?token=${encodeURIComponent(token)}`);
-    const body = await res.json().catch(() => ({}));
-    if (!body.valid) keep.remove(TOKEN_KEY);
-    return !!body.valid;
+    const body = await res.json().catch(() => null);
+    if (res.ok && body?.valid === false) keep.remove(TOKEN_KEY);
+    return res.ok && body?.valid === true;
   } catch {
     return false; // network hiccup: don't trust a token we couldn't verify
   }

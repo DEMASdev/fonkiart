@@ -215,6 +215,25 @@ test("control: a successful sign-in replaces an older copy kept for this tab, so
   }
 });
 
+test("adminVerify: a hiccup (a 503, an answer that isn't JSON) keeps her sign-in; only an OK answer saying valid: false removes it", async () => {
+  const keepFetch = globalThis.fetch;
+  const ask = async (answer) => {
+    const { m, keep } = fakeKeep({ [TOKEN]: "kept-token" });
+    const auth = await part("src/lib/adminAuth.js", { "./keep.js": { keep } });
+    globalThis.fetch = async () => answer;
+    return [await auth.adminVerify(), m.get(TOKEN) ?? null];
+  };
+  const notJson = (status) => ({ ok: status >= 200 && status < 300, status, json: async () => { throw new SyntaxError("Unexpected token '<'"); } });
+  try {
+    assert.deepEqual(await ask(json(503, { valid: false })), [false, "kept-token"], "the server's 'try again in a minute' keeps it (bcb7038: removed)");
+    assert.deepEqual(await ask(notJson(502)), [false, "kept-token"], "a gateway page that isn't JSON keeps it (bcb7038: removed)");
+    assert.deepEqual(await ask(notJson(200)), [false, "kept-token"], "an OK answer that isn't JSON says nothing about it either (bcb7038: removed)");
+    // control: what the server really says about the token, as before
+    assert.deepEqual(await ask(json(200, { valid: false })), [false, null], "expired, forged or from an old password: removed");
+    assert.deepEqual(await ask(json(200, { valid: true })), [true, "kept-token"]);
+  } finally { globalThis.fetch = keepFetch; }
+});
+
 // The Admin page, as the shop draws it, with Artworks -> Edit open on a piece: the real AdminPage,
 // sign-in box, ItemForm and adminDb; only the server is pretend. `server(url, options)` answers.
 const PIECE = { id: 7, title: "Wild hibiscus flower", category: "Paintings", images: ["https://db.example/h.jpg"], image: "https://db.example/h.jpg", description: "", medium: "", dimensions: "", price: "450", salePrice: "" };
