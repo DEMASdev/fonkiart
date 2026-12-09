@@ -52,13 +52,14 @@ body { font-family:'DM Sans',sans-serif;background:#fff;color:#1c1a18; }
 main:focus, [role="dialog"]:focus, [data-focus-here]:focus { outline:none; }
 /* A piece's picture opens it: with the keyboard too, and its ring drawn inside the frame. */
 img[role="button"]:focus-visible { outline:3px solid var(--ink);outline-offset:-3px; }
-/* TYPING BOXES (Andy, 2026-12-08): the box being typed in gets a dark ring (17:1 on white) with a small gap, so
-   nobody is lost. Only the focused box shows it; each box keeps its own border and colours. A dark page sets --ring. */
-input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=button],[type=submit],[type=reset],[type=image],[type=hidden]):focus-visible, textarea:focus-visible, select:focus-visible { outline:3px solid var(--ring,var(--ink));outline-offset:2px; }
-@supports not selector(:focus-visible) { input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=button],[type=submit],[type=reset],[type=image],[type=hidden]):focus, textarea:focus, select:focus { outline:3px solid var(--ring,var(--ink));outline-offset:2px; } }
+/* TYPING BOXES (Andy, 2026-12-08): the box being typed in gets a glowing gold ring with a small gap, so nobody is
+   lost. Gold is his design call (2.9:1 on white, 2.1:1 on the pink Collectors section). Only the focused box shows it;
+   each box keeps its own border and colours. A dark page sets --ring, and --ring-glow:none to drop the glow. */
+input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=button],[type=submit],[type=reset],[type=image],[type=hidden]):focus-visible, textarea:focus-visible, select:focus-visible { outline:3px solid var(--ring,#b8923f);outline-offset:2px;box-shadow:var(--ring-glow,0 0 0 2px rgba(184,146,63,.25),0 0 14px 4px rgba(184,146,63,.55)); }
+@supports not selector(:focus-visible) { input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=button],[type=submit],[type=reset],[type=image],[type=hidden]):focus, textarea:focus, select:focus { outline:3px solid var(--ring,#b8923f);outline-offset:2px;box-shadow:var(--ring-glow,0 0 0 2px rgba(184,146,63,.25),0 0 14px 4px rgba(184,146,63,.55)); } }
 /* the coupon box is a frame round a bare input: the frame wears the ring */
 .orders-tab .o-coupon-box input:focus-visible { outline:none; }
-.orders-tab .o-coupon-box:focus-within { outline:3px solid var(--ink);outline-offset:2px; }
+.orders-tab .o-coupon-box:focus-within { outline:3px solid #b8923f;outline-offset:2px;box-shadow:var(--ring-glow,0 0 0 2px rgba(184,146,63,.25),0 0 14px 4px rgba(184,146,63,.55)); }
 .sidebar-logo {
   padding:calc(var(--marquee) + 16px) 24px 22px;
   border-bottom:2px solid var(--border);

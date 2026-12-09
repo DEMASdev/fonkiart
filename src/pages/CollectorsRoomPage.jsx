@@ -46,7 +46,7 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
   const CR = { bg:"#0f0e0c", card:"#1a1816", border:"#2e2a24", gold:"#c9a96e", muted:"#7a6f63", text:"#f2f2f2" };
 
   return (
-    <div style={{ "--ring":CR.text, minHeight:"100vh", background:CR.bg, color:CR.text, fontFamily:"'DM Sans',sans-serif" }}>
+    <div style={{ "--ring":CR.text, "--ring-glow":"none", minHeight:"100vh", background:CR.bg, color:CR.text, fontFamily:"'DM Sans',sans-serif" }}>
       <div style={{ position:"sticky", top:0, zIndex:100, background:CR.bg, borderBottom:`1px solid ${CR.border}`, padding:"8px clamp(16px, 4vw, 40px)", minHeight:60, display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:"6px 16px" }}>
         <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:"clamp(15px, 4.6vw, 20px)", fontWeight:600, letterSpacing:".18em", textTransform:"uppercase", color:CR.gold, display:"flex", alignItems:"center", gap:10 }}>
           <div style={{ width:6, height:6, borderRadius:"50%", background:CR.gold }} />
