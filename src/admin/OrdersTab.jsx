@@ -936,7 +936,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                 </select>
               </div>
               {selectedClient && missingFields.length > 0 && (
-                <div style={{background:"#fffbf0",border:"1px solid var(--border)",padding:"14px 16px",marginBottom:8}}>
+                <div style={{background:"#fff",border:"1px solid var(--border)",padding:"14px 16px",marginBottom:8}}>
                   <p style={{color:"var(--muted)",marginBottom:12}}>⚠ Some info is missing for this client. Fill in what you know:</p>
                   {missingFields.includes("phone") && <div className="fld"><label>Phone</label><input type="tel" value={clientUpdate.phone||""} onChange={e=>cu("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>}
                   {missingFields.includes("address") && <div className="fld"><label>Street Address</label><input value={clientUpdate.address||""} onChange={e=>cu("address",e.target.value)} placeholder="123 Main St" /></div>}

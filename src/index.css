@@ -332,7 +332,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .btn-d { background:transparent;color:#c0392b;border:1px solid #e8c0bd;padding:6px 12px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;transition:all .2s; }
 .btn-d:hover { background:#c0392b;color:#fff;border-color:#c0392b; }
 .ok-msg { background:var(--ok-tint);border:1px solid var(--ok-line);color:var(--ok);padding:10px 14px;font-size:16px;line-height:1.5;margin-bottom:14px; }
-.warn-msg { background:#fff8f0;border:1px solid #f0d5a8;color:#7a4f00;padding:9px 14px;font-size:16px;margin-bottom:14px; }
+.warn-msg { background:#fff;border:1px solid #f0d5a8;color:#7a4f00;padding:9px 14px;font-size:16px;margin-bottom:14px; }
 /* My Account: where an order is (BuyerDashboard.jsx, OrderSteps). Each word sits at its dot. On a
    narrow card they take turns above and below the line so all five fit; from 440px wide, one row. */
 .acct-steps { margin-top:16px;container:acct-steps / inline-size; }
@@ -1204,7 +1204,7 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .orders-tab .o-pill::before { content:"";position:absolute;left:13px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--o-dot);pointer-events:none; }
 .orders-tab .o-pill select { -webkit-appearance:none;appearance:none;margin:0;padding:4px 34px 4px 29px;font-family:inherit;font-size:16px;color:var(--ink);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237a5f7c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 13px center;border:0;border-radius:999px;cursor:pointer; }
 .orders-tab .o-pill select:focus-visible { outline:2px solid var(--gold);outline-offset:2px; }
-.orders-tab .o-pill[data-status="confirmed"] { --o-dot:#b8923f;background:#fff8ec;border-color:#e8d5a0; }
+.orders-tab .o-pill[data-status="confirmed"] { --o-dot:#b8923f;background:#fff;border-color:#e8d5a0; }
 .orders-tab .o-pill[data-status="paid"] { --o-dot:var(--ok);background:var(--ok-tint);border-color:var(--ok-line); }
 .orders-tab .o-pill[data-status="shipped"] { --o-dot:#DF88B7;background:rgba(223,136,183,.1);border-color:rgba(223,136,183,.5); }
 .orders-tab .o-pill[data-status="delivered"] { --o-dot:var(--ink);background:rgba(28,26,24,.04);border-color:rgba(28,26,24,.2); }
@@ -1221,16 +1221,17 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .orders-tab .o-link:hover { text-decoration-color:currentColor; }
 .orders-tab .o-quiet { color:var(--muted); }
 /* "Ship to". The orange flag (Andy, 2026-11-18: "should have an orange flag saying needs
-   address, also the add button should be there"): a warm pill, #9a4a0c on #fff1e6 (5.6:1),
+   address, also the add button should be there"): a white pill with an orange line and dot, #9a4a0c
+   words (6.2:1). White, not cream (Andy, 2026-12-09: "white for now"),
    with Add right beside it. */
 .orders-tab .o-shipto { display:flex;flex-wrap:wrap;align-items:center;gap:8px; }
 /* An address (or "No address") and its Edit / Add read as one line of text. */
 .orders-tab .o-shipto-text { overflow-wrap:anywhere; }
 .orders-tab .o-shipto-text .o-link { margin-left:4px; }
-.orders-tab .order-flag { display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 9px;font-size:16px;font-weight:500;line-height:1.3;color:#9a4a0c;background:#fff1e6;border:1px solid #f3c49b;border-radius:999px;white-space:nowrap; }
+.orders-tab .order-flag { display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 9px;font-size:16px;font-weight:500;line-height:1.3;color:#9a4a0c;background:#ffffff;border:1px solid #f3c49b;border-radius:999px;white-space:nowrap; }
 .orders-tab .order-flag-dot { flex:none;width:7px;height:7px;border-radius:50%;background:#e8772e; }
 .orders-tab .o-btn-add { padding:4px 14px;color:#9a4a0c;border-color:#f3c49b; }
-.orders-tab .o-btn-add:hover { background:#fff1e6;border-color:#e8772e; }
+.orders-tab .o-btn-add:hover { background:#fff;border-color:#e8772e; }
 .orders-tab .o-ship-short { overflow-wrap:anywhere; }
 /* "Shipping": the carrier, its live tracking link, Edit and Remove, side by side as one line of
    text that wraps only where it must (the carrier's name never breaks; Edit and Remove stay together). */
@@ -1405,7 +1406,7 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .ship-dlg-needed { font-size:16px;color:#9a4a0c; }
 /* margin-top:auto: when one label in a row runs to two lines, the two boxes still line up. */
 .ship-dlg-field input { width:100%;min-width:0;margin-top:auto;padding:10px 14px;font-family:inherit;font-size:17px;color:var(--ink);background:#fff;border:1px solid var(--border);border-radius:10px;transition:border-color .15s,box-shadow .15s; }
-.ship-dlg-field.is-needed input { background:#fffaf5;border-color:#f3c49b; }
+.ship-dlg-field.is-needed input { background:#fff;border-color:#f3c49b; }
 .ship-dlg-field input:focus { border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,146,63,.2); }
 .ship-dlg-err { margin:14px 0 0;font-size:16px;color:#c0392b; }
 .ship-dlg-actions { display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;padding-top:18px;border-top:1px solid var(--o-line); }

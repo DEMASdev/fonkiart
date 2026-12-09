@@ -357,7 +357,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
   return shell(
     <div className="invoice-card inv-counter" ref={cardTop}>
       {shopView && (
-        <p style={{fontSize:"var(--inv-small)",lineHeight:1.5,color:"#7a5b14",background:"#fff8ec",border:"1px solid #e8d5a0",padding:"7px 14px",marginBottom:18,textAlign:"center"}}>
+        <p style={{fontSize:"var(--inv-small)",lineHeight:1.5,color:"#7a5b14",background:"#fff",border:"1px solid #e8d5a0",padding:"7px 14px",marginBottom:18,textAlign:"center"}}>
           Shop view, read-only. This is the page the customer sees; the Confirm order button is hidden here.
         </p>
       )}
@@ -470,7 +470,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
               : "Your order is confirmed. It is not paid yet. Fonkiart will email you how to pay."}
           </p>
           {cardCheckFailed && (
-            <p role="status" style={{fontSize:"var(--inv-text)",color:"#7a5b14",background:"#fff8ec",border:"1px solid #e8d5a0",padding:"10px 14px",lineHeight:1.6,marginBottom:16}}>
+            <p role="status" style={{fontSize:"var(--inv-text)",color:"#7a5b14",background:"#fff",border:"1px solid #e8d5a0",padding:"10px 14px",lineHeight:1.6,marginBottom:16}}>
               We couldn't confirm your card payment just now. If you paid, Stripe emails you a receipt and Fonkiart will mark it paid.
             </p>
           )}

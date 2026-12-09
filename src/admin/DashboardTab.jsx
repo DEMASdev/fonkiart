@@ -84,7 +84,7 @@ export default function DashboardTab({ goToTab, goToSettings }) {
         </button>
       </div>
       {stats.collectorRequests.length > 0 && (
-        <div style={{ background:"#fffbf0", border:"2px solid var(--gold)", padding:"16px 22px", marginBottom:8, display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:12 }}>
+        <div style={{ background:"#fff", border:"2px solid var(--gold)", padding:"16px 22px", marginBottom:8, display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:12 }}>
           <div style={{ display:"flex", alignItems:"center", gap:12 }}>
             <span style={{ fontSize:20 }}>🔑</span>
             <div>

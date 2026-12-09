@@ -2,7 +2,7 @@
 // sand , creme colors !! do not use any of those colors"). They held the picture placeholders' warm
 // gradient, the home page's quick-link hover, the steps a buyer's order hasn't reached yet, the
 // Admin task rows and the open row in Clients; each now takes a plain grey or white. The CSS files
-// and the status tints waiting on Andy are not part of this.
+// and every other file are checked by tests/noCream.test.js.
 // Sand or cream here means light and warm: once a see-through colour is laid over white, every
 // channel is 0xc0 or more, red >= green >= blue, and red is at least 4 above blue.
 // On the code before this change the second test fails and names all 13 colours, on 9 lines.

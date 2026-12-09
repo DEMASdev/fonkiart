@@ -1,15 +1,15 @@
 // No cream or sand on the shop (Andy, 2026-11-21: "i do not like the sand , creme colors !! do not
-// use any of those colors"). A warm off-white is a colour whose every channel is 0xd8 or more, red
-// at least green at least blue, and red at least 4 above blue: #fdfcf8, #fffdf8, #faf6ee, #f8f4ed,
-// #fbf3e1, #e8e2d9... None may be used in src/index.css or src/threads.css, as a background, a tint
-// or a highlight. The one exception is Admin's own status colours, kept on purpose (each says
-// something: confirmed, needs an address, a note), named here by their rule. White, neutral greys
-// (#f4f4f4, #eeeeee) and the site's pink (#ffcdf4 and its pale tints #fff0fb, #fff7fd) are not warm.
-// A see-through colour is judged as it shows on white: a fill (a background) of rgba(201,169,110,.05)
-// shows as #fcfbf8, a cream; a line or a ring (a border, a shadow, the gold focus ring) is an accent,
-// not a fill. The checkout's, the cart's and the Collectors' pages are scanned too (their colours sit
-// in the code), with the invoice page's two status boxes kept until Andy answers.
-// The scan fails on the files before (8d85f29), which had seventeen; its controls pass on both.
+// use any of those colors"; and 2026-12-09, for the last ones, in Admin and on the invoice page: "white
+// for now"). A warm off-white is a colour whose every channel is 0xd8 or more, red at least green at
+// least blue, and red at least 4 above blue: #fdfcf8, #fffdf8, #faf6ee, #f8f4ed, #fbf3e1, #e8e2d9,
+// #fff8ec... None may be used anywhere: not in any stylesheet under src, not written in the code of any
+// page, part or Admin tab under src, and not in the emails (api/). There are no exceptions.
+// White, neutral greys (#f4f4f4, #eeeeee) and the site's pink (#ffcdf4 and its pale tints #fff0fb,
+// #fff7fd) are not warm. A see-through colour is judged as it shows on white: in a stylesheet, a fill
+// (a background) of rgba(201,169,110,.05) shows as #fcfbf8, a cream; a line or a ring (a border, a
+// shadow, the gold focus ring) is an accent, not a fill. In code, every colour is judged both ways.
+// On the files before (b19f006) the scan fails and names the ten that were left: Admin's status
+// colours and notice boxes, and the invoice page's two boxes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -62,14 +62,9 @@ function colours(css) {
 }
 // Cream or sand: a warm colour anywhere, or a see-through one that shows warm as a fill.
 const cream = (f) => warm(f.colour) || (/^background(-color|-image)?$/.test(f.prop) && warm(onWhite(f.colour)));
-// Admin's status colours, kept on purpose: the rule and its colour.
-const ADMIN = new Set([
-  '.orders-tab .o-pill[data-status="confirmed"] #fff8ec', // a confirmed order's pill
-  ".orders-tab .order-flag #fff1e6",                       // "needs a shipping address"
-  ".orders-tab .o-btn-add:hover #fff1e6",                  // ...and its Add button
-  ".ship-dlg-field.is-needed input #fffaf5",               // the address field still to fill
-  ".warn-msg #fff8f0",                                     // a warning note
-]);
+// Every file under a folder (its path from the shop's root).
+const walk = (dir) => readdirSync(new URL(`../${dir}/`, import.meta.url), { withFileTypes: true })
+  .flatMap(d => (d.isDirectory() ? walk(`${dir}/${d.name}`) : `${dir}/${d.name}`));
 
 test("the scan's own controls: it sees cream and sand, and not white, grey or the site's pink", () => {
   assert.equal(onWhite("rgba(201,169,110,.05)"), "rgb(252,251,248)", "a faint gold, as it shows on white");
@@ -83,44 +78,31 @@ test("the scan's own controls: it sees cream and sand, and not white, grey or th
   assert.deepEqual(found.filter(f => warm(f.colour)).map(f => f.colour), ["#fffdf8"], "the warm one is found");
 });
 
-test("no cream or sand in src/index.css or src/threads.css, but for Admin's own status colours", () => {
-  for (const file of ["src/index.css", "src/threads.css"]) {
+test("no cream or sand in any stylesheet under src", () => {
+  const sheets = walk("src").filter(f => f.endsWith(".css"));
+  assert.ok(sheets.includes("src/index.css") && sheets.includes("src/threads.css") && sheets.includes("src/admin/artForm.css"), `the scan finds the stylesheets (${sheets.join(", ")})`);
+  let n = 0;
+  const found = sheets.flatMap(file => {
     const all = colours(read(file));
-    assert.ok(all.length > (file.endsWith("index.css") ? 250 : 12), `${file}: the scan reads its colours (${all.length})`);
-    const found = all.filter(f => cream(f) && !ADMIN.has(`${f.sel} ${f.colour}`)).map(f => `${f.sel} { ${f.prop}: ${f.colour} }`);
-    assert.deepEqual(found, [], `${file}: cream or sand`);
-  }
+    n += all.length;
+    if (file === "src/index.css") assert.ok(all.length > 250, `${file}: the scan reads its colours (${all.length})`);
+    return all.filter(cream).map(f => `${file}: ${f.sel} { ${f.prop}: ${f.colour} }`);
+  });
+  assert.ok(n > 450, `the scan reads the stylesheets' colours (${n})`);
+  assert.deepEqual(found, [], "cream or sand");
 });
 
-// Kept because only Admin sees them, so no page of the shop may use them. Contact did (2026-11-23): what
-// was wrong with the form was said in Admin's cream box.
-test("Admin's own status colours are seen in Admin only", () => {
-  const walk = (dir) => readdirSync(new URL(`../${dir}/`, import.meta.url), { withFileTypes: true }).flatMap(d => (d.isDirectory() ? walk(`${dir}/${d.name}`) : `${dir}/${d.name}`));
-  const files = walk("src").filter(f => /\.jsx?$/.test(f));
-  const classes = [...ADMIN].map(k => [...k.split(" #")[0].matchAll(/\.([\w-]+)/g)].map(m => m[1]).filter(c => c !== "orders-tab" && c !== "is-needed").at(-1));
-  assert.deepEqual(classes, ["o-pill", "order-flag", "o-btn-add", "ship-dlg-field", "warn-msg"]);
-  const uses = (c, admin) => files.filter(f => f.startsWith("src/admin/") === admin && new RegExp(`["'\`\\s]${c}["'\`\\s$]`).test(read(f)));
-  for (const c of classes) {
-    assert.ok(uses(c, true).length > 0, `${c}: found in Admin, so the scan reads`);
-    assert.deepEqual(uses(c, false), [], `${c}: a page of the shop uses it`);
-  }
-});
-
-// The pages whose colours sit in their code: the checkout and its rows, the cart, the Collectors
-// Room and the Exclusive Collectors page. The invoice page keeps its two status boxes (#fff8ec)
-// until Andy answers; anything more there fails.
-const PAGES = {
-  "src/components/CheckoutModal.jsx": [], "src/components/CardCheckout.jsx": [], "src/components/PaidThanks.jsx": [],
-  "src/components/PayRows.jsx": [], "src/components/PayMarks.jsx": [], "src/components/FloatingCart.jsx": [], "src/pages/CartPage.jsx": [],
-  "src/pages/CollectorsRoomPage.jsx": [], "src/pages/ExclusiveCollectorsPage.jsx": [],
-  "src/pages/InvoicePage.jsx": ["#fff8ec", "#fff8ec"],
-};
-test("no cream or sand in the checkout, the cart, the Collectors Room or the Exclusive Collectors page (their colours are in the code)", () => {
-  let read_ = 0;
-  for (const [file, kept] of Object.entries(PAGES)) {
-    const tokens = [...read(file).matchAll(TOKEN)].map(m => m[0].toLowerCase());
-    read_ += tokens.length;
-    assert.deepEqual(tokens.filter(t => warm(t) || warm(onWhite(t))), kept, `${file}: cream or sand`);
-  }
-  assert.ok(read_ > 60, `the scan reads the pages' colours (${read_})`);
+// Colours written in the code: every page, part and Admin tab, and the emails. Judged as they are and
+// as they show on white.
+test("no cream or sand written in the code under src, or in the emails (api/)", () => {
+  const files = [...walk("src"), ...walk("api")].filter(f => /\.(jsx?|mjs|svg)$/.test(f));
+  assert.ok(files.length > 120 && files.includes("src/admin/OrdersTab.jsx") && files.includes("src/pages/InvoicePage.jsx") && files.includes("api/_lib/emails.js"), `the scan finds the code (${files.length} files)`);
+  let n = 0;
+  const found = files.flatMap(file => read(file).split("\n").flatMap((line, i) => {
+    const tokens = [...line.matchAll(TOKEN)].map(m => m[0].toLowerCase());
+    n += tokens.length;
+    return tokens.filter(t => warm(t) || warm(onWhite(t))).map(t => `${file}:${i + 1} ${t}`);
+  }));
+  assert.ok(n > 200, `the scan reads the code's colours (${n})`);
+  assert.deepEqual(found, [], "cream or sand");
 });
