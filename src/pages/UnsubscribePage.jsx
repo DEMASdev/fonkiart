@@ -4,6 +4,8 @@ import { storeCall } from "../lib/store";
 // Where "Unsubscribe" in a coupon email leads (Andy, 2026-11-23, "1bc yes"): one button, no sign-in.
 // Opening it changes nothing (mail programs open links by themselves): only the button does (the store
 // action "unsubscribe", api/_lib/unsubscribe.js). It says what stops and what still comes.
+// Since 2026-12-02 the new-art email to the collectors leads here too: the shop has ONE "no more emails"
+// list, so the page names both, and the one button stops both.
 export default function UnsubscribePage({ token, setPage }) {
   const [state, setState] = useState("ask"); // ask · sending · done · bad (not a link of ours) · error
 
@@ -18,10 +20,10 @@ export default function UnsubscribePage({ token, setPage }) {
     }
   };
 
-  const title = state === "done" ? "You're unsubscribed" : state === "bad" ? "This link didn't work" : "Stop coupon emails?";
-  const text = state === "done" ? "We won't send you coupons again. Emails about your orders will still come."
-    : state === "bad" ? "Please write to us and we'll stop the coupons for you."
-    : "Tap the button and we won't send you coupons again. Emails about your orders will still come.";
+  const title = state === "done" ? "You're unsubscribed" : state === "bad" ? "This link didn't work" : "Stop coupon and new-art emails?";
+  const text = state === "done" ? "You will no longer receive new-art emails or coupons. Emails about your orders will still be sent."
+    : state === "bad" ? "Please contact us and we will stop them for you."
+    : "Press the button and we will no longer send you coupons or new-art emails. Emails about your orders will still be sent.";
   return (
     <div className="inv-embed pay-return unsub">
       <div className="invoice-card">

@@ -1,0 +1,36 @@
+/* The new-art email: "Tell collectors" in Admin -> Artworks (src/admin/TellCollectors.jsx). The site's own
+   colours: ink, gold, pink, the plum-grey of "done" words, the red of a failure. Nothing under 16px, no
+   cream, sand or green. */
+.newart-btn { margin-top:8px;font-size:16px;letter-spacing:.06em;padding:8px 14px;min-height:44px; }
+.newart-sent { margin:6px 0 0;font-size:16px;line-height:1.5;color:#5b4a5c; }
+/* The box: on the page itself, above everything, closed by Cancel, Escape or a tap outside it. */
+.newart-bg { position:fixed;inset:0;z-index:1200;background:rgba(28,26,24,.6);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow-y:auto; }
+.newart-panel { background:#fff;border:2px solid var(--gold);width:100%;max-width:680px;padding:22px 22px 20px;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.5;color:#1c1a18;box-shadow:0 12px 40px rgba(0,0,0,.3); }
+.newart-panel h3 { font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:400;line-height:1.2;margin:0 0 12px;outline:none; }
+.newart-line { margin:0 0 10px;font-size:16px; }
+/* The email as it arrives: its own page, at its own width, scrolled inside the box. */
+.newart-preview { display:block;width:100%;height:540px;border:1px solid #c9b8d9;background:#fff;margin:0 0 14px; }
+.newart-count { margin:0 0 14px;font-size:17px;line-height:1.5; }
+.newart-done { margin:0 0 14px;font-size:17px;line-height:1.5;color:#5b4a5c;font-weight:500; }
+.newart-err { margin:0 0 14px;font-size:17px;line-height:1.5;color:#c0392b; }
+/* Who gets it: one row per group, its tick, its name and how they came, and how many it holds. */
+.newart-who { border:1px solid #c9b8d9;margin:0 0 14px;padding:10px 14px 6px; }
+.newart-who legend { font-family:'Cormorant Garamond',serif;font-size:22px;padding:0 6px; }
+.newart-pick { display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #eee6f0;cursor:pointer;min-height:44px; }
+.newart-pick:last-child { border-bottom:0; }
+.newart-pick input { width:22px;height:22px;flex:0 0 auto;accent-color:#b8923f;margin:0; }
+.newart-name { flex:1 1 auto;font-size:17px; }
+.newart-how { display:block;font-size:16px;color:#5b4a5c; }
+.newart-n { flex:0 0 auto;min-width:44px;text-align:center;font-size:18px;font-weight:600;padding:4px 10px;border-radius:999px;background:#fbeef5;color:#1c1a18;border:1px solid #df88b7; }
+.newart-all .newart-name { font-weight:600; }
+.newart-likes { border-top:2px solid #b8923f;margin-top:4px; }
+.newart-skipped { margin:-6px 0 14px;font-size:16px;color:#5b4a5c; }
+.newart-acts { display:flex;gap:10px;flex-wrap:wrap; }
+.newart-acts .btn-p, .newart-acts .btn-s { font-size:16px;min-height:44px; }
+@media (max-width:600px) {
+  .newart-bg { padding:10px 6px; }
+  .newart-panel { padding:16px 12px; }
+  .newart-panel h3 { font-size:24px; }
+  .newart-preview { height:480px; }
+  .newart-acts > * { flex:1 1 100%; }
+}

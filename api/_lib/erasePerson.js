@@ -7,6 +7,7 @@ import { readNote, removeNotes, writeNote } from "./systemNote.js";
 // Admin's own reader of the "said no" list (Leads uses it too): who on a list asked for no more coupons.
 import { unsubscribedLeads } from "./leadsCoupon.js";
 import { EMAIL_ONLY_KINDS, emailOnlyFile } from "./emailOnly.js";
+import { joinedFile } from "./newArtEmail.js";
 import { invoiceNumber } from "./invoiceNumber.js";
 import { PAID_STATUSES } from "./artworks.js";
 // The same rules as Admin -> Orders, imported, never copied.
@@ -70,6 +71,8 @@ export const NOTES = {
   "unsub/": "said no to coupons: a fingerprint of the email, KEPT for good",
   "keycare/auth-email.json": "holds nobody: when the shop's own test email went",
   ...Object.fromEntries(EMAIL_ONLY_KINDS.map(k => [`${k}/`, "when that email last went to them: a fingerprint of the email, deleted"])),
+  "newart-joined/": "joined the new-art email by a door their Leads row doesn't show, and the kind of art a first look was asked on: their EMAIL, deleted",
+  "newart-sent/": "holds nobody: each piece the collectors were told about, when, how many and the groups picked",
 };
 const COUPONS_NOTE = "coupons-sent.json";
 const REMINDERS_NOTE = "reminders.json";
@@ -172,6 +175,11 @@ async function notesOf(db, email) {
     const note = await readNote(db, file, { strict: true });
     if (Object.keys(note).length) found.push({ file, line: `When ${kind === "track" ? "Track My Order" : kind === "welcome-again" ? "their welcome code" : kind} was last emailed to them: ${day(note.at)}` });
   }
+  const joined = await readNote(db, joinedFile(email), { strict: true });
+  if (Object.keys(joined).length) {
+    const likes = Array.isArray(joined.likes) ? joined.likes.filter(Boolean) : [];
+    found.push({ file: joinedFile(email), line: `On the new-art email list${likes.length ? `, asked for a first look at: ${short(likes.join(", "), 60)}` : ""}` });
+  }
   return found;
 }
 
@@ -204,7 +212,7 @@ function planOf(g) {
 const orderLine = (o) => `${day(o.created_at)} · “${short(o.item_title, 60)}” · ${money(o.amount)} · ${STATUS[statusOf(o)] || statusOf(o)} · ${orderNumber(o)}`;
 const SOURCES = {
   "welcome-popup": "the welcome coupon", "collectors-section": "joined the collectors", "collectors-request": "asked into the Collectors Room",
-  "buyer-cart": "a signed-in cart", "collector-cart": "a signed-in cart", "left-in-cart": "a coupon for their cart", "unfinished-checkout": "a coupon for a checkout",
+  "first-look": "asked for a first look at Aliana's next piece", "buyer-cart": "a signed-in cart", "collector-cart": "a signed-in cart", "left-in-cart": "a coupon for their cart", "unfinished-checkout": "a coupon for a checkout",
 };
 function leadLine(l) {
   const bits = [`Since ${day(l.created_at)}${l.source ? `, from ${SOURCES[l.source] || l.source}` : ""}`];

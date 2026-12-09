@@ -29,6 +29,7 @@ async function list({ fail = () => null, wait } = {}) {
   const once = await part("src/lib/useOnce.js");
   const List = await component("src/admin/ItemList.jsx", {
     "./AskRow": { default: (await part("src/admin/AskRow.jsx", { "../lib/useOnce": once })).default }, "../lib/useOnce": once,
+    "./TellCollectors": nothing,
     "../lib/supabase": { SUPABASE_URL: "https://db.example" }, "../lib/adminDb": { adminDb: fakeAdminDb({}).adminDb },
     "../components/Pic": nothing, ...OLD_SWITCH,
   });

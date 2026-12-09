@@ -12,6 +12,7 @@ import { couponStatus, couponSend } from "./_lib/unfinishedCoupon.js";
 import { cartsForAdmin, cartCouponSend } from "./_lib/cartCoupon.js";
 import { couponGift, isOldGift, oldGift, unsubscribedLeads } from "./_lib/leadsCoupon.js";
 import { cardCheck } from "./_lib/stripe.js";
+import { newArtPreview, newArtSend, newArtStatus, newArtTest } from "./_lib/newArtEmail.js";
 import { siteUrl } from "./_lib/site.js";
 import { personFind, personErase } from "./_lib/erasePerson.js";
 import { opClientPassword } from "./_lib/collectorPassword.js";
@@ -60,6 +61,13 @@ export default async function handler(req, res) {
     // Leads: the email of "+ Create Coupon", and which of these people asked for no more coupons.
     if (body.kind === "coupon-gift") return res.status(200).json(await couponGift(db, body, { send }));
     if (body.kind === "unsubscribed") return res.status(200).json(await unsubscribedLeads(db, body));
+    // Artworks -> "Tell collectors": which pieces went, the email itself to look at with the groups Aliana
+    // picks from and their counts, a test copy to the shop's own inbox, and Send, only on her press and
+    // once per piece (newArtEmail.js). Saving a piece never sends it.
+    if (body.kind === "newart-status") return res.status(200).json(await newArtStatus(db));
+    if (body.kind === "newart-preview") return res.status(200).json(await newArtPreview(db, body));
+    if (body.kind === "newart-test") return res.status(200).json(await newArtTest(db, body, { send }));
+    if (body.kind === "newart-send") return res.status(200).json(await newArtSend(db, body, { send }));
     // deep: "Check again" makes a real $0.50 payment page on Stripe's own site, cards only (not
     // the card form inside fonkiart.com), and cancels it at once (see cardCheck).
     if (body.kind === "card-check") return res.status(200).json(await cardCheck({ deep: body.deep === true, site: siteUrl() }));

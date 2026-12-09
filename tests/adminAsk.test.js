@@ -24,7 +24,7 @@ function adminDb(rows, { fail = {} } = {}) {
   };
   return { adminDb: { from, storage: { from: () => ({ remove: async (p) => { did.push(["remove", p]); } }) } }, world, did, writes: () => did.filter(([op]) => op !== "select") };
 }
-const bits = async () => ({ "./AskRow": { default: (await ask()).default }, "../lib/useOnce": await once() });
+const bits = async () => ({ "./AskRow": { default: (await ask()).default }, "../lib/useOnce": await once(), "./TellCollectors": { default: () => null } });
 const once = () => part("src/lib/useOnce.js");
 const ask = async () => part("src/admin/AskRow.jsx", { "../lib/useOnce": await once() });
 

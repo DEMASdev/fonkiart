@@ -276,7 +276,7 @@ test("Admin -> Artworks: deleting a piece whose photo can't be removed says so i
   const ask = (await part("src/admin/AskRow.jsx", { "../lib/useOnce": once })).default;
   const gone = [];
   const adminDb = { storage: { from: () => ({ remove: async (p) => { gone.push(p); return { data: null, error: { message: "refused" } }; } }) } };
-  const List = await component("src/admin/ItemList.jsx", { "./AskRow": { default: ask }, "../lib/useOnce": once, "../lib/supabase": { SUPABASE_URL: "https://db.example" }, "../lib/adminDb": { adminDb }, "../components/Pic": nothing });
+  const List = await component("src/admin/ItemList.jsx", { "./AskRow": { default: ask }, "../lib/useOnce": once, "../lib/supabase": { SUPABASE_URL: "https://db.example" }, "../lib/adminDb": { adminDb }, "../components/Pic": nothing, "./TellCollectors": nothing });
   const deleted = [];
   const screen = draw(List, { data: { items: [PIECE] }, deleteArtwork: async (id) => { deleted.push(id); }, patchArtwork: async () => {}, onEdit() {} });
   screen.press("Delete");
@@ -365,7 +365,7 @@ test("Admin -> Artworks: a photo left behind because her sign-in ended says that
   const once = await part("src/lib/useOnce.js");
   const ask = (await part("src/admin/AskRow.jsx", { "../lib/useOnce": once })).default;
   const adminDb = { storage: { from: () => ({ remove: async () => ({ data: null, count: null, error: { message: "Admin sign-in ended: sign in again in the box on the screen", signedOut: true } }) }) } };
-  const List = await component("src/admin/ItemList.jsx", { "./AskRow": { default: ask }, "../lib/useOnce": once, "../lib/supabase": { SUPABASE_URL: "https://db.example" }, "../lib/adminDb": { adminDb }, "../components/Pic": nothing });
+  const List = await component("src/admin/ItemList.jsx", { "./AskRow": { default: ask }, "../lib/useOnce": once, "../lib/supabase": { SUPABASE_URL: "https://db.example" }, "../lib/adminDb": { adminDb }, "../components/Pic": nothing, "./TellCollectors": nothing });
   const screen = draw(List, { data: { items: [PIECE] }, deleteArtwork: async () => {}, patchArtwork: async () => {}, onEdit() {} });
   screen.press("Delete");
   await screen.find((x) => x.props.className === "tap ask-danger")[0].props.onClick(); await settle();

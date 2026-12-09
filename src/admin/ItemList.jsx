@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { SUPABASE_URL } from "../lib/supabase";
 import { adminDb as supabase } from "../lib/adminDb";
 import Pic from "../components/Pic";
+import TellCollectors from "./TellCollectors";
 import AskRow from "./AskRow";
 
 // Admin -> Artworks, the list of pieces (DEMAS 1579). Aliana, the artist: "When I go and mark sold on
@@ -127,6 +128,7 @@ export default function ItemList({ data, deleteArtwork, patchArtwork, onEdit }) 
                 </div>
               </div>
             )}
+            <TellCollectors item={item} />
           </div>
           <div className="ai-btns" style={{ flexDirection:"column", alignItems:"flex-end" }}>
             {/* In the shop: two words, the true one filled in, with a ✓ (not only a colour). */}

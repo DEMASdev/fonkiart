@@ -7,6 +7,7 @@ import { MAX_ROWS } from "./reminderRows.js";
 import { statusLook } from "../../src/lib/orderStatus.js";
 import { SHOP_EMAIL } from "../../src/lib/shopEmail.js";
 import { SALES_TERMS } from "../../src/lib/salesTerms.js";
+import { priceOf, saleOf } from "../../src/lib/salePrice.js";
 
 // Every Fonkiart email, built on the server so a visitor can't choose the
 // recipient, subject or markup. Everything a visitor typed is escaped.
@@ -611,4 +612,31 @@ export function reminderStore({ requests, orders, unfinished = [], carts = [] })
     + button(SITE, "Open the admin")
     + small("Answer messages under Requests and update orders under Orders. This email comes once a day, and only when something is waiting.")
     + footnote, named.length ? named : unfinished.length || carts.length ? [] : undefined);
+}
+
+// ── to the collectors ────────────────────────────────────────
+
+// "Tell collectors" (Andy, 2026-12-02: "112bm build it yes !"): ONE short email about a new piece to
+// everyone who joined the collectors, only when Aliana presses Send in Admin -> Artworks, and once per
+// piece (newArtEmail.js). The piece big and whole, never cropped (artBig: filled here with that very
+// piece, never looked up by its title, which another piece may share), and, as a gallery announces a new
+// work (Andy, 2026-12-09: "classy elegant a woman running Vogue and the Louvre"): one warm line, what the
+// piece is and its size, its price (the shop's one price rule, src/lib/salePrice.js: a sale shows the
+// price it replaces; none = "Price on request", as the site says), ONE button, "View the piece"; and at
+// the end the shop's email to write to (contact: src/lib/shopEmail.js, handed in) and the person's own Unsubscribe link: the shop's one list for
+// every email it sends unasked (unsubscribe.js), so pressing it stops these and the coupons alike.
+export const newArtSubject = (art) => `New from Aliana: ${clip(art.title, 60)}`;
+export function newArt({ art, unsubscribe, contact }) {
+  if (!/^https:\/\//.test(String(unsubscribe ?? ""))) throw new Error("a new-art email needs its Unsubscribe link");
+  const foot = `<p style="margin:14px 0 0;font-size:16px;line-height:1.6;color:${C.ink};">Questions? Contact us at <a href="mailto:${e(contact)}" style="color:${C.ink};">${e(contact)}</a></p>`
+    + `<p style="margin:10px 0 0;font-size:16px;line-height:1.6;color:${C.ink};">You are receiving this because you are on Aliana's new-art list. <a href="${e(unsubscribe)}" style="color:${C.ink};text-decoration:underline;">Unsubscribe</a></p>`;
+  const facts = [art.medium, art.dimensions].map(s => String(s ?? "").trim()).filter(Boolean).map(s => e(s)).join(" &middot; ");
+  const [price, sale] = [priceOf(art), saleOf(art)];
+  const was = sale !== null && price !== null ? `<span style="font-size:19px;color:${C.muted};text-decoration:line-through;">$${money(price)}</span>&nbsp; ` : "";
+  return frame("New from Aliana",
+    p("Fresh from the studio, and you're among the first to see it.")
+    + (facts ? `<p style="margin:0 0 6px;font-size:17px;line-height:1.6;color:${C.ink};">${facts}</p>` : "")
+    + `<p style="margin:0 0 22px;font-family:${SERIF};font-size:26px;line-height:1.3;color:${C.ink};">${was}${sale ?? price ? `$${money(sale ?? price)}` : "Price on request"}</p>`
+    + button(pieceHref(art), "View the piece")
+    + signoff, { big: [art.title] }, foot).replace(piecesSlot([art.title], { big: true }), () => artFor([art], { big: true }));
 }

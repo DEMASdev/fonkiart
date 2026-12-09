@@ -8,6 +8,9 @@ import { unsubscribeLink } from "../../src/lib/unsubscribeLink.js";
 // of them go out through sendCouponEmail here: the welcome coupon (storeOps.js), the one sent from
 // Admin -> Orders (couponMail.js) and the one made under Admin -> Leads (leadsCoupon.js). An email
 // about an order, an invoice or a message is never stopped by it.
+// Since 2026-12-02 the new-art email to the collectors ("Tell collectors", newArtEmail.js) goes by this
+// same list: ONE "no more emails" for everything the shop sends unasked. Its emails carry the same
+// link (linkFor), and it reads the whole list (unsubscribedAmong) as it sends; can't read it: nothing goes.
 //  - The link carries the person's email, sealed (AES-256-GCM), so it names nobody, can't be made up
 //    and works for that one email only. Its key is derived from the server's own service key, as
 //    cartPass.js does: nothing new to keep. It never ends by itself; if that key is ever changed, the

@@ -385,9 +385,10 @@ test("the reminder's \"Didn't finish paying\": a small, whole picture by each pi
 test("the table: every email the server can build is either about its pieces or about none", () => {
   const helpers = new Set(["ART_SLOT", "adminFrame", "artFor", "artRow", "artThumb", "emailImage", "inquiryTitle", "pickArt", "piecesSlot", "readSlot", "readThumbs", "salesTerms", "supabaseTemplate", "thumbSlot", "yours"]);
   const emails = Object.keys(T).filter(k => !helpers.has(k) && !k.endsWith("Subject")).sort();
-  // unfinishedCoupon: about its pieces, big (its own test above).
+  // unfinishedCoupon: about its pieces, big (its own test above). newArt: about its one piece, big, put in as it
+  // is made, so the send leaves it as it is (tests/newArtEmail.test.js).
   assert.deepEqual(emails, ["adminReset", "cardPaidShop", "contactBuyer", "contactStore", "couponGift", "customerReset", "inboundUnmatched", "inquiryBuyer",
-    "inquiryStore", "invoiceApproved", "orderBuyer", "orderStore", "paymentReceived", "reminderStore", "requestReply", "requestReplyStore",
+    "inquiryStore", "invoiceApproved", "newArt", "orderBuyer", "orderStore", "paymentReceived", "reminderStore", "requestReply", "requestReplyStore",
     "shipAddressShop", "shopTrouble", "trackOrders", "unfinishedCoupon", "welcomeAgain", "welcomeCoupon", "welcomeUsed"], "a new email? add it to this table and to ABOUT_ONE / ABOUT_PIECES or the no-piece list");
   assert.deepEqual(Object.keys(CE).filter(k => !k.endsWith("Subject")).sort(), ["bankFailed", "bankFailedShop", "cartPaidShop", "cartReceived"]);
 });

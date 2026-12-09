@@ -1,4 +1,5 @@
 import { useState } from "react";
+import FirstLook from "./FirstLook";
 import Pic from "./Pic";
 import KlarnaLine from "./KlarnaLine";
 import { priceCents } from "../lib/klarnaLine";
@@ -62,6 +63,8 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
             <div style={{ background:"var(--cream)", border:"1px solid var(--border)", padding:"12px 16px", marginBottom:16 }}>
               <span style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:18, letterSpacing:".18em", textTransform:"uppercase", color:"var(--muted)" }}>This piece has found its home</span>
             </div>
+            {/* "Get first look at Aliana's next piece": an email box (Andy, 2026-12-02, "120bm build it") */}
+            <FirstLook piece={item.id} />
             <p className="buy-note">Commission a similar original piece via the Contact page.</p>
           </>}
         </div>

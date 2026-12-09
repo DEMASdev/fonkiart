@@ -56,7 +56,7 @@ test("the page: what we keep and why, who helps, and how to ask us to see, corre
   const p = await privacy({ setPage: (x) => went.push(x) });
   assert.deepEqual(p.find((n) => n.props.className === "page-hero-eyebrow").map((n) => p.words(n)), ["Your Privacy"]);
   assert.deepEqual(p.find((n) => n.type === "h1").map((n) => p.words(n)), ["Privacy Policy"]);
-  assert.deepEqual(p.find((n) => n.type === "h2").map((n) => p.words(n)), ["Who we are", "Information we collect, and why", "Information shared on every visit", "Payment details", "Our service providers", "How we share information", "How long we keep information", "How we protect your information", "Coupon emails", "Children's privacy", "Do Not Track", "Visitors outside the United States", "Changes to this policy", "See, correct or delete your information"]);
+  assert.deepEqual(p.find((n) => n.type === "h2").map((n) => p.words(n)), ["Who we are", "Information we collect, and why", "Information shared on every visit", "Payment details", "Our service providers", "How we share information", "How long we keep information", "How we protect your information", "Coupon and new-art emails", "Children's privacy", "Do Not Track", "Visitors outside the United States", "Changes to this policy", "See, correct or delete your information"]);
   assert.deepEqual(p.find((n) => n.type === "h3").map((n) => p.words(n)), ["When you make a purchase", "When you contact us", "When you receive a coupon or join our collectors", "When you leave artwork in your cart", "When you create an account", "In your browser"]);
   for (const li of p.find((n) => n.type === "li")) assert.ok(p.words(li).length > 60, "each says what and why");
   // The promise: see it, correct it, delete it; and the one thing that may stay (a sale, for taxes).
@@ -81,7 +81,7 @@ test("every fact the page gave before the new voice is still on it (2026-12-03: 
   // The facts the other tests below don't already hold to the code, each by the words that carry it.
   const all = (await privacy()).words();
   const facts = {
-    "a purchase": [/We keep your name, email address, phone number and address, the artwork you choose and how you choose to pay\./, /from the moment you proceed to payment, whether or not you complete the purchase, so that we can deliver your artwork and assist you\./, /If a purchase is not completed, we may email you a coupon for it\./],
+    "a purchase": [/We keep your name, email address, phone number and address, the artwork you choose and how you choose to pay\./, /from the moment you proceed to payment, whether or not you complete the purchase, so that we can deliver your artwork and assist you\./, /If a purchase is not completed, we may email you a coupon for it\./, /Once you have bought from us, we may also tell you by email when Aliana has a new piece\./],
     "a message": [/your phone number if you provide one, your message and our reply, so that we can assist you\./, /For a commission, we also keep your idea and budget\./],
     "a coupon": [/We keep your email address and your coupon code, so that the code works at checkout, along with a record of when we sent it\./],
     "a cart": [/If you have given us your email address or are signed in, we save the pieces in your cart so that they are waiting for you, and we may send you a coupon for them\./],
@@ -171,7 +171,7 @@ test("how long: the cart's own days, and a sale's record for taxes", async () =>
   assert.match(all, new RegExp(`Pieces saved in a cart are kept for about ${CART_DAYS} days\\.`));
   // "at least": no code ever deletes an order, so the page must not promise it goes when tax law stops asking.
   assert.match(all, /The record of a sale is kept at least as long as tax law requires\./);
-  assert.match(all, /A note that you declined coupon emails is kept permanently, so that none are sent again\./);
+  assert.match(all, /A note that you unsubscribed from our emails is kept permanently, so that none are sent again\./);
 });
 
 test("Supabase is asked on every visit, not only at sign-in, and the page says so", async () => {
@@ -260,8 +260,8 @@ test("no ads and no ad trackers, as it says", async () => {
   for (const d of deps) assert.doesNotMatch(d, /analytics|tracking|pixel|sentry|posthog|hotjar|mixpanel|gtm/i, d);
 });
 
-test("Unsubscribe is in the coupon emails, as it says", async () => {
-  assert.match((await privacy()).words(), /Every coupon email includes an Unsubscribe link with a single button: press it, and we will not send you another\./);
+test("Unsubscribe is in the coupon emails and the new-art emails, as it says", async () => {
+  assert.match((await privacy()).words(), /Coupon and new-art emails A new-art email goes to those who joined our collectors, asked for a first look, or bought from us, and we may choose by the kind of art you bought, asked about or saved in your cart\. Every coupon email and every new-art email includes an Unsubscribe link with a single button: press it, and we will not send you either kind again\./);
   assert.match(unsubscribeLink("https://fonkiart.com", "abc"), /^https:\/\/fonkiart\.com\/\?unsubscribe=abc$/);
   assert.match(read("api/_lib/emails.js"), /Unsubscribe/);
 });

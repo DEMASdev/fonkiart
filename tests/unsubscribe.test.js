@@ -488,7 +488,8 @@ test("an Admin page open since before: the coupon it writes itself gets the link
   assert.equal(mail.sent.length, 3);
   assert.doesNotMatch(mail.sent[2].htmlContent, /nsubscribe/);
   const using = [...walk("api")].filter((f) => /from "\.\/(_lib\/)?unsubscribe\.js"/.test(read(f)));
-  assert.deepEqual(using, ["api/_lib/couponMail.js", "api/_lib/leadsCoupon.js", "api/_lib/storeOps.js"], "only coupons ask");
+  // ...and, since 2026-12-02, the new-art email to the collectors: the same one list (newArtEmail.js).
+  assert.deepEqual(using, ["api/_lib/couponMail.js", "api/_lib/leadsCoupon.js", "api/_lib/newArtEmail.js", "api/_lib/storeOps.js"], "only the emails the shop sends unasked ask");
 });
 
 test("the doors: both Leads actions are behind the admin login, and the old page's coupon is caught there", () => {
@@ -558,14 +559,14 @@ test("the page: opening it changes nothing; only the button does, once, and it s
   const page = open();
   await settle();
   assert.deepEqual(calls, [], "opening it asks the server nothing");
-  assert.match(page.text(), /^Fonkiart ?Stop coupon emails\? Tap the button and we won't send you coupons again\. Emails about your orders will still come\. Unsubscribe$/);
+  assert.match(page.text(), /^Fonkiart ?Stop coupon and new-art emails\? Press the button and we will no longer send you coupons or new-art emails\. Emails about your orders will still be sent\. Unsubscribe$/);
   assert.deepEqual(page.buttons(), [["Unsubscribe", false]]);
   page.press("Unsubscribe");
   assert.deepEqual(calls, [["unsubscribe", { token: "abc" }]], "with the link's own token, no sign-in");
   assert.deepEqual(page.buttons(), [["One moment…", true]], "on its way: can't be tapped again");
   answer.ok({ ok: true });
   await settle();
-  assert.match(page.text(), /You're unsubscribed We won't send you coupons again\. Emails about your orders will still come\. Back to the shop$/);
+  assert.match(page.text(), /You're unsubscribed You will no longer receive new-art emails or coupons\. Emails about your orders will still be sent\. Back to the shop$/);
   page.press("Back to the shop");
   assert.deepEqual([went, calls.length], [["catalog"], 1]);
 });
@@ -577,7 +578,7 @@ test("the page: a link that isn't ours, and a tap that doesn't go through, are s
   const page = draw(Page, { token: "abc", setPage: (p) => went.push(p) });
   fail = Object.assign(new Error("Something went wrong"), { status: 500 });
   await quiet(async () => { page.press("Unsubscribe"); await settle(); });
-  assert.match(page.text(), /Stop coupon emails\?.*That didn't go through\. Please try again\. Unsubscribe$/);
+  assert.match(page.text(), /Stop coupon and new-art emails\?.*That didn't go through\. Please try again\. Unsubscribe$/);
   fail = new Error("Failed to fetch"); // no signal
   await quiet(async () => { page.press("Unsubscribe"); await settle(); });
   assert.match(page.text(), /That didn't go through/);
@@ -589,7 +590,7 @@ test("the page: a link that isn't ours, and a tap that doesn't go through, are s
   const bad = draw(Page, { token: "nope", setPage: (p) => went.push(p) });
   fail = Object.assign(new Error("This link doesn't work"), { status: 404 });
   await quiet(async () => { bad.press("Unsubscribe"); await settle(); });
-  assert.match(bad.text(), /This link didn't work Please write to us and we'll stop the coupons for you\. Write to us$/);
+  assert.match(bad.text(), /This link didn't work Please contact us and we will stop them for you\. Write to us$/);
   bad.press("Write to us");
   assert.deepEqual(went, ["contact"]);
   // What changes is read out to someone who can't see it.

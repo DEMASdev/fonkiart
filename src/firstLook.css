@@ -1,0 +1,23 @@
+/* "Get first look at Aliana's next piece" on a sold piece (src/components/FirstLook.jsx). The site's own
+   colours: ink, gold, the plum-grey of quiet words, the red of a failure. Nothing under 16px, no cream,
+   sand or green. */
+/* On the card, under "Sold Out": a small link over the picture's shade (the card's caption keeps its soft
+   text-shadow, so it reads over a light painting too). Tall enough for a finger. */
+.firstlook-link { display:block;width:100%;min-height:44px;margin-top:6px;padding:8px 0 0;background:none;border:none;cursor:pointer;
+  font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.35;letter-spacing:.02em;color:#fff;text-decoration:underline;text-underline-offset:3px;text-align:center; }
+.firstlook-link:hover, .firstlook-link:focus-visible { color:var(--pink); }
+/* In the piece's window, between "This piece has found its home" and the commission line. */
+.firstlook { border-top:1px solid var(--border);padding:16px 0 4px;margin:0 0 14px; }
+.firstlook-line { font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:400;line-height:1.25;color:var(--ink);margin:0 0 12px; }
+.firstlook-row { display:flex;gap:8px;flex-wrap:wrap; }
+.firstlook-input { flex:1 1 200px;min-width:0;min-height:48px;padding:10px 12px;border:1px solid #c9b8d9;background:#fff;color:var(--ink);font-family:'DM Sans',sans-serif;font-size:16px;outline:none; }
+.firstlook-input:focus { border-color:var(--gold);box-shadow:0 0 0 2px rgba(184,146,63,.25); }
+.firstlook-btn { flex:0 0 auto;min-height:48px;padding:0 20px;background:var(--ink);color:#fff;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;transition:background .2s; }
+.firstlook-btn:hover { background:var(--gold); }
+.firstlook-btn:disabled { opacity:.6;cursor:default; }
+.firstlook-consent { margin:10px 0 0;font-size:16px;line-height:1.5;color:#5b4a5c; }
+.firstlook-err { margin:8px 0 0;font-size:16px;line-height:1.5;color:#c0392b; }
+.firstlook-thanks { margin:0;font-family:'Cormorant Garamond',serif;font-size:24px;line-height:1.3;color:#5b4a5c; }
+@media (max-width:480px) {
+  .firstlook-btn { flex:1 1 100%; }
+}

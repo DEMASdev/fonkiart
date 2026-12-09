@@ -112,6 +112,7 @@ async function load(file, given) {
 function Pic() { return null; }
 function KlarnaLineStandIn() { return null; }
 const ArtworkModal = await load("components/ArtworkModal.jsx", {
+  "./FirstLook": { default: function FirstLookStandIn() { return null; } }, // the sold piece's email box (tests/firstLook.test.js)
   react: React, "react/jsx-runtime": runtime, "./Pic": { default: Pic }, "./Shine": { Stars() { return null; } },
   "./KlarnaLine": { default: KlarnaLineStandIn }, "../lib/klarnaLine": klarna ?? {},
   // The keyboard's part (src/lib/a11y.js; tests/a11y.test.js runs it): nothing here is about it.

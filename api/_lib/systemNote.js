@@ -2,6 +2,8 @@
 // "last ran / last sent" (reminders.js), when a coupon went to a buyer who didn't finish paying or
 // left art in their cart (couponMail.js), and who asked for no more coupons (unsubscribe.js, one
 // note each). Nothing here is ever public: the bucket is made private the first time it is needed.
+// Also each piece the collectors were told about, and who joined them by a door their Leads row
+// doesn't show (newArtEmail.js).
 const BUCKET = "system";
 
 // Storage's answer for a note (or its bucket) that isn't there yet: statusCode "404", "... not found".
@@ -30,6 +32,26 @@ export async function listNotes(db, dir) {
     names.push(...page);
     if (page.length < LIST_AT_ONCE) return names;
   }
+}
+
+// Storage's answer for a note that is there already, when it may not be written over.
+const taken = (error) => String(error?.statusCode) === "409" || error?.status === 409 || /already exists|duplicate/i.test(error?.message || "");
+
+// Saves the note ONLY if there is none yet: "made", or "taken" when it is there already. Storage keeps
+// one file per name, so of two at once exactly one is "made": a thing that must happen once claims its
+// note first. Anything else throws.
+export async function claimNote(db, file, state, what = "note") {
+  const put = () => db.storage.from(BUCKET).upload(file, new Blob([JSON.stringify(state)], { type: "application/json" }), { contentType: "application/json", upsert: false });
+  let { error } = await put();
+  if (error && taken(error)) return "taken";
+  if (error && /not.?found|bucket/i.test(error.message || "")) {
+    const made = await db.storage.createBucket(BUCKET, { public: false });
+    if (made.error && !/exist/i.test(made.error.message || "")) throw new Error(`${what} bucket: ${made.error.message}`);
+    ({ error } = await put());
+    if (error && taken(error)) return "taken";
+  }
+  if (error) throw new Error(`${what}: ${error.message || error}`);
+  return "made";
 }
 
 // Saves the whole note. what: the words for an error ("reminder note").

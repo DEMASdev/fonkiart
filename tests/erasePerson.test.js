@@ -38,6 +38,7 @@ const BOB = "bob@example.com";
 const fp = (prefix, email) => crypto.createHash("sha256").update(`${prefix}:${email}`).digest("hex");
 const UNSUB = (email) => `unsub/${fp("fonkiart-unsubscribe", email)}.json`;
 const ONLY = (kind, email) => `${kind}/${fp(`fonkiart-${kind}`, email)}.json`;
+const JOINED = (email) => `newart-joined/${fp("fonkiart-newart-joined", email)}.json`;
 const TOKEN = "11111111-2222-4333-8444-555555555555";
 
 // ── stand-ins ───────────────────────────────────────────────────
@@ -165,6 +166,9 @@ function shop(more = {}) {
     [ONLY("track", BOB)]: JSON.stringify({ at: ago(1) }),
     [UNSUB(ANA)]: JSON.stringify({ at: ago(8) }),
     [UNSUB(BOB)]: JSON.stringify({ at: ago(8) }),
+    [JOINED(ANA)]: JSON.stringify({ email: ANA, doors: { "first-look": ago(6) }, likes: ["Seascapes"] }),
+    [JOINED(BOB)]: JSON.stringify({ email: BOB, doors: { "first-look": ago(6) }, likes: [] }),
+    "newart-sent/5.json": JSON.stringify({ started: ago(2), at: ago(2), to: 3, sent: 3, failed: 0, choice: { groups: ["club"], likes: false } }),
   };
   const users = [
     { id: "u-ana", email: ANA, created_at: ago(40), last_sign_in_at: ago(2), user_metadata: { role: "buyer" } },
@@ -187,7 +191,8 @@ test("it finds the person in every place the shop keeps something, any capitals,
   const db = shop();
   const found = await m.personFind(db, { email: "  Ana_T@Example.COM " }, { now: NOW });
   assert.equal(found.email, ANA);
-  assert.deepEqual(counts(found), { sales: 2, orders: 2, requests: 1, leads: 1, clients: 1, resets: 1, signin: 1, notes: 4, saidNo: 1 });
+  assert.deepEqual(counts(found), { sales: 2, orders: 2, requests: 1, leads: 1, clients: 1, resets: 1, signin: 1, notes: 5, saidNo: 1 });
+  assert.match(found.places.find((p) => p.key === "notes").items.map((i) => i.line).join("\n"), /On the new-art email list, asked for a first look at: Seascapes/);
   assert.deepEqual(found.waits, [], "nothing under way");
   assert.deepEqual(found.unreadable, []);
   const all = JSON.stringify(found);
@@ -278,6 +283,9 @@ test("erased: a sale stays without their name and contact; everything else of th
   assert.equal(ONLY("track", ANA) in db.files, false);
   assert.equal(ONLY("welcome-again", ANA) in db.files, false);
   assert.equal(ONLY("track", BOB) in db.files, true);
+  assert.equal(JOINED(ANA) in db.files, false, "off the new-art list");
+  assert.equal(JOINED(BOB) in db.files, true);
+  assert.equal("newart-sent/5.json" in db.files, true, "a piece's sent note holds nobody: kept");
   // Nothing of hers can be found any more, except the sales as planned.
   const again = await m.personFind(db, { email: ANA }, { now: NOW });
   assert.deepEqual(counts(again), { sales: 0, orders: 0, requests: 0, leads: 0, clients: 0, resets: 0, signin: 0, notes: 0, saidNo: 1 });
@@ -445,9 +453,9 @@ test("every private note the server keeps is accounted for, and every kind of 's
   for (const f of walk("api").filter((f) => /systemNote\.js"/.test(read(f)))) {
     const code = read(f);
     for (const [, n] of code.matchAll(/=\s*"([\w/-]+\.json)"/g)) named.add(n);
-    for (const [, d] of code.matchAll(/const DIR = "([\w-]+)"/g)) named.add(`${d}/`);
+    for (const [, d] of code.matchAll(/const [A-Z_]*DIR = "([\w-]+)"/g)) named.add(`${d}/`);
   }
-  assert.ok(named.has("reminders.json") && named.has("unsub/"), `the scan reads the code: ${[...named]}`);
+  assert.ok(named.has("reminders.json") && named.has("unsub/") && named.has("newart-joined/") && named.has("newart-sent/"), `the scan reads the code: ${[...named]}`);
   assert.deepEqual([...named].filter((n) => !(n in NOTES)), [], "notes the erase doesn't know");
   const kinds = new Set();
   for (const f of walk("api")) for (const [, k] of read(f).matchAll(/(?:mayEmailAgain|markEmailed)\(db,\s*"([\w-]+)"/g)) kinds.add(k);

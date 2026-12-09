@@ -80,6 +80,8 @@ export default function AuthModal({ user, onClose, artworks = [] }) {
                 <button className="btn-p" style={{ width:"100%", background:"var(--sidebar-bg)", marginBottom:10, padding:"14px", fontSize:16 }} onClick={sendOtp} disabled={loading}>
                   {loading ? "Sending…" : "Send Request →"}
                 </button>
+                {/* What joining means (Andy, 2026-12-02: the new-art email goes to the collectors): said right under the button, before they press it. */}
+                <p style={{ fontSize:16, color:"var(--muted)", lineHeight:1.5, marginBottom:0 }}>We'll also email you when Aliana has new art. Unsubscribe anytime.</p>
               </>
             ) : (
               <>

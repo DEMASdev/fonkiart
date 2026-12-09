@@ -23,6 +23,7 @@ import { opUnsubscribe, sendCouponEmail } from "./unsubscribe.js";
 import { appliedWords, couponPrices, moneyWords, ownSizes, sizesOf, sizesWords, sizeWords } from "../../src/lib/couponSize.js";
 import { couldNotSend, markEmailed, mayEmailAgain } from "./emailOnly.js";
 import { paidAtFor } from "./paidAt.js";
+import { joinNewArt } from "./newArtEmail.js";
 
 // Every public action the shop needs, run on the server with the service key, so the
 // database itself can stay locked to the public key. Each one does exactly what the
@@ -139,19 +140,19 @@ export async function opWelcome(db, body, mail, now = new Date()) {
   return { sent: true };
 }
 
-export async function opCollectors(db, body) {
+export async function opCollectors(db, body, door) {
   const email = emailField(body.email).toLowerCase();
-  const source = body.source === "collectors-request" ? "collectors-request" : "collectors-section";
+  // door: the store action's own, for "first-look" (a sold piece's email box, FirstLook.jsx)
+  const source = door || (body.source === "collectors-request" ? "collectors-request" : "collectors-section");
   // The shop's own address is the shop, never a collector: the shop signing itself into its own
   // Collectors Room is not somebody asking (Andy, 2026-12-02, DEMAS 1578: Admin listed the shop's own
   // email as "waiting for access"). Nothing is noted for it.
   if (email === ADMIN_EMAIL) return { ok: true };
-  const { data: rows, error } = await db.from("Leads").select("id").eq("email", email).limit(1);
-  if (error) throw error;
-  if (!rows?.length) {
-    const { error: insErr } = await db.from("Leads").insert([{ email, source, coupon_code: null, coupon_used: false }]);
-    if (insErr) throw insErr;
-  }
+  // A Leads row with that door, or, for someone already on the list another way (a welcome coupon, a
+  // cart), a small private note, so they get the new-art email they joined for (newArtEmail.js). A first
+  // look also notes the category of the sold piece it was asked on (body.id: the piece; the shop reads
+  // its category, never the browser's word for it).
+  await joinNewArt(db, email, source, { piece: source === "first-look" ? body.id : undefined });
   return { ok: true };
 }
 
@@ -807,6 +808,8 @@ export const STORE_OPS = {
   "cart-saving": (db) => opCartSaving(db),
   "my-cart": (db, req) => opMyCart(db, req),
   "collectors": (db, req) => opCollectors(db, req.body || {}),
+  // "Get first look at Aliana's next piece" on a sold piece: the same checks as joining the collectors.
+  "first-look": (db, req) => opCollectors(db, req.body || {}, "first-look"),
   "request": (db, req, mail) => opRequest(db, req.body || {}, mail),
   "next-ref": (db) => opNextRef(db),
   "cart-check": (db, req) => opCartCheck(db, req.body || {}),

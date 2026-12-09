@@ -251,7 +251,7 @@ const label = (n) => flat(n.props.children).filter(x => typeof x !== "object").j
 const PIECE = { id: "p1", title: "Test Print Z", price: 1111, image: "https://img.example.test/z.jpg" };
 
 const box = { current: 0 };
-const ShopButton = await component("components/ShopButton.jsx", { react: { useRef: () => box }, "react/jsx-runtime": runtime });
+const ShopButton = await component("components/ShopButton.jsx", { react: { useRef: () => box }, "react/jsx-runtime": runtime, "./FirstLook": { FirstLookLink: "firstlook-link" } });
 function shopButton(item, inCart) {
   box.current = 0;
   const did = [];
@@ -281,7 +281,8 @@ test("the shop's button: 'Shop →' adds the piece; in the cart it says 'Checkou
   ask.tap();
   assert.deepEqual(ask.did, [["ask", "p1"]]);
   const sold = shopButton({ ...PIECE, isSold: true }, false);
-  assert.deepEqual([label(sold.drawn()), sold.drawn().props.disabled, sold.drawn().props.onClick], ["Sold Out", true, undefined]);
+  const soldOut = flat(sold.drawn()).find(n => n?.type === "button");
+  assert.deepEqual([label(soldOut), soldOut.props.disabled, soldOut.props.onClick], ["Sold Out", true, undefined]);
 });
 
 test("a double tap on 'Shop →' only adds the piece: the second tap never falls through to the checkout", () => {
@@ -296,7 +297,7 @@ test("a double tap on 'Shop →' only adds the piece: the second tap never falls
 });
 
 const ArtworkModal = await component("components/ArtworkModal.jsx", {
-  react: { useState: (v) => [v, () => {}] }, "react/jsx-runtime": runtime, "./Pic": { default: "pic" }, "./Shine": { Stars: "stars" }, "./KlarnaLine": { default: "klarna" },
+  react: { useState: (v) => [v, () => {}] }, "react/jsx-runtime": runtime, "./Pic": { default: "pic" }, "./Shine": { Stars: "stars" }, "./KlarnaLine": { default: "klarna" }, "./FirstLook": { default: "firstlook" },
   "../lib/klarnaLine": { priceCents: (i) => Math.round((i.salePrice || i.price || 0) * 100) },
   "../lib/a11y": { useDialog: () => ({ current: null }), keyPress: () => ({}) }, // the keyboard's part: tests/a11y.test.js
 });
