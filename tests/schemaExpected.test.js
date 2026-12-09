@@ -80,6 +80,19 @@ test("the reader understands the shapes the shop's queries use", () => {
   assert.deepEqual(objectKeys("{ a: 1, b, 'c': x ? { d: 1 } : 2, ...rest }"), { keys: ["a", "b", "c"], opaque: ["...rest"] });
 });
 
+test("a filtering helper's column is read, and a table chosen at run time must be declared", () => {
+  const src = `
+    const t = pick(); await db.from(t).select("*");
+    await db.storage.from(bucket).remove([p]); const a = Array.from(rows); const b = Uint8Array.from(x);
+    await withEmail(db.from("Clients").select("id"), "email", e).order("created_at", { ascending: false });
+  `;
+  assert.deepEqual(extractFile("x.js", src).map(s => [s.table, s.columns, s.opaque]), [["Clients", ["created_at", "email", "id"], []], ["*", [], ["from(t)"]]]);
+  const found = { tables: { Clients: ["id"] }, opaque: [{ file: "x.js", line: 2, table: "*", what: "from(t)" }] };
+  assert.deepEqual(withDeclarations(found, [], read).undeclared, ["x.js:2 * from(t)"]);
+  const j = withDeclarations(found, [{ file: "x.js", table: "*", what: "from(t)", uses: { Leads: ["email", "id"] } }, { file: "gone.js", table: "Orders", what: "update(x)" }], read);
+  assert.deepEqual([j.tables, j.undeclared, j.stale], [{ Clients: ["id"], Leads: ["email", "id"] }, [], ["gone.js Orders update(x)"]]);
+});
+
 test("an unreadable write is reported, never skipped", () => {
   const sites = extractFile("x.js", `await db.from("Orders").update(somethingElse(row)).eq("id", 1);`);
   assert.equal(sites[0].opaque.length, 1);

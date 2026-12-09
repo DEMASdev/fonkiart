@@ -7,7 +7,10 @@
 //   - eq / neq / gt / gte / lt / lte / like / ilike / is / in / order / contains / not  (first argument = a column);
 //   - insert / update / upsert with an object (or an array of objects, or items.map(i => ({...}))): its keys;
 //   - insert / update / upsert with a name or a call: followed to a  const NAME = {..}  or a function's
-//     returned object in the same file (cleanArtwork), or  useState(NAME)  for a form's state.
+//     returned object in the same file (cleanArtwork), or  useState(NAME)  for a form's state;
+//   - a chain handed to a helper that filters it, withEmail(db.from("T")..., "column", email), and what is
+//     chained after that helper;
+//   - .from(name) with a variable instead of a table name: reported as table "*" (which table cannot be read).
 // Anything it cannot follow is reported as "opaque" (never silently skipped): the test then fails until a human
 // lists it in tools/schema-expected.json, so a new unreadable write cannot slip in.
 import fs from "node:fs";
@@ -16,7 +19,7 @@ import path from "node:path";
 const EXT = /\.(?:js|jsx|mjs|cjs)$/;
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git"]);
 
-export function listSources(root, dirs = ["src", "api"]) {
+export function listSources(root, dirs = ["src", "api", "scripts"]) {
   const out = [];
   const walkDir = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -182,6 +185,30 @@ const mutations = (src, name) => [...src.matchAll(new RegExp(`\\b${name}\\.([A-Z
 
 const FILTERS = new Set(["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in", "order", "contains", "not"]);
 const WRITES = new Set(["insert", "update", "upsert"]);
+// Helpers that take a query and filter it on a column: name -> which argument is the column.
+const WRAPPERS = { withEmail: 1 };   // api/_lib/sameEmail.js withEmail(query, column, email)
+const NOT_A_TABLE = /(?:^|[^\w$])(?:storage|Buffer|[A-Za-z0-9]*Array|Object|Set|Map)\s*$/;   // storage.from(bucket), Array.from(x) ...
+const commentedOut = (src, i) => /\/\/|^\s*\*|\/\*/.test(src.slice(src.lastIndexOf("\n", i) + 1, i));
+
+// reads the .method(...) calls chained from pos onto site; returns where the chain ends
+function readChain(site, pos, src, consts) {
+  for (;;) {
+    let j = pos;
+    for (;;) {   // whitespace and comments
+      while (j < src.length && /\s/.test(src[j])) j++;
+      if (src.startsWith("//", j)) { while (j < src.length && src[j] !== "\n") j++; continue; }
+      if (src.startsWith("/*", j)) { const e = src.indexOf("*/", j + 2); j = e < 0 ? src.length : e + 2; continue; }
+      break;
+    }
+    const cm = /^\??\.\s*([A-Za-z_$][\w$]*)\s*\(/.exec(src.slice(j, j + 80));
+    if (!cm) return pos;
+    const open = j + cm[0].length - 1, end = closing(src, open);
+    if (end < 0) return pos;
+    const method = cm[1], args = splitArgs(src.slice(open + 1, end));
+    applyCall(site, method, args, src, consts, open);
+    pos = end + 1;
+  }
+}
 
 // usage: [{ file, line, table, columns: [..], opaque: [..] }]
 export function extractFile(file, src) {
@@ -189,28 +216,26 @@ export function extractFile(file, src) {
   const consts = constants(src);
   const re = /\.from\(\s*(["'`])([A-Za-z_][A-Za-z0-9_]*)\1\s*\)/g;
   for (let m; (m = re.exec(src));) {
-    const lineStart = src.lastIndexOf("\n", m.index) + 1;
-    const before = src.slice(lineStart, m.index);
-    if (/\/\/|^\s*\*|\/\*/.test(before) || /(?:storage|Buffer|Array|Object|Uint8Array)\s*$/.test(src.slice(Math.max(0, m.index - 14), m.index))) continue;
+    if (commentedOut(src, m.index) || NOT_A_TABLE.test(src.slice(Math.max(0, m.index - 40), m.index))) continue;
     const site = { file, line: lineOf(src, m.index), table: m[2], columns: new Set(), opaque: [] };
-    let pos = m.index + m[0].length;
-    for (;;) {
-      let j = pos;
-      for (;;) {   // whitespace and comments
-        while (j < src.length && /\s/.test(src[j])) j++;
-        if (src.startsWith("//", j)) { while (j < src.length && src[j] !== "\n") j++; continue; }
-        if (src.startsWith("/*", j)) { const e = src.indexOf("*/", j + 2); j = e < 0 ? src.length : e + 2; continue; }
-        break;
-      }
-      const cm = /^\??\.\s*([A-Za-z_$][\w$]*)\s*\(/.exec(src.slice(j, j + 80));
-      if (!cm) break;
-      const open = j + cm[0].length - 1, end = closing(src, open);
-      if (end < 0) break;
-      const method = cm[1], args = splitArgs(src.slice(open + 1, end));
-      applyCall(site, method, args, src, consts, open);
-      pos = end + 1;
+    readChain(site, m.index + m[0].length, src, consts);
+    // handed to a filtering helper:  withEmail(db.from("T").select(..), "column", email).limit(..)
+    const from = Math.max(0, m.index - 80);
+    const w = /([A-Za-z_$][\w$]*)\(\s*[A-Za-z_$][\w$.]*\s*$/.exec(src.slice(from, m.index));
+    if (w && Object.hasOwn(WRAPPERS, w[1])) {
+      const open = from + w.index + w[1].length, end = closing(src, open);
+      const arg = end > 0 ? splitArgs(src.slice(open + 1, end))[WRAPPERS[w[1]]] ?? "" : "";
+      const v = stringValue(arg, consts);
+      if (v && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) site.columns.add(v); else site.opaque.push(`${w[1]}(${arg.slice(0, 40)})`);
+      if (end > 0) readChain(site, end + 1, src, consts);
     }
     sites.push(site);
+  }
+  // .from(name): a table chosen at run time. Which table cannot be read here, so it is reported (table "*"), and
+  // tools/schema-expected.json must declare it, with the tables and columns it can reach ("uses").
+  for (const m of src.matchAll(/\.from\(\s*([A-Za-z_$][\w$]*)\s*\)/g)) {
+    if (commentedOut(src, m.index) || NOT_A_TABLE.test(src.slice(Math.max(0, m.index - 40), m.index))) continue;
+    sites.push({ file, line: lineOf(src, m.index), table: "*", columns: new Set(), opaque: [`from(${m[1]})`] });
   }
   return sites.map(s => ({ ...s, columns: [...s.columns].sort() }));
 }
@@ -260,8 +285,7 @@ export function extractAll(root, read = (rel) => fs.readFileSync(path.join(root,
   for (const f of files) {
     for (const s of extractFile(f, read(f))) {
       sites.push(s);
-      (tables[s.table] ||= new Set());
-      s.columns.forEach(c => tables[s.table].add(c));
+      if (s.table !== "*") { (tables[s.table] ||= new Set()); s.columns.forEach(c => tables[s.table].add(c)); }
       s.opaque.forEach(what => opaque.push({ file: s.file, line: s.line, table: s.table, what }));
     }
   }
@@ -284,6 +308,7 @@ export function withFakeArtworkField(read) {
 
 // ---- the writes the reader cannot follow, declared by a human in tools/schema-expected.json ------------------
 // declaration: { file, table, what, why, columns?: [..], except?: [..], keysFrom?: { file, anchor }, stringsFrom?: { file, anchor } }
+//   table "*" (a .from(name) chosen at run time): uses: { Table: [columns it reads or writes there] }
 //   keysFrom:    the keys of the first { ... } after the anchor (a regex source) in that file;
 //   stringsFrom: the string literals in the first [ ... ] after the anchor.
 function afterAnchor(src, anchor, open) {
@@ -317,6 +342,10 @@ export function withDeclarations(found, declarations, read) {
     const i = declarations.findIndex(d => d.file === o.file && d.table === o.table && d.what === o.what);
     if (i < 0) { undeclared.push(`${o.file}:${o.line} ${o.table} ${o.what}`); continue; }
     used.add(i);
+    if (o.table === "*") {   // a table chosen at run time: the declaration names what it can reach
+      for (const [t, cols] of Object.entries(declarations[i].uses || {})) { (tables[t] ||= new Set()); cols.forEach(c => tables[t].add(c)); }
+      continue;
+    }
     (tables[o.table] ||= new Set());
     declaredColumns(declarations[i], read).forEach(c => tables[o.table].add(c));
   }

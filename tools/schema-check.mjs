@@ -140,6 +140,7 @@ async function main() {
   if (!cred) { console.log("BLIND: no database address / public key found in the JS (nothing was checked)"); process.exit(2); }
   const probe = makeProbe(cred);
   const r = await check(real.list, probe);
+  if (r.checked === 0) r.blind.push("no column was checked at all");   // an empty list is never a pass
   report(`schema-check (${Object.keys(real.list).length} tables, ${n} columns in the code)`, r);
   let code = r.blind.length ? 2 : r.missing.length ? 1 : 0;
   if (args.prove) {
@@ -149,7 +150,9 @@ async function main() {
     const had = fake.list.Artworks?.columns.has(FAKE_FIELD);
     if (!had) { console.log(`PROVE: BLIND, the invented field did not reach the list (cleanArtwork not found)`); process.exit(2); }
     const f = await check(fake.list, probe);
-    const caught = f.missing.includes(`Artworks.${FAKE_FIELD}`) && f.missing.length === 1;
+    // caught = the invented column is named, and it is the only thing added to what the real run found
+    // (so a real missing column stays exit 1, "missing", and is not turned into exit 2, "blind")
+    const caught = f.missing.includes(`Artworks.${FAKE_FIELD}`) && f.missing.length === r.missing.length + 1;
     console.log(`PROVE: copy of the code with Artworks.${FAKE_FIELD} added -> ${caught ? "FAILED as it must (named Artworks." + FAKE_FIELD + ")" : "NOT CAUGHT: " + JSON.stringify(f.missing)}`);
     if (!caught) code = 2;
   }

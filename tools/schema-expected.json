@@ -279,6 +279,37 @@
         "file": "src/constants.js",
         "anchor": "settings:\\s*(?=\\{\\s*zelleContact)"
       }
+    },
+    {
+      "file": "api/_lib/adminOps.js",
+      "table": "*",
+      "what": "from(table)",
+      "why": "runQuery() replays, with the service key, a query the admin screens describe as adminDb.from(\"Table\")... (src/lib/adminDb.js); those calls name their table in the screens themselves, and this reader reads them there",
+      "uses": {}
+    },
+    {
+      "file": "api/_lib/erasePerson.js",
+      "table": "*",
+      "what": "from(table)",
+      "why": "rowsByEmail(db, table, column) and deleteIds(db, table, ids) (Admin -> Privacy): the tables gather() and personErase() name, found by their email column, deleted by id",
+      "uses": {
+        "Orders": [
+          "client_email",
+          "id"
+        ],
+        "Requests": [
+          "email",
+          "id"
+        ],
+        "Leads": [
+          "email",
+          "id"
+        ],
+        "Clients": [
+          "email",
+          "id"
+        ]
+      }
     }
   ]
 }
