@@ -51,7 +51,10 @@ export default function ItemList({ data, deleteArtwork, patchArtwork, onEdit }) 
       if (item.image.startsWith(storageBase)) {
         const path = item.image.slice(storageBase.length).split("?")[0];
         const gone = await supabase.storage.from("artworks").remove([path]).catch(e => ({ error: e }));
-        if (gone?.error) setPhotoLeft(`${name(item)} was deleted, but its photo could not be removed from storage. It no longer shows in the shop and nothing else is needed. The file is still in the artworks bucket in Supabase Storage, and can be removed there.`);
+        // Her sign-in ended between the two (adminDb: signedOut): said as that, never as a broken store.
+        if (gone?.error) setPhotoLeft(gone.error.signedOut
+          ? `${name(item)} was deleted, but its photo was not removed from storage: your Admin sign-in has ended. It no longer shows in the shop and nothing else is needed. The file is still in the artworks bucket in Supabase Storage, and can be removed there.`
+          : `${name(item)} was deleted, but its photo could not be removed from storage. It no longer shows in the shop and nothing else is needed. The file is still in the artworks bucket in Supabase Storage, and can be removed there.`);
       }
     }
   };

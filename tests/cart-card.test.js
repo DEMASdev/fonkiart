@@ -1037,6 +1037,51 @@ test("paid another way, but the database refuses the note that releases the emai
   assert.match(mail.sent[0].htmlContent, /neither &quot;order received&quot; email has gone out|neither "order received" email has gone out/);
 });
 
+// Private notes (systemNote.js) in memory, for the "once in 20 hours" an email to the shop keeps.
+const notesInMemory = (db) => { const files = {}; db.storage = { from: () => ({
+  download: async (f) => (f in files ? { data: { text: async () => files[f] }, error: null } : { data: null, error: { statusCode: "404", message: "not found" } }),
+  upload: async (f, blob) => { files[f] = await blob.text(); return { error: null }; },
+}) }; return db; };
+
+test("paid another way, the note refused, and the buyer taps again: the shop hears about that order ONCE", async () => {
+  fakeStripe();
+  const fail = {};
+  const db = notesInMemory(shop({}, { fail }));
+  const first = await cartCard(db, checkout());
+  fail["Orders.update"] = "database is read-only";
+  const mail = mailbox();
+  await cartOther(db, otherWay(first, "zelle"), mail);
+  await cartOther(db, otherWay(first, "zelle"), mail);
+  assert.deepEqual(mail.sent.map(m => m.subject), ["Needs a hand: Order FA-2710 was not confirmed to you"]);
+});
+
+test("coming back with a NEW email whose client card can't be saved: the buyer goes on, and the shop is emailed who is missing from Clients (it used to be the log only)", async () => {
+  fakeStripe();
+  const fail = {};
+  const db = shop({}, { fail });
+  const first = await cartCard(db, checkout());
+  fail["Clients.insert"] = "database is read-only";
+  const mail = mailbox();
+  const again = await cartAgain(db, kept(first, { customer: moved }), mail);
+  assert.equal(again.email, "jane.doe@x.co", "the buyer's new card page opens as before");
+  assert.deepEqual(db.tables.Clients.map(c => c.email), ["jane@x.co"], "control: the new card really was not saved");
+  assert.deepEqual(mail.sent.map(m => [m.to, m.subject]), [["shop@fonkiart.com", "Needs a hand: Jane Doe is not under Clients"]]);
+  assert.match(mail.sent[0].htmlContent, /could not make a client card for it/);
+  assert.match(mail.sent[0].htmlContent, /jane\.doe@x\.co/);
+
+  // Refused once only: the second try saves it, and nobody needs telling.
+  fakeStripe();
+  let left = 1;
+  const flaky = {};
+  Object.defineProperty(flaky, "Clients.insert", { enumerable: true, get: () => (left-- > 0 ? "a moment's hiccup" : undefined) });
+  const db2 = shop({}, { fail: flaky });
+  left = 0; const first2 = await cartCard(db2, checkout()); left = 1;
+  const mail2 = mailbox();
+  await cartAgain(db2, kept(first2, { customer: moved }), mail2);
+  assert.ok(db2.tables.Clients.some(c => c.email === "jane.doe@x.co"), "tried again, it saved");
+  assert.equal(mail2.sent.length, 0);
+});
+
 test("paid another way: the same checks as paying again (reference, rows, email, the cart's own pieces, every row Pending), and only Zelle, Venmo or Cash App", async () => {
   const stripe = fakeStripe();
   const db = shop();

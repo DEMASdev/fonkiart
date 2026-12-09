@@ -76,7 +76,7 @@ export async function queryStampingPaid(db, table, chain) {
   const unread = turning.failed === true;
   const unsaved = !result.error && turning.length ? await stamp(db, turning, at) : null;
   if (!result.error && (unread || unsaved)) {
-    return { ...result, notice: "Saved as Paid, but the day the money came in could not be saved. Until it is, Dashboard revenue counts this sale on the day the order was made, which may be the wrong month. Tell Andy, so the date can be added." };
+    return { ...result, notice: "Saved, but the day the money came in could not be saved. Until it is, Dashboard revenue counts this sale on the day the order was made, which may be the wrong month. Tell Andy, so the date can be added." };
   }
   return result;
 }
@@ -95,11 +95,15 @@ async function columnThere(db, where) {
 }
 
 // The ids of the orders this update reaches that are unpaid now and have no date: the ones it turns paid.
+// Read twice before it counts as unread (failed: true), which the screen is then told about.
 async function aboutToTurnPaid(db, modifiers) {
   try {
-    let q = db.from("Orders").select("id,status,paid_at");
-    for (const { m, a = [] } of modifiers) if (FILTERS.has(m)) q = q[m](...a);
-    const { data, error } = await q;
+    const read = () => {
+      let q = db.from("Orders").select("id,status,paid_at");
+      for (const { m, a = [] } of modifiers) if (FILTERS.has(m)) q = q[m](...a);
+      return q;
+    };
+    const { data, error } = await tryTwice(read);
     if (error) {
       if (lacksPaidAt(error)) notThere("Admin");
       else console.error("paid_at (Admin): couldn't read the orders before they turn paid, no date recorded:", error.message);

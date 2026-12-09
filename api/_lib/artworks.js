@@ -1,6 +1,8 @@
 import { validateChain, runQuery } from "./adminOps.js";
 import { sellPrice } from "../../src/lib/salePrice.js";
 import { tryTwice, tellShop } from "./shopTrouble.js";
+import { invoiceNumber } from "./invoiceNumber.js";
+import { cartRef } from "../../src/lib/orderRow.js";
 
 // The artwork an order is for. An order keeps only the item's TITLE (item_title; there is no
 // artwork id on it), so the piece is found by its title. Used twice (Andy, 2026-11-17):
@@ -169,8 +171,8 @@ export async function holdArtForOrder(db, order, { page, fresh = false, mail = n
     console.error(`artworks: ${ref} could not keep its bank payment's hold:`, error.message || error);
     // Without this note, a failed payment would never put the piece back on sale. The shop is told.
     if (mail && held) await tellShop(mail, { what: `“${title}” may stay Sold if the bank payment fails`,
-      lose: `The website marked “${title}” Sold while ${ref}'s bank payment clears, but could not note that this order is the one holding it. If that payment fails, the piece will not go back on sale by itself.`,
-      fix: "If the bank payment fails, untick Mark as Sold on that piece in Admin → Artworks.", pieces: [title] });
+      lose: `The website marked “${title}” Sold while the bank payment for order ${orderNumber(order)} clears, but could not note that this order is the one holding it. If that payment fails, the piece will not go back on sale by itself.`,
+      fix: `If the bank payment for order ${orderNumber(order)} fails, set “${title}” back to Available in Admin → Artworks.`, pieces: [title] });
   }
   return { held };
 }
@@ -272,7 +274,9 @@ export async function queryMarkingSold(db, table, chain) {
 }
 
 // The shop's email for a "stuck" release (see releaseArtForOrder): the order keeps "holding a piece", and
-// Admin -> Privacy refuses to erase an order that does (erasePerson.js).
-export const heldStuck = (mail, order) => tellShop(mail, { what: "An order still says it is holding a piece",
-  lose: `The bank payment for “${order?.item_title}” failed and the piece is dealt with, but the website could not clear the order's hold note. Until it is cleared, that order cannot be erased in Admin → Privacy.`,
-  fix: "Tell Andy the order number so he can clear it. Nothing else is needed: the piece itself is correct.", pieces: [order?.item_title].filter(Boolean) });
+// Admin -> Privacy refuses to erase an order that does (erasePerson.js). It names the order the way Privacy
+// does (erasePerson.js orderNumber, the same rule: not imported, since that file imports this one).
+const orderNumber = (o) => (o?.invoice_token ? invoiceNumber(o) : cartRef(o) || `#${o?.id}`);
+export const heldStuck = (mail, order) => tellShop(mail, { what: `Order ${orderNumber(order)} still says it is holding a piece`,
+  lose: `The bank payment for “${order?.item_title}” (order ${orderNumber(order)}) failed and the piece is dealt with, but the website could not clear the order's hold note. Until it is cleared, that order cannot be erased in Admin → Privacy.`,
+  fix: `Tell Andy the order number, ${orderNumber(order)}, so he can clear it. Nothing else is needed: the piece itself is correct.`, pieces: [order?.item_title].filter(Boolean) });

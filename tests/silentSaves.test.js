@@ -230,7 +230,7 @@ test("Admin marks an order paid but its payment date can't be saved: the save st
   assert.equal(bad.res.error, null, "the save itself stands");
   assert.equal(bad.row.status, "paid");
   assert.equal(bad.row.paid_at, null, "control: no date was saved");
-  assert.match(bad.res.notice, /^Saved as Paid, but the day the money came in could not be saved\./);
+  assert.match(bad.res.notice, /^Saved, but the day the money came in could not be saved\./);
   const retry = await run(1);
   assert.ok(retry.row.paid_at, "tried again, the date saved");
   assert.equal(retry.res.notice, undefined, "and nobody needs telling");
@@ -250,7 +250,10 @@ test("a failed bank payment whose order can't be cleared of 'holding a piece': t
   const mail = mailbox();
   await art.heldStuck(mail, order);
   const [t] = trouble(mail);
-  assert.match(plain(t.htmlContent), /bank payment for “Ocean” failed and the piece is dealt with, but the website could not clear the order&#39;s hold note/);
+  assert.match(plain(t.htmlContent), /bank payment for “Ocean” \(order #5\) failed and the piece is dealt with, but the website could not clear the order&#39;s hold note/);
+  assert.match(plain(t.htmlContent), /Tell Andy the order number, #5, so he can clear it/, "the email names the order it asks him to clear");
+  const cart = trouble(await (async () => { const m = mailbox(); await art.heldStuck(m, { ...order, notes: "Order Ref: FA-2710 · Ana" }); return m; })())[0];
+  assert.match(cart.subject, /^Needs a hand: Order FA-2710 still says it is holding a piece$/, "a Cart order by the number its buyer was given");
   const once = fakeDb({ Orders: [{ ...order }], Artworks: [{ id: 1, title: "Ocean", isSold: true, category: "Original" }] }, { fail: { "Orders.update": 1 } });
   assert.equal(await quiet(() => art.releaseArtForOrder(once, order)), "released", "tried again, it cleared");
   assert.equal(once.tables.Orders[0].art_held, false);
@@ -292,4 +295,79 @@ test("the order's own number can't be written: the shop is emailed that two orde
   const [t] = trouble(mail);
   assert.ok(t, "the shop is told");
   assert.match(plain(t.htmlContent), /may share its number|saved with the number FA-5/);
+});
+
+// ── review fixes (2026-12-08): nothing repeats, nothing cries wolf, the order is named ───────────
+test("the same buyer's missing Client card reaches the shop ONCE in 20 hours: a second checkout, and their account, send nothing more", async () => {
+  const { opOrder, opBuyer } = await store();
+  const db = shop({ signedIn: { jwt: { email: "ana@example.com", email_confirmed_at: "2026-01-01", user_metadata: { name: "Ana" } } } }, { fail: { "Clients.insert": Infinity } });
+  const mail = mailbox();
+  await quiet(() => opOrder(db, buy(), mail));
+  assert.equal(trouble(mail).length, 1, "the first is told");
+  const again = await quiet(() => opOrder(db, buy(), mail));
+  assert.equal(again.saved, true, "the second order is saved");
+  await quiet(() => opBuyer(db, { headers: { authorization: "Bearer jwt" } }, mail));
+  assert.equal(trouble(mail).length, 1, "the same person is not emailed again");
+  assert.equal(db.tables.Clients.length, 0, "control: the card really is still missing");
+  assert.equal(Object.keys(db.files).filter((f) => f.startsWith("trouble/")).length, 1, "one private note, named by a fingerprint");
+  assert.ok(Object.keys(db.files).every((f) => !/@/.test(f)), "never an email address in a note's name");
+});
+test("the same unmarked coupon reaches the shop ONCE, though a second order uses it again", async () => {
+  const { opOrder } = await store();
+  const body = buy({ couponCode: "FK-AAAA-BBBB", total: 807.5 });
+  const db = shop({}, { fail: { "Leads.update": Infinity } }), mail = mailbox();
+  await quiet(() => opOrder(db, body, mail));
+  await quiet(() => opOrder(db, body, mail));
+  assert.equal(trouble(mail).filter((m) => /Coupon FK-AAAA-BBBB was not marked used/.test(m.subject)).length, 1);
+});
+test("a signed-in buyer whose card a second tab made meanwhile is not a failure: nobody is emailed", async () => {
+  const { opBuyer } = await store();
+  const db = shop({ signedIn: { jwt: { email: "bo@example.com", email_confirmed_at: "2026-01-01", user_metadata: { name: "Bo" } } } }, { fail: { "Clients.insert": Infinity } });
+  const from = db.from;
+  db.from = (t) => { const q = from(t); if (t === "Clients") { const ins = q.insert; q.insert = (v) => { if (!db.tables.Clients.length) db.tables.Clients.push({ id: 1, name: "Bo", email: "bo@example.com" }); return ins(v); }; } return q; };
+  const mail = mailbox();
+  const out = await quiet(() => opBuyer(db, { headers: { authorization: "Bearer jwt" } }, mail));
+  assert.equal(out.client?.email, "bo@example.com", "their card is there");
+  assert.equal(trouble(mail).length, 0, "so the shop is not told it is missing");
+});
+test("the order's own number that fails once is tried again, and then nobody needs telling", async () => {
+  const { opOrder } = await store();
+  const db = shop({}, { fail: { "Orders.update": 1 } }), mail = mailbox();
+  const out = await quiet(() => opOrder(db, buy({ orderRef: "FA-5" }), mail));
+  assert.notEqual(out.ref, "FA-5", "the second try wrote the order's own number");
+  assert.ok(db.tables.Orders.every((r) => r.notes.startsWith(`Order Ref: ${out.ref}`)));
+  assert.equal(trouble(mail).length, 0);
+});
+test("Admin -> Requests: a reply refused because her sign-in ended says Not sent and keeps her words; a refresh that fails after a real send keeps \"Sent\"", async () => {
+  const once = await part("src/lib/useOnce.js");
+  const ask = (await part("src/admin/AskRow.jsx", { "../lib/useOnce": once })).default;
+  const make = async (adminAction) => {
+    const adm = fakeAdminDb({ Requests: [{ id: 3, name: "Ana", email: "ana@example.com", message: "Hi", status: "new", created_at: null }] });
+    const Tab = await component("src/admin/RequestsTab.jsx", { "./AskRow": { default: ask }, "../lib/useOnce": once, "../lib/adminDb": { adminDb: adm.adminDb, adminAction }, "../components/ThreadBubble": { default: () => null } });
+    const screen = draw(Tab);
+    await settle();
+    screen.find((x) => x.type === "button" && /rq-card/.test(x.props.className))[0].props.onClick(); await settle();
+    screen.type(screen.find((x) => x.type === "textarea")[0], "Yes, I do");
+    await screen.find((x) => x.type === "button" && screen.text(x) === "Send")[0].props.onClick(); await settle();
+    return screen;
+  };
+  const signedOut = Object.assign(new Error("Admin sign-in ended: sign in again in the box on the screen"), { signedOut: true });
+  const ended = await make(async (kind) => { if (kind === "request-reply") throw signedOut; return { messages: [] }; });
+  assert.match(ended.text(), /Not sent: your Admin sign-in has ended\. Sign in again in the box on the screen, then press Send\. Everything you typed is still here\./);
+  assert.equal(ended.find((x) => x.type === "textarea")[0].props.value, "Yes, I do", "her words are kept");
+  let reads = 0;
+  const later = await make(async (kind) => { if (kind === "request-reply") return { ok: true, statusSaved: true }; if (++reads > 1) throw new Error("Network error"); return { messages: [] }; });
+  assert.match(later.text(), /Sent to ana@example\.com\./, "it was sent, so it still says so");
+  assert.doesNotMatch(later.text(), /Not sent/);
+});
+test("Admin -> Artworks: a photo left behind because her sign-in ended says that, not a broken store", async () => {
+  const PIECE = { id: "a1", title: "Ocean", category: "Art", image: "https://db.example/storage/v1/object/public/artworks/ocean.jpg", isNew: false, isSold: false };
+  const once = await part("src/lib/useOnce.js");
+  const ask = (await part("src/admin/AskRow.jsx", { "../lib/useOnce": once })).default;
+  const adminDb = { storage: { from: () => ({ remove: async () => ({ data: null, count: null, error: { message: "Admin sign-in ended: sign in again in the box on the screen", signedOut: true } }) }) } };
+  const List = await component("src/admin/ItemList.jsx", { "./AskRow": { default: ask }, "../lib/useOnce": once, "../lib/supabase": { SUPABASE_URL: "https://db.example" }, "../lib/adminDb": { adminDb }, "../components/Pic": nothing });
+  const screen = draw(List, { data: { items: [PIECE] }, deleteArtwork: async () => {}, patchArtwork: async () => {}, onEdit() {} });
+  screen.press("Delete");
+  await screen.find((x) => x.props.className === "tap ask-danger")[0].props.onClick(); await settle();
+  assert.match(screen.alerts()[0], /^“Ocean” was deleted, but its photo was not removed from storage: your Admin sign-in has ended\./);
 });

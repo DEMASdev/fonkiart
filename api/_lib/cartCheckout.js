@@ -47,7 +47,7 @@
 //    Pending, the pieces back on sale, and the buyer gets one short email (bankCart).
 
 import { InputError } from "./errors.js";
-import { tryTwice, tellShop } from "./shopTrouble.js";
+import { clientKey, tryTwice, tellShop } from "./shopTrouble.js";
 import { artPrice, cardImage, findPricedArtwork, heldStuck, holdArtForOrder, markSoldForOrder, otherPageClearing, PAID_STATUSES, releaseArtForOrder } from "./artworks.js";
 import { bankClearing, bankState, cardKeys, cardReady, createCartCheckout, expireCheckout, getCheckout, isSessionId, paidWith, publishableKey, StripeError, toCents, WAY_REFUSED } from "./stripe.js";
 import { bankFailed, bankFailedShop, bankFailedShopSubject, bankFailedSubject, cartPaidShop, cartPaidSubject, cartReceived, cartReceivedSubject } from "./cartEmails.js";
@@ -356,13 +356,14 @@ async function savedCart(db, body) {
 // filled in"). They go on the order's own rows, the same rows, never a second order: the email, the
 // shipping columns, and the notes' words, when the notes are still as the checkout wrote them
 // (a hand-written note is never overwritten): their reference and their ending (the coupon,
-// how it is paid) stay. A new email gets its client card, as a new order's does. customer
+// how it is paid) stay. A new email gets its client card, as a new order's does (tried twice; if it
+// still can't be saved the buyer goes on and the shop is emailed, once in 20 hours for that email). customer
 // missing (an older checkout), or nothing changed: nothing is written. checked:
 // storeOps.js checkoutDetails, with the checkout's limits. Rows changed meanwhile (another tab,
 // the shop): the guarded write passes over them, so the shop's words are never written over; the
 // buyer is asked to try again (409), and that try finishes the change.
 const wordsOf = (r) => [r.ship_name, r.ship_phone, [r.ship_address, r.ship_city, r.ship_state, r.ship_zip, r.ship_country].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
-async function withDetails(db, ref, ids, rows, checked, { clientOnce } = {}) {
+async function withDetails(db, ref, ids, rows, checked, { clientOnce } = {}, mail = null) {
   if (!checked) return rows;
   const head = `Order Ref: ${ref}`;
   const was = String(rows[0].notes ?? "");
@@ -380,7 +381,15 @@ async function withDetails(db, ref, ids, rows, checked, { clientOnce } = {}) {
     throw new InputError("This order changed just now. Please try again in a moment.", 409);
   }
   const newEmail = rows.some(r => String(r.client_email ?? "").trim().toLowerCase() !== checked.email.trim().toLowerCase());
-  if (newEmail && clientOnce) await clientOnce(db, checked).catch(e => console.warn(`store cart: ${ref}'s new client card:`, e?.message || e));
+  if (newEmail && clientOnce) {
+    const card = await tryTwice(() => clientOnce(db, checked));
+    if (card.error) {
+      console.error(`store cart: ${ref}'s new client card was not saved:`, card.error.message || card.error);
+      if (mail) await tellShop(mail, { what: `${checked.fullName || checked.email} is not under Clients`,
+        lose: `The buyer of order ${ref} changed their email to ${checked.email}, but the website could not make a client card for it, so they will not show in Admin → Clients.`,
+        fix: "In Admin → Clients, tap + Add Client and enter them by hand.", pieces: rows.map(r => r.item_title), once: clientKey(checked.email), db });
+    }
+  }
   return rows.map(r => ({ ...r, ...change }));
 }
 
@@ -480,7 +489,7 @@ export async function opCartAgain(db, body, mail, helpers = {}) {
     throw stripeLater("cart-again", e);
   }
   try {
-    rows = await withDetails(db, ref, ids, rows, checked, helpers);
+    rows = await withDetails(db, ref, ids, rows, checked, helpers, mail);
   } catch (e) {
     // The details couldn't go on the rows: the page just made is closed again (nobody has it, and
     // only ONE page per order may take the money), and the buyer tries again.
@@ -525,7 +534,7 @@ export async function opCartOther(db, body, mail, orderReceived, helpers = {}) {
     ({ rows } = await savedCart(db, body)); // its bank payment failed: as an expired page, as cart-again
   }
   if (rows.some(r => r.status !== "pending")) throw new InputError("This order can't be paid here any more. Please contact Fonkiart.", 409);
-  rows = await withDetails(db, ref, ids, rows, checked, helpers);
+  rows = await withDetails(db, ref, ids, rows, checked, helpers, mail);
   if (page?.status === "open") {
     try {
       await expireCheckout(page.id);
@@ -545,10 +554,11 @@ export async function opCartOther(db, body, mail, orderReceived, helpers = {}) {
       .in("id", ids).eq("notes", was).eq("status", "pending").select("id"));
     if (error) {
       console.error(`store cart-other: couldn't note ${ref} as paid by ${way}, so its emails wait:`, error.message);
-      // The buyer chose another way to pay, and the "order received" emails (theirs and the shop's) wait for this note.
+      // The buyer chose another way to pay, and the "order received" emails (theirs and the shop's) wait for this
+      // note. A buyer who taps again is not a new trouble: once in 20 hours for the same order and way.
       await tellShop(mail, { what: `Order ${ref} was not confirmed to you`,
         lose: `The buyer chose to pay order ${ref} by ${way}, but the website could not save that, so neither "order received" email has gone out (theirs or yours).`,
-        fix: "Open the order in Admin → Orders, and write to the buyer yourself about how to pay.", pieces: rows.map(x => x.item_title) });
+        fix: "Open the order in Admin → Orders, and write to the buyer yourself about how to pay.", pieces: rows.map(x => x.item_title), once: `paying-by:${ref}:${way}`, db });
     } else if (changed?.length) {
       const r = rows[0], coupon = COUPON_RE.exec(was);
       await Promise.allSettled(orderReceived(mail, {

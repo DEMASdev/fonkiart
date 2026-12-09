@@ -5,7 +5,7 @@ import { bearer } from "./adminToken.js";
 import { ADMIN_EMAIL, checkPassword } from "./adminSecret.js";
 import { opCustomerResetRequest, opCustomerResetSet } from "./customerReset.js";
 import { siteUrl } from "./site.js";
-import { tryTwice, tellShop } from "./shopTrouble.js";
+import { clientKey, tryTwice, tellShop } from "./shopTrouble.js";
 import { artPrice, cardPicture, findPricedArtwork, heldStuck, holdArtForOrder, markSoldForOrder, otherPageClearing, releaseArtForOrder } from "./artworks.js";
 import { opThread, opThreadReply, opInbound } from "./threads.js";
 import { opReminders } from "./reminders.js";
@@ -357,36 +357,44 @@ export async function opOrder(db, body, mail, { price } = {}) {
   // The emails start at once; the client card and the spent coupon are written beside them, each tried
   // twice. A buyer never waits on them or sees them fail, but the shop is emailed what was lost
   // (shopTrouble.js): before 2026-12-08 their errors were thrown away, so a buyer could be missing from
-  // Admin -> Clients and a spent coupon could be used again, with no trace anywhere.
+  // Admin -> Clients and a spent coupon could be used again, with no trace anywhere. A buyer who tries
+  // again (a card page left and opened anew is a new order) must not fill the inbox: the same missing
+  // card, or the same unmarked coupon, is emailed at most once in 20 hours (once:).
   const emails = price ? [] : orderReceived(mail, { firstName, orderRef, items, total, applied, fullName, email, phone, addr, saveFailed: !!orderErr, flags });
   const [cardSide, couponSide] = await Promise.all([
     tryTwice(() => clientOnce(db, d)),
     couponLead ? tryTwice(() => db.from("Leads").update({ coupon_used: true }).eq("id", couponLead.id)) : {},
     Promise.allSettled(emails),
   ]);
+  if (cardSide.error) console.error(`store order: ${orderRef}'s client card was not saved:`, cardSide.error.message || cardSide.error);
+  if (couponSide.error) console.error(`store order: ${orderRef}'s coupon was not marked used:`, couponSide.error.message || couponSide.error);
   await Promise.all([
-    cardSide.error && tellShop(mail, { what: `${fullName} is not under Clients`,
+    cardSide.error && tellShop(mail, { what: `${fullName || email} is not under Clients`,
       lose: `The order ${orderRef} was saved, but the website could not make a client card for ${email}, so they will not show in Admin → Clients.`,
-      fix: "In Admin → Clients, tap + Add Client and enter them by hand.", pieces: items.map(i => i.title) }),
+      fix: "In Admin → Clients, tap + Add Client and enter them by hand.", pieces: items.map(i => i.title), once: clientKey(email), db }),
     numberUnsaved && tellShop(mail, { what: `Order ${orderRef} may share its number`,
       lose: `The order was saved with the number ${orderRef}, which was a guess made before it was saved, and the website could not replace it with its own. Another order placed at the same moment may carry the same number.`,
       fix: "In Admin → Orders, look for two orders with this number. If you find them, tell the buyer the right one.", pieces: items.map(i => i.title) }),
     couponSide.error && tellShop(mail, { what: `Coupon ${code} was not marked used`,
       lose: `${email} used coupon ${code} on order ${orderRef}, but the website could not mark it used, so the same coupon works again.`,
-      fix: "In Admin → Leads, find that coupon and tap Mark used.", pieces: items.map(i => i.title) }),
+      fix: "In Admin → Leads, find that coupon and tap Mark used.", pieces: items.map(i => i.title), once: `coupon-used:${couponLead?.id}`, db }),
   ]);
   if (!price) return { ok: true, saved: !orderErr, ref: orderRef };
   return { ok: true, saved: !orderErr && ids.length === items.length, ids, items, total, orderRef, email, ...(couponLead ? { coupon: code, couponWords: sizeWords(cut.size, cut.off) } : {}) };
 }
 
 // The order's own number, from its first row, written into its rows' notes when they were saved with a
-// guess. If the notes can't be written, the number in them stands: the two must always agree.
+// guess. Tried twice. If the notes still can't be written, the number in them stands (the two must always
+// agree), and onFail tells the shop.
 async function ownRef(db, ids, guess, notesFor, onFail = () => {}) {
   const own = formatOrderRef(Math.min(...ids));
   if (own === guess) return guess;
-  const { data, error } = await db.from("Orders").update({ notes: notesFor(own) }).in("id", ids).select("id");
-  if (!error && data?.length === ids.length) return own;
-  console.error("store order: couldn't write the order's own number:", error?.message || `${data?.length ?? 0} of ${ids.length} rows`);
+  const { error } = await tryTwice(async () => {
+    const r = await db.from("Orders").update({ notes: notesFor(own) }).in("id", ids).select("id");
+    return r.error || r.data?.length === ids.length ? r : { error: { message: `${r.data?.length ?? 0} of ${ids.length} rows` } };
+  });
+  if (!error) return own;
+  console.error("store order: couldn't write the order's own number:", error.message || error);
   onFail();
   return guess;
 }
@@ -771,14 +779,16 @@ export async function opBuyer(db, req, mail) {
   let client = onlyTheirs(clientRes.data, "email", email)[0] || null;
   if (!client && !clientRes.error && user.user_metadata?.name) {
     const made = await tryTwice(() => db.from("Clients").insert([{ name: user.user_metadata.name, email }]));
-    if (made.error) {
-      // Opening their account never fails for it; the shop is emailed (once a day for the same person,
-      // since every visit tries again) so they can be added to Admin -> Clients by hand.
+    client = onlyTheirs((await cards()).data, "email", email)[0] || null;
+    // Opening their account never fails for it. Still no card after two tries (a second tab that made it
+    // meanwhile is not a failure): the shop is emailed, once in 20 hours for the same person since every
+    // visit tries again, so they can be added to Admin -> Clients by hand.
+    if (made.error && !client) {
+      console.error("store buyer: the client card was not saved:", made.error.message || made.error);
       if (mail) await tellShop(mail, { what: "A signed-in buyer is not under Clients",
         lose: `${email} signed in and opened their account, but the website could not make their client card, so they will not show in Admin → Clients.`,
-        fix: "In Admin → Clients, tap + Add Client and enter them by hand.", once: `client-card:${email}`, db });
+        fix: "In Admin → Clients, tap + Add Client and enter them by hand.", once: clientKey(email), db });
     }
-    client = onlyTheirs((await cards()).data, "email", email)[0] || null;
   }
   if (client) delete client.password;
   return { orders: onlyTheirs(ordersRes.data, "client_email", email), client };

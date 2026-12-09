@@ -25,6 +25,10 @@ export async function tryTwice(run) {
 
 const ONCE_MS = 20 * 60 * 60 * 1000;
 
+// The once: key for "this buyer has no client card", shared by every place that makes one (a new order, a
+// Cart order's new email, a signed-in buyer's account), so the shop hears about one person once.
+export const clientKey = (email) => `client-card:${String(email ?? "").trim().toLowerCase()}`;
+
 // Emails the shop what was lost and what to do by hand. what: one plain line; lose: what is missing
 // now; fix: the steps in Admin. pieces: titles for the email's picture. once: a short key (never an
 // email address); with it, the same trouble emails the shop at most once in 20 hours (a page that
