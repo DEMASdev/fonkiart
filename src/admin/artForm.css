@@ -1,0 +1,71 @@
+/* Admin -> Artworks, the Add / Edit form (src/admin/ItemForm.jsx), 2026-12-08: grouped and compact on a
+   phone, one main button always on the screen, and every state said in words at it. Nothing under 16px.
+   Colours: the shop's pink (#df88b7) and gold (#b8923f), Admin's rose (#b0528a, deeper #9c3a76 / #7a2f5c),
+   the ink, and the red for what went wrong (#c0392b). No green, no sand, cream, beige or ivory. The Save
+   bar's own frame (sticky, the gold edge for "not saved yet", the red one for trouble) is in index.css. */
+.art-form .fld { margin-bottom:14px; }
+.art-form .art-label { display:block;font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px; }
+.art-form .art-label-note { text-transform:none;letter-spacing:0;font-weight:400; }
+.art-form .art-under { margin-top:6px; }
+.art-form .art-hint { margin-top:6px;font-size:16px;line-height:1.45;color:#5b4a5c; }
+
+/* Photos: three across on a phone, each the WHOLE picture (contain, on grey), the first marked Main. */
+.art-photos { display:grid;grid-template-columns:repeat(auto-fill, minmax(96px, 1fr));gap:10px; }
+.art-photos .photo-tile, .art-photos .photo-add { position:relative;width:auto !important;height:auto !important;aspect-ratio:1;min-width:0; }
+.art-photos .photo-view { display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:zoom-in; }
+.art-photos .photo-view:hover img, .art-photos .photo-view:focus-visible img { border-color:var(--gold) !important; }
+.art-photos .photo-view:focus-visible { outline:3px solid var(--ink);outline-offset:2px; }
+.art-photos .photo-main, .art-photos .photo-make-main { position:absolute;left:2px;right:2px;bottom:2px;padding:2px 0;font-size:16px;line-height:1.3;text-align:center;letter-spacing:.04em; }
+.art-photos .photo-main { background:rgba(28,26,24,.62);color:#fff;pointer-events:none; }
+.art-photos .photo-make-main { min-height:32px;border:0;background:rgba(255,255,255,.92);color:var(--ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px; }
+.art-photos .photo-make-main:focus-visible { outline:3px solid var(--ink);outline-offset:-3px; }
+.art-photos .photo-remove { position:absolute;top:4px !important;right:4px !important;width:32px !important;height:32px !important;padding:0;border-radius:50%;border:2px solid #fff;background:#c0392b;color:#fff;font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2; }
+.art-photos .photo-remove:focus-visible { outline:3px solid var(--ink);outline-offset:1px; }
+/* A photo on its way: shown at once from the phone, dimmed, with "Uploading…" on it; one that didn't
+   upload has a red frame and Try again. */
+.art-photos .photo-tile.is-up img, .art-photos .photo-tile.is-failed img { opacity:.5; }
+.art-photos .photo-tile.is-failed img { border-color:#c0392b !important; }
+.art-photos .photo-busy { position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#fff;color:var(--ink);font-size:16px;white-space:nowrap;box-shadow:0 2px 8px rgba(28,26,24,.18);pointer-events:none; }
+.art-photos .photo-retry { position:absolute;left:6px;right:6px;bottom:6px;min-height:36px;border:2px solid #c0392b;border-radius:999px;background:#fff;color:#c0392b;font-size:16px;font-weight:600;cursor:pointer; }
+.art-photos .photo-add { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:2px dashed var(--border);background:#fff;color:#5b4a5c;font-size:16px;cursor:pointer; }
+.art-photos .photo-add:hover { border-color:var(--gold); }
+.art-photos .photo-add:focus-visible { outline:3px solid var(--ink);outline-offset:2px; }
+.art-photos .photo-add-plus { font-size:32px;line-height:1;color:var(--gold); }
+
+/* Two boxes side by side: price and sale price, medium and size. */
+.art-pair { display:grid;grid-template-columns:1fr 1fr;gap:10px; }
+.art-pair > .fld { min-width:0; }
+.art-pair + .art-price-problem { margin:-6px 0 14px; }
+
+/* A new category: its name and Add, side by side; then what happened, said under it. */
+.art-newcat { display:flex;gap:8px;margin-top:8px; }
+.art-newcat .btn-p { min-height:44px;flex-shrink:0;padding:8px 18px; }
+.art-cat-note { margin-top:8px;padding:8px 12px;background:#fff;border:1px solid #f0cfe2;border-left:4px solid #df88b7;font-size:16px;line-height:1.45;color:var(--ink); }
+.art-cat-note.is-added { font-weight:600; }
+.art-cat-note.is-have { border-color:var(--border);border-left-color:var(--gold); }
+.art-cat-note.is-adding { color:#5b4a5c;border-left-color:var(--border); }
+
+/* The switches: one row of chips (a real tick box in each), and under them what the ticked ones do. */
+.art-switches { border:0;padding:0;margin:0 0 14px;min-width:0; }
+.art-switches legend { padding:0;margin-bottom:6px;font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted); }
+.art-chips { display:flex;flex-wrap:wrap;gap:8px; }
+.art-chip { display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;border:1px solid #5b4a5c;border-radius:999px;background:#fff;color:var(--ink);font-size:16px;line-height:1.2;cursor:pointer;text-transform:none;letter-spacing:0; }
+.admin-wrap .art-chip input[type=checkbox], .art-chip input[type=checkbox] { width:20px !important;height:20px;margin:0;flex-shrink:0;accent-color:#9c3a76;cursor:pointer; }
+.art-chip.is-on { border:2px solid #b0528a;padding:5px 13px 5px 9px;background:#fbe8f2;font-weight:600; }
+.art-chip.is-gold.is-on { border-color:var(--gold);background:#fff; }
+.art-chip.is-gold input[type=checkbox] { accent-color:#8a6a20; }
+.art-chip:focus-within { outline:3px solid var(--ink);outline-offset:2px; }
+.art-switch-says { list-style:none;margin:8px 0 0;padding:0;font-size:16px;line-height:1.45;color:#5b4a5c; }
+.art-switch-says li + li { margin-top:2px; }
+
+/* The Save bar's states: done (pink edge), and its main button, with a small turning circle while it saves. */
+.art-save.is-done { border-top:4px solid #df88b7; }
+.art-save.is-done .art-save-words { font-weight:600; }
+.art-save .art-see { color:#9c3a76;font-weight:600;text-decoration:underline;text-underline-offset:3px;white-space:nowrap; }
+.art-save .art-see:focus-visible { outline:3px solid var(--ink);outline-offset:2px; }
+.art-save-btns .art-main { flex:1 1 170px;display:inline-flex;align-items:center;justify-content:center;gap:8px; }
+.admin-wrap .art-save.is-done .art-main:disabled { background:#fff;color:#7a2f5c;border:2px solid #df88b7; }
+.art-spin { display:inline-block;width:18px;height:18px;flex-shrink:0;border-radius:50%;border:3px solid #f0cfe2;border-top-color:#b8923f;animation:art-spin .8s linear infinite; }
+@keyframes art-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .art-spin { animation:none;border-top-color:#df88b7; } }
+@media (max-width:340px) { .art-pair { grid-template-columns:1fr;gap:0; } }

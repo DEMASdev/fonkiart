@@ -10,6 +10,8 @@
 //    after saving; it saves the piece as the shop has it now plus only what was changed in the form.
 //  - leaving with something not saved asks first, in the page: Save and go, Go without saving, Stay here.
 // Every test but the two marked "control" fails on 3026a27 (MEASURED). FAKE data only.
+// 2026-12-08 (tests/saveFlow.test.js): the form's words changed (the count of changes, the piece and where
+// it is after saving, why a save didn't work, "Add to gallery"); these tests read the new words, same checks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { component, draw, load, part, quiet, read, settle } from "./parts/screen.js";
@@ -139,7 +141,7 @@ async function form({ editItem = { ...PIECE, images: ["https://db.example/x.jpg"
   const cleanup = () => { globalThis.setTimeout = later; };
   return { screen, told, edited, added, cleanup, shop: (fn) => { items = fn(items); screen.give({ data: { categories: ["Art"], items } }); } };
 }
-const mainButton = (screen) => screen.find(x => x.type === "button" && /btn-p/.test(x.props.className || "") && /Update|Save|Saved|Add to Gallery/.test(screen.text(x)))[0];
+const mainButton = (screen) => screen.find(x => x.type === "button" && /btn-p/.test(x.props.className || "") && /Update|Save|Saved|Add to [Gg]allery|Added|Adding/.test(screen.text(x)))[0];
 const input = (screen, value) => screen.find(x => x.type === "input" && x.props.value === value)[0];
 
 test("Edit: the form opens on the piece by name; Save changes is greyed and says 'No changes yet' until something changes, then 'not saved yet' with Discard changes", async () => {
@@ -152,7 +154,7 @@ test("Edit: the form opens on the piece by name; Save changes is greyed and says
     assert.ok(screen.has("Close"));
     screen.type(input(screen, "Ocean Test"), "Ocean Test two"); await settle();
     assert.equal(mainButton(screen).props.disabled, false, "ready");
-    assert.match(screen.text(), /You have changes that are not saved yet\./);
+    assert.match(screen.text(), /1 change not saved yet · Title/);
     assert.ok(screen.has("Discard changes"));
     assert.equal(told.at(-1), 1, "Admin is told: something is not saved");
     screen.type(input(screen, "Ocean Test two"), "Ocean Test"); await settle();
@@ -168,8 +170,8 @@ test("Edit: after Save changes it says ✓ Saved at the button (not at the top o
     await tap(mainButton(screen)); await settle();
     assert.equal(edited.length, 1);
     assert.equal(edited[0][1].price, "990");
-    assert.match(screen.text(), /✓ Saved\. The shop shows these changes now\./);
-    assert.ok(screen.text().indexOf("✓ Saved.") > screen.text().indexOf("Stripe Link"), "said at the button, below the last field");
+    assert.match(screen.text(), /✓ Saved\. “Ocean Test” is in Art\./);
+    assert.ok(screen.text().indexOf("✓ Saved.") > screen.text().indexOf("Stripe link"), "said at the button, below the last field");
     assert.equal(screen.text(mainButton(screen)), "✓ Saved");
     assert.equal(mainButton(screen).props.disabled, true);
     assert.match(screen.text(), /Editing “Ocean Test”/, "still open on the piece");
@@ -200,31 +202,31 @@ test("Edit: Discard changes throws them away and offers Undo, which brings them 
     assert.ok(input(screen, "Ocean Test"), "as it is saved");
     await screen.press("Undo"); await settle();
     assert.ok(input(screen, "Ocean Test two"), "back");
-    assert.match(screen.text(), /You have changes that are not saved yet\./);
+    assert.match(screen.text(), /1 change not saved yet · Title/);
     assert.deepEqual(edited, [], "nothing saved by any of it");
   } finally { cleanup(); }
 });
 
-test("Add: Add to Gallery is greyed until something is typed; what is missing is said at the button; once added it says so, and the form is empty for the next", async () => {
+test("Add: Add to gallery is greyed until something is typed; what is missing is said at the button; once added it says so, and the form is empty for the next", async () => {
   await quiet(async () => {
     const { screen, added, cleanup } = await form({ editItem: null });
     try {
       assert.match(screen.text(), /Add Artwork/);
       assert.equal(mainButton(screen).props.disabled, true);
-      assert.match(screen.text(), /A new piece needs a title and at least one photo\./);
+      assert.match(screen.text(), /Add a photo and a title to start\./);
       const bar = () => screen.find(x => /\bart-save\b/.test(x.props.className || ""))[0].props.className;
-      assert.match(bar(), /is-quiet/, "an empty Add form: its bar waits at its end, not on the screen");
+      assert.doesNotMatch(bar(), /is-quiet/, "12-08: the one main button is always on the screen, an empty form too");
       screen.type(screen.find(x => x.type === "input" && x.props.placeholder === "e.g. Lady in Blue")[0], "Sky Test"); await settle();
-      assert.match(screen.text(), /This piece is not in the shop yet\./);
+      assert.match(screen.text(), /Not in the gallery yet\. Still needed: a photo\./);
       assert.doesNotMatch(bar(), /is-quiet/, "typed in: the bar stays on the screen");
       await tap(mainButton(screen));
-      assert.deepEqual(screen.alerts(), ["⚠ Title and at least one photo are required."]);
-      assert.ok(screen.text().indexOf("⚠ Title") > screen.text().indexOf("Stripe Link"), "said at the button");
+      assert.deepEqual(screen.alerts(), ["⚠ Add at least one photo first."]);
+      assert.ok(screen.text().indexOf("⚠ Add at least one photo") > screen.text().indexOf("Stripe link"), "said at the button");
       screen.find(x => x.type === "input" && x.props.type === "file")[0].props.onChange({ target: { files: [new Blob(["x"], { type: "image/png" })], value: "" } }); await settle();
       await tap(mainButton(screen)); await settle();
       assert.equal(added.length, 1);
       assert.equal(added[0].title, "Sky Test");
-      assert.match(screen.text(), /✓ Added “Sky Test” to the shop\./);
+      assert.match(screen.text(), /✓ Added to the gallery\. “Sky Test” is in Art\./);
       assert.equal(screen.find(x => x.type === "input" && x.props.placeholder === "e.g. Lady in Blue")[0].props.value, "", "empty again, for the next piece");
     } finally { cleanup(); }
   });
@@ -247,7 +249,7 @@ test("leaving with changes not saved: the form asks in the page; Save and go sav
       await b.screen.press("Save and go"); await settle();
       assert.equal(gone, 1, "not gone");
       assert.equal(stayed, 1);
-      assert.deepEqual(b.screen.alerts(), ["⚠ That wasn't saved. Everything you typed is still here: please try again."]);
+      assert.deepEqual(b.screen.alerts(), ["⚠ That wasn't saved: the shop answered “denied”. Please press Save changes again. Everything you typed is still here."]);
       assert.ok(input(b.screen, "990"), "what was typed is still there");
       await b.screen.press("Go without saving");
       assert.equal(gone, 2);

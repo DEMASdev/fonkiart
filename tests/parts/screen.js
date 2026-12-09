@@ -42,6 +42,11 @@ export async function part(file, given = {}) {
   const { code } = await transformWithOxc(read(file), file, { lang: "jsx", jsx: { runtime: "automatic" } });
   const key = `${file} ${++loads}`;
   const all = globalThis.__screens[key] = { react: React, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: FRAGMENT }, ...given };
+  // The Admin form's words and checks (src/lib/artForm.js) are pure too: always the real ones. Read only when
+  // a screen imports them, so a test can still draw a shop from before the file existed.
+  for (const [, from] of code.matchAll(/^import\s+.+?\s+from\s+"([^"]+)";?[ \t]*$/gm)) {
+    if (!(from in all) && /^(\.\.?\/)+(lib\/)?artForm(\.js)?$/.test(from)) all[from] = await import(new URL("src/lib/artForm.js", root).href);
+  }
   const body = code.replace(/^import\s+"[^"]+\.css";?[ \t]*$/gm, "").replace(/^import\s+(.+?)\s+from\s+"([^"]+)";?[ \t]*$/gm, (line, names, from) => {
     // The shop's one price rule is pure (no screen, no network): it is always the real one, never a stand-in.
     if (!(from in all) && /^(\.\.?\/)+(lib\/)?salePrice(\.js)?$/.test(from)) all[from] = salePrice;

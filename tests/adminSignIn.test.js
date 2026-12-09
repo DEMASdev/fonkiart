@@ -295,7 +295,7 @@ test("Admin: a save refused because her sign-in ended says so where she is, with
     assert.equal(m.get(TOKEN), "new-token", "the new sign-in is kept");
     assert.equal(titleBox(screen, "Wild hibiscus flower, red")?.props.value, "Wild hibiscus flower, red", "and her typing is still there");
     await quiet(async () => { await saveButton(screen).props.onClick(); await settle(); });
-    assert.match(screen.text(), /✓ Saved\. The shop shows these changes now\./);
+    assert.match(screen.text(), /✓ Saved\. “Wild hibiscus flower, red” is in Paintings\./);
     const saves = sent.filter(([u]) => u === "/api/admin");
     assert.deepEqual(saves.map(([, a]) => a), ["Bearer old-token", "Bearer new-token"], "the save went again with the NEW sign-in");
     assert.equal(JSON.parse(saves[1][2]).chain[0].a[0].title, "Wild hibiscus flower, red");
@@ -370,12 +370,12 @@ test("New Category refused: it is NOT in the menu, the piece keeps its category,
   assert.match(screen.text(), /The new category wasn't saved: your Admin sign-in has ended\. Sign in again in the box on the screen, then press Add\./);
 });
 
-test("Save waits while '＋ New Category…' is picked and not added: greyed, and the bar says what to do; it never saves '__new__'", async () => {
+test("Save waits while '＋ New Category…' is picked and no name is typed: greyed, and the bar says what to do; it never saves '__new__'", async () => {
   const { screen, edited } = await form();
   categoryMenu(screen).props.onChange({ target: { value: "__new__" } }); await settle();
   const button = saveButton(screen);
   assert.equal(button.props.disabled, true, "Save changes is greyed (1081a97: ready)");
-  assert.ok(screen.alerts().includes("⚠ Finish the new category first: type its name and press Add, or pick one from the Category list."), screen.alerts().join(" | "));
+  assert.ok(screen.alerts().includes("⚠ Type the new category's name (it is added when you save), or pick one from the Category list."), screen.alerts().join(" | "));
   await quiet(async () => { await button.props.onClick(); await settle(); }); // Enter, or "Save and go" asking it anyway
   assert.deepEqual(edited, [], "nothing saved, and never with \"__new__\"");
   // control: once a real category is picked, Save is ready again and saves it
@@ -388,7 +388,7 @@ test("Save waits while '＋ New Category…' is picked and not added: greyed, an
 
 test("a piece already saved with '__new__' as its category opens asking for a real one, and is saved only with one", async () => {
   const { screen, edited } = await form({ editItem: { ...PIECE, category: "__new__" } });
-  assert.ok(screen.alerts().some((a) => a.startsWith("⚠ Finish the new category first")), "says it as it opens");
+  assert.ok(screen.alerts().some((a) => a.startsWith("⚠ Type the new category's name")), "says it as it opens");
   screen.type(titleBox(screen, "Wild hibiscus flower"), "Wild hibiscus flower!"); await settle();
   assert.equal(saveButton(screen).props.disabled, true);
   categoryMenu(screen).props.onChange({ target: { value: "Paintings" } }); await settle();

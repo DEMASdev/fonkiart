@@ -199,7 +199,7 @@ test("Add or Edit Artwork: 'Added' only when it was; if not, everything typed st
     screen.type(screen.find((x) => x.type === "input" && x.props.value === "Ocean")[0], "Ocean two");
     const save = () => screen.find((x) => x.type === "button" && /btn-p/.test(x.props.className || "") && /Save|Update|Add/.test(screen.text(x)))[0].props.onClick();
     await save(); await settle();
-    assert.deepEqual(screen.alerts(), ["⚠ That wasn't saved. Everything you typed is still here: please try again."]);
+    assert.deepEqual(screen.alerts(), ["⚠ That wasn't saved: the shop answered “denied”. Please press Save changes again. Everything you typed is still here."]);
     assert.doesNotMatch(screen.text(), /✓ (Saved|Updated|Added)/);
     assert.equal(title().length, 1, "what was typed is still there");
     fail = false;
