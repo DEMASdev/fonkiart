@@ -1,5 +1,4 @@
 // Klarna's "pay in 4" line under the price on a piece's page (Andy, 2026-11-21: "Yes, add it"),
-import { sellPrice } from "./salePrice.js";
 // e.g. "or 4 interest-free payments of $300.00 with Klarna." It is Stripe's Payment Method
 // Messaging Element: Stripe and Klarna write the words and the amount, and it shows nothing where
 // Klarna doesn't take that price (about $35 to $2,000). src/components/KlarnaLine.jsx draws it in
@@ -11,8 +10,10 @@ import { sellPrice } from "./salePrice.js";
 // Stripe.js that refuses, or a price Klarna doesn't take: NOTHING shows, no gap, no error, and the
 // page and ADD TO CART work exactly as before. The key never goes in a log.
 //
-// No imports on purpose: the page hands in how to ask the server (storeCall) and how to load
-// Stripe.js (stripeJsReady), so tests/klarnaLine.test.js runs this very file with stand-ins.
+// One import only, the shop's price rule (./salePrice.js: pure, no screen, no network). Nothing else
+// on purpose: the page hands in how to ask the server (storeCall) and how to load Stripe.js
+// (stripeJsReady), so tests/klarnaLine.test.js runs this very file with stand-ins.
+import { sellPrice } from "./salePrice.js";
 
 // What Stripe is asked to show: Klarna only, in dollars, for a buyer in the US, with Klarna's own
 // pink badge (logoColor "color"; Stripe's default is a plain black logo).
@@ -36,7 +37,7 @@ export const LINE_LOOK = {
   },
 };
 
-// The price the piece's page shows, in cents: its sale price when it has one, else its price (as
+// The price the piece's page shows, in cents: its sale price when that counts, else its price (as
 // ArtworkModal shows it and the checkout counts it, CheckoutModal itemPrice). 0 when neither is an
 // amount above zero ("Price on request"): no line.
 export function priceCents(item) {
