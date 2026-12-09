@@ -5,10 +5,11 @@ import Pic from "../components/Pic";
 import { Stars } from "../components/Shine";
 import { keyPress } from "../lib/a11y";
 import EmptyShelf from "../components/EmptyShelf";
+import { saleOf } from "../lib/salePrice";
 
 export default function SpecialsPage({ data, addToCart, cart, onCheckout, onShop }) {
   const [selected, setSelected] = useState(null);
-  const items = data.items.filter(i => i.salePrice);
+  const items = data.items.filter(i => saleOf(i) !== null);
   const inCart = (item) => !!cart?.find(i => i.id === item.id);
   const mine = (item) => inCart(item) && !item.isSold; // in the cart: its card shines too (Shine.jsx)
   return (
@@ -34,7 +35,7 @@ export default function SpecialsPage({ data, addToCart, cart, onCheckout, onShop
                     <div className="card-cat">{item.category}</div>
                     <div className="card-title">{item.title}</div>
                     <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
-                      <div className="card-price" style={{color:"var(--gold)"}}>${Number(item.salePrice).toLocaleString()}</div>
+                      <div className="card-price" style={{color:"var(--gold)"}}>${saleOf(item).toLocaleString()}</div>
                       {item.price && <div className="card-price-was">${Number(item.price).toLocaleString()}</div>}
                     </div>
                     <ShopButton item={item} inCart={inCart(item)} onAdd={addToCart} onCheckout={onCheckout} />

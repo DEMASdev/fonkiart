@@ -7,6 +7,7 @@ import Pic from "../components/Pic";
 import { Stars } from "../components/Shine";
 import { keyPress } from "../lib/a11y";
 import EmptyShelf from "../components/EmptyShelf";
+import { sellPrice, saleOf } from "../lib/salePrice";
 
 // An empty collection speaks to buyers, never to Aliana (EmptyShelf.jsx). Art Prints: the shop sells prints
 // of her work, they just aren't on the website yet (Andy, 2026-12-03), so its empty page says how to ask.
@@ -36,9 +37,9 @@ export default function CatalogPage({ data, addToCart, cart, onCheckout, initial
       i.category?.toLowerCase().includes(search.toLowerCase())
     );
   const filtered = sort === "price-asc"
-    ? [...base].sort((a,b) => Number(a.salePrice||a.price||0) - Number(b.salePrice||b.price||0))
+    ? [...base].sort((a,b) => (sellPrice(a) ?? 0) - (sellPrice(b) ?? 0))
     : sort === "price-desc"
-    ? [...base].sort((a,b) => Number(b.salePrice||b.price||0) - Number(a.salePrice||a.price||0))
+    ? [...base].sort((a,b) => (sellPrice(b) ?? 0) - (sellPrice(a) ?? 0))
     : base;
 
   const totalPages = Math.ceil(filtered.length / PER_PAGE);
@@ -82,14 +83,14 @@ export default function CatalogPage({ data, addToCart, cart, onCheckout, initial
                   {mine(item) && <Stars count={5} edge />}
                   {item.isChildren && <div className="card-children" role="img" aria-label="Children Benefit">❤️</div>}
                   {item.isSold && <div className="card-badge" style={{top:10,background:"#1c1a18",color:"#fff",letterSpacing:".12em"}}>Sold</div>}
-                  {!item.isSold && item.salePrice && <div className="card-badge card-badge-sale" style={{top:10}}>Sale</div>}
-                  {!item.isSold && item.isNew && <div className="card-badge card-badge-new" style={{top:item.salePrice?44:10}}>New</div>}
+                  {!item.isSold && saleOf(item) !== null && <div className="card-badge card-badge-sale" style={{top:10}}>Sale</div>}
+                  {!item.isSold && item.isNew && <div className="card-badge card-badge-new" style={{top:saleOf(item)!==null?44:10}}>New</div>}
                   <div className="card-over">
                     <div className="card-cat">{item.category}</div>
                     <div className="card-title">{item.title}</div>
-                    {item.salePrice
+                    {saleOf(item) !== null
                       ? <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
-                          <span className="card-price" style={{marginBottom:0,color:"var(--gold)"}}>${Number(item.salePrice).toLocaleString()}</span>
+                          <span className="card-price" style={{marginBottom:0,color:"var(--gold)"}}>${saleOf(item).toLocaleString()}</span>
                           {item.price && <span className="card-price-was">${Number(item.price).toLocaleString()}</span>}
                         </div>
                       : <div className="card-price">{item.price ? `$${Number(item.price).toLocaleString()}` : <span className="card-price-ask">Price on request</span>}</div>
@@ -102,7 +103,7 @@ export default function CatalogPage({ data, addToCart, cart, onCheckout, initial
         }
       </div>
       <Pagination page={page} totalPages={totalPages} onChange={setPage} />
-      {selected && <ArtworkModal item={selected} onClose={() => setSelected(null)} sold={!!selected.isSold} inCart={inCart(selected)} onCheckout={onCheckout} onBuy={selected.isSold ? undefined : s => { setSelected(null); s.price||s.salePrice ? addToCart(s) : setPriceInquiry(s); }} />}
+      {selected && <ArtworkModal item={selected} onClose={() => setSelected(null)} sold={!!selected.isSold} inCart={inCart(selected)} onCheckout={onCheckout} onBuy={selected.isSold ? undefined : s => { setSelected(null); sellPrice(s) !== null ? addToCart(s) : setPriceInquiry(s); }} />}
       {priceInquiry && <PriceInquiryModal item={priceInquiry} onClose={() => setPriceInquiry(null)} />}
     </div>
   );

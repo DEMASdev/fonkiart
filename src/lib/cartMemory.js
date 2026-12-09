@@ -1,3 +1,4 @@
+import { sellPrice } from "./salePrice.js";
 // Who this browser's cart belongs to (Andy, 2026-11-22: "if someone enters their email they
 // should get a verify your email .. email, and inmediately that session is logged in and if they
 // add something to cart now we know !!"). The email someone gives (the welcome gift, the 5-minute
@@ -183,7 +184,7 @@ export function joinCart(cart, items) {
 }
 
 // Those pieces from the shop's list, only ones it still sells (the rule of its own Add to cart).
-export const stillSold = (ids, artworks) => ids.map(id => artworks.find(a => Number(a.id) === id)).filter(a => a && !a.isSold && (a.price || a.salePrice));
+export const stillSold = (ids, artworks) => ids.map(id => artworks.find(a => Number(a.id) === id)).filter(a => a && !a.isSold && sellPrice(a) !== null);
 
 // Saves the cart with whoever it belongs to, when it should (above), and only while saving is on
 // (saving: cartSaving's answer). email: the told one (toldEmail). true when it was saved. One at a

@@ -19,6 +19,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { transformWithOxc } from "vite";
 import handler from "../api/store.js";
 import { toCents } from "../api/_lib/stripe.js";
+import * as realSalePrice from "../src/lib/salePrice.js";
 
 // The line's own code, imported as the page has it. Where it is missing (8d85f29), every test that
 // needs it fails saying so, and the control below fails for the reason it is there.
@@ -94,6 +95,8 @@ async function load(file, given) {
   const id = `${file}#${++loads}`;
   globalThis.__klarnaTest[id] = given;
   const body = code.replace(/^import\s+(.+?)\s+from\s+"([^"]+)";?[ \t]*$/gm, (line, names, from) => {
+    // The shop's one price rule is pure (no screen, no network): it is always the real one, never a stand-in.
+    if (!(from in given) && /^(\.\.?\/)+(lib\/)?salePrice(\.js)?$/.test(from)) given[from] = realSalePrice;
     if (!(from in given)) throw new Error(`${file} imports "${from}", and this test has no stand-in for it`);
     const m = names.match(/^([\w$]+)?\s*,?\s*(?:\{([^}]*)\})?$/);
     if (!m || (!m[1] && !m[2])) throw new Error(`${file}: can't read the import line: ${line}`);

@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { transformWithOxc } from "vite";
+import * as salePrice from "../../src/lib/salePrice.js";
 
 export const root = new URL("../../", import.meta.url);
 export const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -42,6 +43,8 @@ export async function part(file, given = {}) {
   const key = `${file} ${++loads}`;
   const all = globalThis.__screens[key] = { react: React, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: FRAGMENT }, ...given };
   const body = code.replace(/^import\s+"[^"]+\.css";?[ \t]*$/gm, "").replace(/^import\s+(.+?)\s+from\s+"([^"]+)";?[ \t]*$/gm, (line, names, from) => {
+    // The shop's one price rule is pure (no screen, no network): it is always the real one, never a stand-in.
+    if (!(from in all) && /^(\.\.?\/)+(lib\/)?salePrice(\.js)?$/.test(from)) all[from] = salePrice;
     if (!(from in all)) throw new Error(`${file} imports "${from}", and this test has no stand-in for it`);
     const m = names.match(/^([\w$]+)?\s*,?\s*(?:\{([^}]*)\})?$/);
     const mod = `globalThis.__screens[${JSON.stringify(key)}][${JSON.stringify(from)}]`;

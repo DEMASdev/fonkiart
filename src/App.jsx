@@ -61,6 +61,7 @@ import ExclusiveCollectorsPage from "./pages/ExclusiveCollectorsPage";
 import BuyerDashboard from "./pages/BuyerDashboard";
 
 import AdminPage from "./admin/AdminPage";
+import { sellPrice } from "./lib/salePrice";
 
 // Pages that only exist while their link (?thread= / ?invoice= / ?unsubscribe=) is in the address bar,
 // and the way back from a card payment on Stripe (?cart=FA-...&card=...), which is read once on arrival.
@@ -501,7 +502,7 @@ export default function App() {
             onCheckout={() => { setDeepModal(null); setCartOpen(false); goCheckout(); }}
             onBuy={deepModal.isSold ? undefined : (s) => {
               setDeepModal(null);
-              s.price || s.salePrice ? addToCart(s) : setDeepPriceInquiry(s);
+              sellPrice(s) !== null ? addToCart(s) : setDeepPriceInquiry(s);
             }}
           />
         )}

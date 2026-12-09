@@ -3,6 +3,7 @@ import { adminDb as supabase } from "../lib/adminDb";
 import { mouseHover } from "../utils/hover";
 import Pic from "../components/Pic";
 import { useOnce } from "../lib/useOnce";
+import { priceProblem } from "../lib/salePrice";
 
 // Admin -> Artworks, the Add / Edit form (DEMAS 1579, for Aliana: "it doesn't have 'save' button ...
 // 'feels' odd"; Andy: "dig deeper, make it more intuitive"). Typing waits for a Save button, and the
@@ -90,6 +91,7 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
   // Saved is said only when it was; if not, everything typed stays in the form. true when it was saved.
   const save = () => once(async () => {
     if (!form.title || form.images.length === 0) { put(() => ({ said: { kind:"warn" } })); return false; }
+    if (priceProblem(form)) return false; // its words are already showing, beside the box and at the button
     setSaving(true); put(() => ({ said: null }));
     const entry = { ...form, image: form.images[0]||"", images: form.images, id: editItem ? editItem.id : Date.now().toString() };
     try {
@@ -133,8 +135,10 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
     thrown: "Your changes were thrown away.",
   }[kind] || (dirty ? (editItem ? "You have changes that are not saved yet." : "This piece is not in the shop yet.")
     : editItem ? "No changes yet." : "A new piece needs a title and at least one photo.");
-  const trouble = kind === "warn" || kind === "save-error";
-  const plain = dirty && !["saving", "warn", "save-error", "saved", "added", "thrown"].includes(kind); // "not saved yet"
+  // The prices must follow the shop's one rule (src/lib/salePrice.js): the sale price above 0 and lower than the price.
+  const problem = priceProblem(form);
+  const trouble = kind === "warn" || kind === "save-error" || !!problem;
+  const plain = !problem && dirty && !["saving", "warn", "save-error", "saved", "added", "thrown"].includes(kind); // "not saved yet"
   const quiet = !editItem && !dirty && !kind; // an empty Add form: its bar waits at its end, not on the screen
   const mainWord = saving ? "Saving…" : !editItem ? "Add to Gallery" : kind === "saved" && !dirty ? "✓ Saved" : "Save changes";
 
@@ -230,7 +234,9 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
         <div className="fld"><label>Dimensions</label><input value={form.dimensions||""} onChange={e=>f("dimensions",e.target.value)} placeholder="24 × 36 in." /></div>
       </div>
       <div className="fld"><label>Price (USD)</label><input type="number" value={form.price} onChange={e=>f("price",e.target.value)} placeholder="350" /></div>
-      <div className="fld"><label>Sale Price (USD — leave blank if not on sale)</label><input type="number" value={form.salePrice||""} onChange={e=>f("salePrice",e.target.value)} placeholder="250" /></div>
+      <div className="fld"><label>Sale Price (USD — leave blank if not on sale)</label><input type="number" value={form.salePrice||""} onChange={e=>f("salePrice",e.target.value)} placeholder="250" aria-invalid={!!problem} aria-describedby={problem ? "art-price-problem" : undefined} />
+        {problem && <p id="art-price-problem" className="admin-ask-err" role="alert" style={{marginTop:6}}>⚠ {problem}</p>}
+      </div>
       <div className="fld" style={{display:"flex",alignItems:"center",gap:10}}>
         <input type="checkbox" id="isNew" checked={!!form.isNew} onChange={e=>f("isNew",e.target.checked)} style={{width:"auto"}} />
         <label htmlFor="isNew" style={{textTransform:"none",letterSpacing:0}}>Mark as New Collection</label>
@@ -258,9 +264,9 @@ export default function ItemForm({ data, updateData, addArtwork, editArtwork, ed
 
       {/* The Save bar: where things stand, said at the button. */}
       <div ref={barRef} className={`art-save${plain ? " is-dirty" : ""}${trouble ? " is-trouble" : ""}${quiet ? " is-quiet" : ""}`}>
-        <p className={trouble ? "admin-ask-err" : "art-save-words"} role={trouble ? "alert" : "status"}>{words}</p>
+        <p className={trouble ? "admin-ask-err" : "art-save-words"} role={trouble ? "alert" : "status"}>{problem ? `⚠ ${problem}` : words}</p>
         <div className="art-save-btns">
-          <button className="btn-p" onClick={save} disabled={saving || !dirty}>{mainWord}</button>
+          <button className="btn-p" onClick={save} disabled={saving || !dirty || !!problem}>{mainWord}</button>
           {kind === "thrown" && thrown && <button type="button" className="art-undo" onClick={undoDiscard}>Undo</button>}
           {dirty
             ? <button type="button" className="art-btn-plain" onClick={discard} disabled={saving}>{editItem ? "Discard changes" : "Discard"}</button>

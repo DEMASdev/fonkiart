@@ -1,4 +1,5 @@
 // Klarna's "pay in 4" line under the price on a piece's page (Andy, 2026-11-21: "Yes, add it"),
+import { sellPrice } from "./salePrice.js";
 // e.g. "or 4 interest-free payments of $300.00 with Klarna." It is Stripe's Payment Method
 // Messaging Element: Stripe and Klarna write the words and the amount, and it shows nothing where
 // Klarna doesn't take that price (about $35 to $2,000). src/components/KlarnaLine.jsx draws it in
@@ -39,7 +40,7 @@ export const LINE_LOOK = {
 // ArtworkModal shows it and the checkout counts it, CheckoutModal itemPrice). 0 when neither is an
 // amount above zero ("Price on request"): no line.
 export function priceCents(item) {
-  const n = Number(item?.salePrice || item?.price || 0);
+  const n = sellPrice(item) ?? 0;
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
 }
 

@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { sellPrice } from "../lib/salePrice";
 
 // The button on a piece's card in the shop (Catalog, New Collections, Specials). "Shop →" puts the
 // piece in the cart, and the same button then says "Checkout →" and goes there (Andy, 2026-11-23:
@@ -10,7 +11,7 @@ const DOUBLE_TAP_MS = 700;
 export default function ShopButton({ item, inCart, onAdd, onAsk, onCheckout }) {
   const addedAt = useRef(0);
   if (item.isSold) return <button className="card-btn" disabled style={{opacity:.45,cursor:"default"}}>Sold Out</button>;
-  const priced = item.price || item.salePrice;
+  const priced = sellPrice(item) !== null;
   const tap = (e) => {
     e.stopPropagation(); // the card under it opens the piece's own window
     if (!priced) { onAsk(item); return; }

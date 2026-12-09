@@ -41,6 +41,7 @@ import * as invoiceView from "../src/lib/invoiceView.js";
 import * as shopEmail from "../src/lib/shopEmail.js";
 import * as salesTerms from "../src/lib/salesTerms.js";
 import { CARD_FORM_DOWN } from "../api/_lib/cartCheckout.js";
+import * as realSalePrice from "../src/lib/salePrice.js";
 
 // ── a small stand-in for React ──────────────────────────────
 const FRAGMENT = Symbol("Fragment");
@@ -403,6 +404,8 @@ async function load(file, given) {
   const { code } = await transformWithOxc(src, file, { lang: "jsx", jsx: { runtime: "automatic" } });
   globalThis.__checkoutTest[file] = given;
   const body = code.replace(/^import\s+(.+?)\s+from\s+"([^"]+)";?[ \t]*$/gm, (line, names, from) => {
+    // The shop's one price rule is pure (no screen, no network): it is always the real one, never a stand-in.
+    if (!(from in given) && /^(\.\.?\/)+(lib\/)?salePrice(\.js)?$/.test(from)) given[from] = realSalePrice;
     if (!(from in given)) throw new Error(`${file} imports "${from}", and this test has no stand-in for it`);
     const m = names.match(/^([\w$]+)?\s*,?\s*(?:\{([^}]*)\})?$/);
     if (!m || (!m[1] && !m[2])) throw new Error(`${file}: can't read the import line: ${line}`);

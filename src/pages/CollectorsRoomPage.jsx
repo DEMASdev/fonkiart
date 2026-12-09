@@ -4,6 +4,7 @@ import CheckoutModal from "../components/CheckoutModal";
 import { mouseHover } from "../utils/hover";
 import Pic from "../components/Pic";
 import LoadAgain from "../components/LoadAgain";
+import { sellPrice } from "../lib/salePrice";
 
 // onBackToOrders: given when the room was opened from the Admin Panel, so there is a way back to
 // its Orders (Andy: "when going to the collectors room there's no way back to the orders page").
@@ -93,7 +94,7 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
                       <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:20, marginBottom:4 }}>{item.title}</div>
                       <div style={{ fontSize:16, color:CR.muted, marginBottom:12 }}>{item.category}</div>
                       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-                        <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:22, fontWeight:600, fontVariantNumeric:"lining-nums", color:CR.gold }}>{item.price ? `$${Number(item.salePrice||item.price).toLocaleString()}` : "Price on Request"}</div>
+                        <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:22, fontWeight:600, fontVariantNumeric:"lining-nums", color:CR.gold }}>{sellPrice(item) !== null ? `$${sellPrice(item).toLocaleString()}` : "Price on Request"}</div>
                         <button className="tap" onClick={e=>{e.stopPropagation();setCheckout(item);}} style={{ background:CR.gold, color:"#fff", border:"none", padding:"8px 16px", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".08em", textTransform:"uppercase" }}>Acquire</button>
                       </div>
                     </div>
@@ -126,7 +127,7 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
                     </div>
                     <div style={{ padding:"18px 20px" }}>
                       <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:20, marginBottom:4 }}>{item.title}</div>
-                      <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:22, fontWeight:600, fontVariantNumeric:"lining-nums", color:CR.gold }}>{item.price ? `$${Number(item.salePrice||item.price).toLocaleString()}` : "Price on Request"}</div>
+                      <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:22, fontWeight:600, fontVariantNumeric:"lining-nums", color:CR.gold }}>{sellPrice(item) !== null ? `$${sellPrice(item).toLocaleString()}` : "Price on Request"}</div>
                     </div>
                   </div>
                 ))}
@@ -209,7 +210,7 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
               <h2 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:32, fontWeight:300, marginBottom:8, color:CR.text }}>{selected.title}</h2>
               {selected.medium && <p style={{ fontSize:16, color:CR.muted, marginBottom:6 }}>{selected.medium}{selected.dimensions?` · ${selected.dimensions}`:""}</p>}
               {selected.description && <p style={{ fontSize:17, color:CR.muted, lineHeight:1.75, flex:1, marginBottom:20 }}>{selected.description}</p>}
-              <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:28, fontWeight:600, fontVariantNumeric:"lining-nums", color:CR.gold, marginBottom:20 }}>{selected.price?`$${Number(selected.salePrice||selected.price).toLocaleString()}`:"Price on Request"}</div>
+              <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:28, fontWeight:600, fontVariantNumeric:"lining-nums", color:CR.gold, marginBottom:20 }}>{sellPrice(selected) !== null?`$${sellPrice(selected).toLocaleString()}`:"Price on Request"}</div>
               <button onClick={() => { setCheckout(selected); setSelected(null); }} style={{ background:CR.gold, color:"#fff", border:"none", padding:15, cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".12em", textTransform:"uppercase" }}>Acquire This Work →</button>
             </div>
           </div>

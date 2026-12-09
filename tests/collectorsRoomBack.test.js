@@ -11,6 +11,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { transformWithOxc } from "vite";
+import * as realSalePrice from "../src/lib/salePrice.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -26,6 +27,8 @@ async function load(file, given) {
   const { code } = await transformWithOxc(src, file, { lang: "jsx", jsx: { runtime: "automatic" } });
   globalThis.__roomTest[file] = given;
   const body = code.replace(/^import\s+(.+?)\s+from\s+"([^"]+)";?[ \t]*$/gm, (line, names, from) => {
+    // The shop's one price rule is pure (no screen, no network): it is always the real one, never a stand-in.
+    if (!(from in given) && /^(\.\.?\/)+(lib\/)?salePrice(\.js)?$/.test(from)) given[from] = realSalePrice;
     if (!(from in given)) throw new Error(`${file} imports "${from}", and this test has no stand-in for it`);
     const m = names.match(/^([\w$]+)?\s*,?\s*(?:\{([^}]*)\})?$/);
     const mod = `globalThis.__roomTest[${JSON.stringify(file)}][${JSON.stringify(from)}]`;

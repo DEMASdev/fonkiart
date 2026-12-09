@@ -6,6 +6,7 @@ import Pic from "../components/Pic";
 import { Stars } from "../components/Shine";
 import { keyPress } from "../lib/a11y";
 import EmptyShelf from "../components/EmptyShelf";
+import { sellPrice, saleOf } from "../lib/salePrice";
 
 export default function NewCollectionsPage({ data, addToCart, cart, onCheckout, onShop }) {
   const [selected, setSelected] = useState(null);
@@ -34,9 +35,9 @@ export default function NewCollectionsPage({ data, addToCart, cart, onCheckout, 
                   <div className="card-over">
                     <div className="card-cat">{item.category}</div>
                     <div className="card-title">{item.title}</div>
-                    {item.salePrice
+                    {saleOf(item) !== null
                       ? <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
-                          <span className="card-price" style={{marginBottom:0,color:"var(--gold)"}}>${Number(item.salePrice).toLocaleString()}</span>
+                          <span className="card-price" style={{marginBottom:0,color:"var(--gold)"}}>${saleOf(item).toLocaleString()}</span>
                           {item.price && <span className="card-price-was">${Number(item.price).toLocaleString()}</span>}
                         </div>
                       : <div className="card-price">{item.price ? `$${Number(item.price).toLocaleString()}` : <span className="card-price-ask">Price on request</span>}</div>
@@ -48,7 +49,7 @@ export default function NewCollectionsPage({ data, addToCart, cart, onCheckout, 
             </div>
         }
       </div>
-      {selected && <ArtworkModal item={selected} onClose={() => setSelected(null)} sold={!!selected.isSold} inCart={inCart(selected)} onCheckout={onCheckout} onBuy={selected.isSold ? undefined : s => { setSelected(null); s.price||s.salePrice ? addToCart(s) : setPriceInquiry(s); }} />}
+      {selected && <ArtworkModal item={selected} onClose={() => setSelected(null)} sold={!!selected.isSold} inCart={inCart(selected)} onCheckout={onCheckout} onBuy={selected.isSold ? undefined : s => { setSelected(null); sellPrice(s) !== null ? addToCart(s) : setPriceInquiry(s); }} />}
       {priceInquiry && <PriceInquiryModal item={priceInquiry} onClose={() => setPriceInquiry(null)} />}
     </div>
   );

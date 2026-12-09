@@ -4,6 +4,7 @@ import KlarnaLine from "./KlarnaLine";
 import { priceCents } from "../lib/klarnaLine";
 import { Stars } from "./Shine";
 import { useDialog, keyPress } from "../lib/a11y";
+import { sellPrice, saleOf } from "../lib/salePrice";
 
 // inCart + onCheckout: the piece is in the cart already, so its button goes to the checkout (Andy,
 // 2026-11-23: "once a item is clicked ( the shop buttom ) , the button of that item should be checkout !").
@@ -40,9 +41,9 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
               {item.dimensions && <div>{item.dimensions}</div>}
             </div>
           )}
-          {item.salePrice
+          {saleOf(item) !== null
             ? <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
-                <div className="modal-price" style={{color:"var(--gold)",marginBottom:0}}>${Number(item.salePrice).toLocaleString()}</div>
+                <div className="modal-price" style={{color:"var(--gold)",marginBottom:0}}>${saleOf(item).toLocaleString()}</div>
                 {item.price && <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:23,fontWeight:600,fontVariantNumeric:"lining-nums",color:"var(--muted)",textDecoration:"line-through"}}><span className="sr-only">Was </span>${Number(item.price).toLocaleString()}</div>}
               </div>
             : item.price
@@ -54,7 +55,7 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
           {onBuy && (<>
             {inCart && onCheckout
               ? <button className="buy-btn" onClick={onCheckout}>Checkout →</button>
-              : <button className="buy-btn" onClick={() => onBuy(item)}>{item.price || item.salePrice ? "Add to Cart" : "Request Pricing"}</button>}
+              : <button className="buy-btn" onClick={() => onBuy(item)}>{sellPrice(item) !== null ? "Add to Cart" : "Request Pricing"}</button>}
             <p className="buy-note">Ships worldwide · Secure payment</p>
           </>)}
           {sold && <>

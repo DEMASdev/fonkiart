@@ -8,6 +8,7 @@ import PaidThanks from "../components/PaidThanks";
 import Pic from "../components/Pic";
 import Shine from "../components/Shine";
 import { keyPress, focusHeading, cartNews, say } from "../lib/a11y";
+import { sellPrice, saleOf } from "../lib/salePrice";
 
 // onPaid(titles): a card payment is in; App.jsx takes exactly those pieces out of the cart.
 // cancelledRef: back from Stripe's own card page without paying (?cart=FA-...&card=cancelled,
@@ -55,13 +56,13 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
     return () => { gone = true; };
   }, [asking]);
 
-  const itemPrice = (i) => Number(i.salePrice || i.price || 0);
+  const itemPrice = (i) => sellPrice(i) ?? 0;
   const subtotal = cart.reduce((sum, i) => sum + itemPrice(i), 0);
   const cartCategories = [...new Set(cart.map(i => i.category).filter(Boolean))];
   const suggestions = cart.length === 0 ? [] : items
     .filter(i => !cart.find(c => c.id === i.id))
     .filter(i => !i.isSold)
-    .filter(i => i.price || i.salePrice)
+    .filter(i => sellPrice(i) !== null)
     .filter(i => cartCategories.includes(i.category))
     .slice(0, 4);
 
@@ -124,8 +125,8 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
                   <div className="cart-page-item-cat">{item.category}</div>
                   <div className="cart-page-item-title" onClick={() => setSelected(item)} {...keyPress(() => setSelected(item))}>{item.title}</div>
                   <div className="cart-page-item-price">
-                    {item.salePrice
-                      ? <>${Number(item.salePrice).toLocaleString()} <span style={{fontSize:16,color:"var(--muted)",textDecoration:"line-through",marginLeft:6}}>{item.price ? `$${Number(item.price).toLocaleString()}` : ""}</span></>
+                    {saleOf(item) !== null
+                      ? <>${saleOf(item).toLocaleString()} <span style={{fontSize:16,color:"var(--muted)",textDecoration:"line-through",marginLeft:6}}>{item.price ? `$${Number(item.price).toLocaleString()}` : ""}</span></>
                       : item.price ? `$${Number(item.price).toLocaleString()}` : "Price on request"}
                   </div>
                 </div>
@@ -156,7 +157,7 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
                   <div className="card-cat">{item.category}</div>
                   <div className="card-title">{item.title}</div>
                   <div className="card-price">
-                    {item.salePrice ? `$${Number(item.salePrice).toLocaleString()}` : `$${Number(item.price).toLocaleString()}`}
+                    {sellPrice(item) !== null ? `$${sellPrice(item).toLocaleString()}` : "Price on request"}
                   </div>
                   <button className="card-btn" onClick={e => { e.stopPropagation(); addToCart(item); }}>
                     {cart.find(i => i.id === item.id) ? "✓ Added" : "Add to Cart"}

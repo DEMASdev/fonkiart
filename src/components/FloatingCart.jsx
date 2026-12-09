@@ -2,6 +2,7 @@ import { mouseHover } from "../utils/hover";
 import Pic from "./Pic";
 import Shine from "./Shine";
 import { useDialog, keyPress, cartNews, say } from "../lib/a11y";
+import { sellPrice } from "../lib/salePrice";
 
 export default function FloatingCart({ cart, removeFromCart, cartOpen, setCartOpen, onView, onViewCart }) {
   return cartOpen ? <Drawer cart={cart} removeFromCart={removeFromCart} setCartOpen={setCartOpen} onView={onView} onViewCart={onViewCart} /> : null;
@@ -33,7 +34,7 @@ function Drawer({ cart, removeFromCart, setCartOpen, onView, onViewCart }) {
                   <div>
                     <div className="cart-drawer-title" style={{ cursor: onView ? "pointer" : "default" }} onClick={() => onView && onView(item)} {...(onView ? keyPress(() => onView(item)) : {})}>{item.title}</div>
                     <div className="cart-drawer-price">
-                      {item.salePrice ? `$${Number(item.salePrice).toLocaleString()}` : item.price ? `$${Number(item.price).toLocaleString()}` : "Price on request"}
+                      {sellPrice(item) !== null ? `$${sellPrice(item).toLocaleString()}` : "Price on request"}
                     </div>
                   </div>
                   <button onClick={() => takeOut([item.id])} aria-label={`Remove ${item.title} from your cart`}

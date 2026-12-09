@@ -16,6 +16,7 @@ import OwnArt from "./OwnArt";
 import Shine from "./Shine";
 import { payRows, stripeRows, isStripe, serverWays, shopName, cartWays } from "../lib/payWays";
 import { useDialog, focusHeading } from "../lib/a11y";
+import { sellPrice } from "../lib/salePrice";
 
 // The card order this cart was paying is gone from the shop (cancelled, or handled by hand): the
 // checkout starts over, with the details still filled in.
@@ -160,7 +161,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const cv = (k,v) => setCustomer(fm=>({...fm,[k]:v}));
   const fullName = `${customer.firstName} ${customer.lastName}`.trim();
   const discount = settings.couponDiscount ?? 15;
-  const itemPrice = (i) => Number(i.salePrice || i.price || 0);
+  const itemPrice = (i) => sellPrice(i) ?? 0;
   const couponOn = couponStatus === "valid"; // this checkout's coupon, or the saved order's own (kept)
   // Each piece's amount, what they add up to, and what the coupon takes off: the server works them
   // out with the same sums (src/lib/couponSize.js), so what is shown here is what is charged.

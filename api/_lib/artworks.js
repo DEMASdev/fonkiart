@@ -1,4 +1,5 @@
 import { validateChain, runQuery } from "./adminOps.js";
+import { sellPrice } from "../../src/lib/salePrice.js";
 
 // The artwork an order is for. An order keeps only the item's TITLE (item_title; there is no
 // artwork id on it), so the piece is found by its title. Used twice (Andy, 2026-11-17):
@@ -42,17 +43,10 @@ export async function findPricedArtwork(db, title) {
   return Array.isArray(data) && data.length === 1 ? data[0] : null;
 }
 
-// What the shop sells a piece for: its sale price when it has one, else its price, the way the
-// shop shows it (Admin -> Artworks "Sale Price ... leave blank if not on sale"). null when
-// neither is an amount above zero ("Price on request").
-export function artPrice(art) {
-  for (const value of [art?.salePrice, art?.price]) {
-    if (value === null || value === undefined || value === "") continue;
-    const n = Number(value);
-    if (Number.isFinite(n) && n > 0) return n;
-  }
-  return null;
-}
+// What the shop sells a piece for: its sale price when that counts (above zero AND lower than the
+// price), else its price. null when neither is an amount above zero ("Price on request"). The rule
+// is src/lib/salePrice.js, the same one the cart, the checkout and the Admin form use.
+export const artPrice = sellPrice;
 
 // ── the picture on Stripe's card page ───────────────────────────
 // The originals are full-size photos (up to 24 MB), so Stripe gets a 640px copy from Vercel's

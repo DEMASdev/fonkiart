@@ -14,6 +14,7 @@ import { ORDER_STATUSES, isPaid, canMarkPaid, markPaidChoices, asksPaidMethod, s
 import { CARRIERS, NO_TRACKING, PICKUP_FIELDS, PICKUP_LABEL, isPickup, orderTracking, orderTrackingLink, hasTrackingSaved, carrierLabel, trackingFields, trackingSave, withNumber } from "../lib/tracking";
 import { hasShipAddress, shipLines } from "../lib/shipAddress";
 import { needsAddress, shipShort, shipPrefill, orderRef, approvalNote, unfinishedCard, unfinishedThisWeek } from "../lib/orderRow";
+import { sellPrice } from "../lib/salePrice";
 // The id in `ask` while the "+ Add Order" form asks "Paid by:" (an order's own id otherwise).
 const NEW_ORDER = "new-order";
 // "Done" words in plum-grey, never green (Andy, 2026-11-22: "no green on the sile maybe soft lilac
@@ -844,12 +845,12 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                   const it = catalog.find(i => String(i.id) === e.target.value);
                   if (it) {
                     iv("item_title", it.title);
-                    if (it.salePrice || it.price) { iv("amount", String(it.salePrice || it.price)); setInvAmountHint("350"); }
+                    if (sellPrice(it) !== null) { iv("amount", String(sellPrice(it))); setInvAmountHint("350"); }
                     else { iv("amount", ""); setInvAmountHint("REQUEST — SET PRICE HERE"); }
                   }
                 }} style={{marginBottom:6}}>
                   <option value="">— Select from catalog —</option>
-                  {catalog.map(it => <option key={it.id} value={it.id}>{it.title}{!it.salePrice && !it.price ? " (No price set)" : ""}{it.isSold?" (Sold)":""}</option>)}
+                  {catalog.map(it => <option key={it.id} value={it.id}>{it.title}{sellPrice(it) === null ? " (No price set)" : ""}{it.isSold?" (Sold)":""}</option>)}
                 </select>
                 <input value={inv.item_title} onChange={e=>iv("item_title",e.target.value)} placeholder="Or type a custom item title" />
               </div>
@@ -984,12 +985,12 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                   const it = catalog.find(i => String(i.id) === e.target.value);
                   if (it) {
                     f("item_title", it.title);
-                    if (it.salePrice || it.price) { f("amount", String(it.salePrice || it.price)); setFormAmountHint("350"); }
+                    if (sellPrice(it) !== null) { f("amount", String(sellPrice(it))); setFormAmountHint("350"); }
                     else { f("amount", ""); setFormAmountHint("REQUEST — SET PRICE HERE"); }
                   }
                 }} style={{marginBottom:6}}>
                   <option value="">— Select from catalog —</option>
-                  {catalog.map(it => <option key={it.id} value={it.id}>{it.title}{!it.salePrice && !it.price ? " (No price set)" : ""}{it.isSold?" (Sold)":""}</option>)}
+                  {catalog.map(it => <option key={it.id} value={it.id}>{it.title}{sellPrice(it) === null ? " (No price set)" : ""}{it.isSold?" (Sold)":""}</option>)}
                 </select>
                 <input value={form.item_title} onChange={e=>f("item_title",e.target.value)} placeholder="Or type a custom item title" />
               </div>
