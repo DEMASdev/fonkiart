@@ -1,0 +1,53 @@
+/* Admin -> Settings -> Collection Covers (src/admin/CollectionCovers.jsx). The site's own colours: ink, gold, pink, the
+   plum-grey of quiet words, the red of a failure. Nothing under 16px, no cream, sand or green, and every picture
+   whole: fitted inside its frame (object-fit: contain), never cut. */
+.covers-intro { margin:0 0 16px;font-size:16px;line-height:1.6;color:#5b4a5c; }
+.covers-list { list-style:none;margin:0;padding:0; }
+.covers-row { display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--border); }
+.covers-row:last-child { border-bottom:0; }
+.covers-thumb { flex:0 0 auto;width:88px;height:88px;border:1.5px solid #b8923f;background:#fff;padding:4px;display:flex;align-items:center;justify-content:center; }
+.covers-thumb img { width:100%;height:100%;object-fit:contain;display:block; }
+.covers-thumb-none { color:#b8923f;display:flex; }
+.covers-info { flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px; }
+.covers-name { font-family:'Cormorant Garamond',serif;font-size:22px;line-height:1.2;color:#1c1a18;overflow-wrap:anywhere; }
+.covers-how { font-size:16px;line-height:1.45;color:#5b4a5c; }
+.covers-how.is-chosen { color:#1c1a18;font-weight:600; }
+.covers-how.is-chosen::before { content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#df88b7;margin-right:8px;vertical-align:1px; }
+.covers-acts { display:flex;flex-wrap:wrap;gap:8px;margin-top:6px; }
+.covers-btn { font-size:16px;min-height:44px;padding:8px 14px;letter-spacing:.04em; }
+.covers-auto { font-size:16px;min-height:44px;padding:8px 6px;background:none;border:0;color:#1c1a18;text-decoration:underline;text-decoration-color:#df88b7;text-underline-offset:4px;cursor:pointer; }
+.covers-auto:disabled, .covers-btn:disabled { opacity:.55;cursor:default; }
+.covers-ok { display:block;margin:6px 0 0;font-size:16px;line-height:1.5;color:#5b4a5c;font-weight:500; }
+.covers-err { display:block;margin:6px 0 0;font-size:16px;line-height:1.5;color:#c0392b; }
+.covers-note { margin:0 0 14px; }
+/* The picker: on the page itself, above everything, closed by Done, Escape or a tap outside it. */
+.covers-bg { position:fixed;inset:0;z-index:1200;background:rgba(28,26,24,.6);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow-y:auto; }
+.covers-panel { background:#fff;border:2px solid #b8923f;width:100%;max-width:900px;padding:24px 24px 20px;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.5;color:#1c1a18;box-shadow:0 12px 40px rgba(0,0,0,.3);outline:none; }
+.covers-panel h3 { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:400;line-height:1.2;margin:0 0 8px; }
+.covers-line { margin:0 0 14px;font-size:16px;color:#5b4a5c; }
+.covers-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin:4px 0 18px; }
+.covers-pick { position:relative;display:flex;flex-direction:column;gap:8px;padding:8px;background:#fff;border:1.5px solid var(--border);cursor:pointer;text-align:left;font:inherit;color:#1c1a18;min-width:0; }
+.covers-pick:hover:not(:disabled) { border-color:#b8923f;box-shadow:0 2px 14px rgba(0,0,0,.08); }
+.covers-pick:focus-visible { outline:3px solid #df88b7;outline-offset:2px; }
+.covers-pick.is-chosen { border:3px solid #df88b7;padding:6.5px;box-shadow:0 0 0 3px rgba(223,136,183,.25); }
+.covers-pick.is-now { border-color:#b8923f; }
+.covers-pick:disabled { cursor:default; }
+.covers-pick-pic { display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;min-height:0;overflow:hidden;background:#fff; }
+.covers-pick-pic img { width:100%;height:100%;object-fit:contain;display:block; }
+.covers-pick-name { font-size:16px;line-height:1.35;overflow-wrap:anywhere; }
+.covers-pick-n { color:#5b4a5c; }
+/* Below the picture, never over the art: Sold, and which photo is the cover. */
+.covers-tags { display:flex;flex-wrap:wrap;gap:6px; }
+.covers-sold { background:#1c1a18;color:#fff;font-size:16px;letter-spacing:.08em;text-transform:uppercase;padding:1px 9px; }
+.covers-badge { background:#df88b7;color:#1c1a18;font-size:16px;font-weight:600;padding:1px 9px; }
+.covers-badge.is-now { background:#fff;outline:1.5px solid #b8923f;outline-offset:-1.5px;color:#1c1a18;font-weight:500; }
+.covers-saving { position:absolute;inset:8px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.85);font-size:17px;font-weight:600; }
+.covers-done { display:flex;justify-content:flex-end; }
+.covers-done .btn-p { font-size:16px;min-height:44px;min-width:140px; }
+@media (max-width:600px) {
+  .covers-bg { padding:0; }
+  .covers-panel { min-height:100%;border:0;padding:18px 14px 20px; }
+  .covers-panel h3 { font-size:26px; }
+  .covers-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
+  .covers-done .btn-p { width:100%; }
+}

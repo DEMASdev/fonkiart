@@ -1,7 +1,20 @@
+import { useEffect, useState } from "react";
 import Pic from "../components/Pic";
 import EmptyShelf from "../components/EmptyShelf";
+import { coverFor, knownCovers, loadCovers } from "../lib/collectionCovers";
+
+// Each collection's card shows its cover: the photo Aliana chose in Admin -> Settings -> Collection Covers, else,
+// as always, its newest piece (src/lib/collectionCovers.js). Until the chosen covers are known (a moment, once per
+// visit) a card shows its quiet empty frame, never first one picture and then another.
 export default function CollectionsPage({ data, goToCategory, setPage }) {
   const categories = data.categories || [];
+  const [covers, setCovers] = useState(knownCovers);
+  useEffect(() => {
+    if (covers) return undefined;
+    let on = true;
+    loadCovers().then((c) => { if (on) setCovers(c); });
+    return () => { on = false; };
+  }, [covers]);
 
   return (
     <div>
@@ -15,11 +28,11 @@ export default function CollectionsPage({ data, goToCategory, setPage }) {
           ? <EmptyShelf title="New collections are on their way." action="View the collection" onAction={() => setPage("catalog")} />
           : <div className="gallery-grid">
               {categories.map(cat => {
-                const preview = data.items.find(i => i.category === cat && i.image);
+                const preview = covers ? coverFor(data.items, cat, covers) : null;
                 return (
                   <div key={cat} className="card" onClick={() => goToCategory(cat)}>
                     {preview
-                      ? <Pic src={preview.image} w={640} alt={cat} loading="lazy" />
+                      ? <Pic src={preview.src} w={640} alt={cat} loading="lazy" />
                       : <div style={{ width:"100%", aspectRatio:"1/1", background:"linear-gradient(135deg,#eeeeee,#dddddd)" }} />
                     }
                     <div className="card-over" style={{ opacity:1, background:"linear-gradient(to top,rgba(10,8,6,.75) 0%,transparent 60%)" }}>

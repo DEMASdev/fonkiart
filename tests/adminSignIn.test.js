@@ -407,7 +407,7 @@ test("control: a New Category that saves is added to the menu and picked, as bef
 
 test("Admin -> Settings: a save refused for the sign-in says so; any other failure still says what it said before", async () => {
   const { SETTINGS_UNREAD } = await load("src/lib/shopSettings.js");
-  const Form = await component("src/admin/SettingsForm.jsx", { "../constants": { NAV_ITEMS: [] }, "./CardStatus": { default: () => null }, "../lib/shopSettings": { SETTINGS_UNREAD } });
+  const Form = await component("src/admin/SettingsForm.jsx", { "../constants": { NAV_ITEMS: [] }, "./CardStatus": { default: () => null }, "./CollectionCovers": { default: () => null }, "../lib/shopSettings": { SETTINGS_UNREAD } });
   const say = (thrown) => quiet(async () => {
     const screen = draw(Form, { data: { settings: {}, categories: [] }, updateData: async () => { throw thrown; } });
     await screen.press("Save All Settings"); await settle();

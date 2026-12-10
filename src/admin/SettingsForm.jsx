@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { NAV_ITEMS } from "../constants";
 import CardStatus from "./CardStatus";
+import CollectionCovers from "./CollectionCovers";
 import { SETTINGS_UNREAD } from "../lib/shopSettings";
 
 export const SETTINGS_SECTIONS = [
@@ -11,6 +12,7 @@ export const SETTINGS_SECTIONS = [
   ["stripe",  "💳 Stripe"],
   ["social",  "📱 Social Media"],
   ["cats",    "🗂 Categories"],
+  ["covers",  "🖼 Collection Covers"],
   ["nav",     "🔗 Navigation Links"],
 ];
 
@@ -136,6 +138,9 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
         </div>
       )}
 
+      {/* Each cover saves on its own, the moment it is chosen: Save All Settings does not apply here. */}
+      {section === "covers" && <CollectionCovers data={data} />}
+
       {section === "nav" && (
         <div className="settings-box">
           <h3>🔗 Navigation Links</h3>
@@ -163,7 +168,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
           <button type="button" className="art-undo" onClick={() => setErr("")}>Close</button>
         </div>
       )}
-      <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>
+      {section !== "covers" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
     </div>
   );
 }

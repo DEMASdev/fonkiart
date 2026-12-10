@@ -172,13 +172,15 @@ test("admin 'send it now': any hour, same email, doesn't use up the day's remind
   assert.equal(db.note(), null, "the daily note is untouched");
 });
 
-test("the store door: GET is let in for the reminder only; every other op stays POST-only", async () => {
+test("the store door: GET is let in for the reminder and the Collections page's covers read only; every other op stays POST-only", async () => {
   const res = () => { const r = { code: null, body: null, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
   const a = res(); await storeHandler({ method: "GET", query: { op: "order" }, headers: {} }, a);
   assert.equal(a.code, 405);
   const b = res(); await storeHandler({ method: "GET", query: { op: "reminders" }, headers: {} }, b);
   assert.notEqual(b.code, 405, "the reminder gets past the method check");
-  assert.deepEqual([...GET_OPS], ["reminders"]);
+  const c = res(); await storeHandler({ method: "GET", query: { op: "covers" }, headers: {} }, c);
+  assert.notEqual(c.code, 405, "the covers read (public pictures, changes nothing) gets past the method check");
+  assert.deepEqual([...GET_OPS], ["reminders", "covers"]);
   assert.equal(typeof STORE_OPS.reminders, "function");
 });
 

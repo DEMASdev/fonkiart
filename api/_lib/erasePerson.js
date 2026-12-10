@@ -73,6 +73,7 @@ export const NOTES = {
   ...Object.fromEntries(EMAIL_ONLY_KINDS.map(k => [`${k}/`, "when that email last went to them: a fingerprint of the email, deleted"])),
   "newart-joined/": "joined the new-art email by a door their Leads row doesn't show, and the kind of art a first look was asked on: their EMAIL, deleted",
   "newart-sent/": "holds nobody: each piece the collectors were told about, when, how many and the groups picked",
+  "collection-covers.json": "holds nobody: the cover photo chosen for each collection",
 };
 const COUPONS_NOTE = "coupons-sent.json";
 const REMINDERS_NOTE = "reminders.json";

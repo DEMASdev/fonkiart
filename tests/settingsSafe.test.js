@@ -69,7 +69,7 @@ test("the site: it reads them as it opens, and the only save is the one Admin as
 
 test("Admin -> Settings says it plainly, and it stays on the screen", async () => {
   const { SETTINGS_UNREAD } = await load("src/lib/shopSettings.js");
-  const Form = await component("src/admin/SettingsForm.jsx", { "../constants": { NAV_ITEMS: [] }, "./CardStatus": { default: () => null }, "../lib/shopSettings": { SETTINGS_UNREAD } });
+  const Form = await component("src/admin/SettingsForm.jsx", { "../constants": { NAV_ITEMS: [] }, "./CardStatus": { default: () => null }, "./CollectionCovers": { default: () => null }, "../lib/shopSettings": { SETTINGS_UNREAD } });
   const say = async (why) => quiet(async () => {
     const screen = draw(Form, { data: { settings: {}, categories: [] }, updateData: async () => { throw new Error(why); } });
     await screen.find((n) => n.type === "button" && /Save/.test(screen.text(n)))[0].props.onClick();
