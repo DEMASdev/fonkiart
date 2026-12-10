@@ -1059,6 +1059,11 @@ html:has(.modal-bg), html:has(.cart-drawer), html:has(.lock-scroll) { overflow:h
 .topbar-left { display:flex;align-items:center;gap:14px;min-width:0; }
 .topbar-title { min-width:0; }
 .topbar-title-text { overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
+/* Phones: the page's name whole, beside the look medallion, the cart and the account (2026-12-10: with the medallion
+   in the row, the Shop read "Origina…"). The words "← Home" step aside on a phone, where the bar along the bottom
+   carries Home on every page. On the narrowest phones the name is a little smaller, never under 16px. */
+@media (max-width:600px) { .topbar-home-btn { display:none !important; } }
+@media (max-width:380px) { .topbar-title span, .topbar-title { font-size:16px; } .topbar-title { gap:6px; } }
 
 @media(max-width:900px){
   .topbar { padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }

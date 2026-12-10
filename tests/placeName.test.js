@@ -2,7 +2,7 @@
 // a buyer's inbox or Google can read says IslaMorada: the pages, the page titles and descriptions in
 // index.html, and the emails. One thing keeps the village's official spelling on purpose: the
 // "addressLocality" field in index.html's structured data, a machine field Google Maps matches on.
-// The old built copies under public/new/V2 and public/new/V3 are left as they were (not rebuilt here).
+// The old built copies once under public/new/V2 and public/new/V3 were retired on 2026-12-10 (tests/oldLooksRetired.test.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";

@@ -153,12 +153,11 @@ test("the cookie strip says what is true, and leads to this page", async () => {
   const b = draw(Banner, { onPrivacy: () => went.push("privacy") });
   assert.equal(b.words(), "Fonkiart keeps your cart, your details and your place in this browser, and Stripe uses cookies to stop fraud. How we treat your details Got it");
   assert.doesNotMatch(b.words(), /taste|preferences|agree/i);
-  // A "Got it" pressed on the OLD strip (same site: here before, or the old copies at /new/V2 and /new/V3)
-  // must not hide the true words: a new key, so everyone sees them once (2026-12-02).
+  // A "Got it" pressed on the OLD strip (same site: here before, or the old copies once at /new/V2 and /new/V3,
+  // retired 2026-12-10) must not hide the true words: a new key, so everyone sees them once (2026-12-02).
   const strip = read("src/components/CookieBanner.jsx");
   assert.match(strip, /const COOKIE_OK = "fonkiart-cookie-ok-2";/);
   assert.doesNotMatch(strip, /"fonkiart-cookie-ok"/);
-  for (const v of ["V2", "V3"]) for (const f of walk(`public/new/${v}/assets`).filter((x) => x.endsWith(".js"))) assert.doesNotMatch(read(f), /fonkiart-cookie-ok-2/, `${f} must not share the new key`);
   const [a] = b.find((n) => n.type === "a");
   a.props.onClick({ preventDefault() {} });
   assert.deepEqual(went, ["privacy"]);
