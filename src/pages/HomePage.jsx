@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import CollectorsSection from "../components/CollectorsSection";
 import { mouseHover } from "../utils/hover";
 import Pic from "../components/Pic";
 import { keyPress } from "../lib/a11y";
+import { heroSlides } from "../lib/heroSlides";
 
 export default function HomePage({ setPage, data }) {
-  const allImgs = (data?.items || []).filter(i => i.image);
-  // Shuffle once per mount via the useState initializer (the one place a
-  // render-path function is allowed to be impure) instead of Math.random()
-  // inside useMemo, which React's rules-of-react lint now flags.
-  const [slides] = useState(() => [...allImgs].sort(() => Math.random() - 0.5).slice(0, 3));
+  const items = data?.items;
+  // The window's three pieces (src/lib/heroSlides.js): one number drawn once per visit, in the useState
+  // initializer (the one place a render-path function is allowed to be impure; Math.random() inside useMemo
+  // is what React's rules-of-react lint flags), and the three chosen from it and the art that HAS arrived.
+  // Chosen once from the list at the first draw, a first visit got none: the art comes after the settings.
+  const [seed] = useState(() => Math.floor(Math.random() * 0x100000000));
+  const slides = useMemo(() => heroSlides(items, seed), [items, seed]);
 
   return (
     <div>
@@ -25,7 +28,7 @@ export default function HomePage({ setPage, data }) {
         </div>
         <div className="hero-right">
           {slides.length === 0
-            ? <div style={{ gridColumn:"1/-1", background:"linear-gradient(135deg,#eeeeee,#dddddd)" }} />
+            ? [1, 2, 3].map((n) => <div key={n} className="hero-panel hero-rest" aria-hidden="true" />)
             : slides.map((item) => (
                 <div key={item.id} className="hero-panel">
                   <Pic src={item.image} w={1080} alt={item.title} />
