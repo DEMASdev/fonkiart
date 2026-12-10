@@ -17,6 +17,7 @@ test("the home page's line: Curated works available for purchase, shipped worldw
 test("where it shows: computers, not phones (unchanged)", () => {
   const css = read("src/index.css");
   assert.match(css, /^\.hero-sub \{ font-size:17px;color:#fff;/m, "17px, white on the dark hero");
-  const phone = css.slice(css.indexOf("@media(max-width:900px){"));
-  assert.match(phone.slice(0, phone.indexOf("\n}")), /\.hero-sub \{ display:none; \}/, "hidden at 900px and below");
+  // Every 900px-and-below block, not only the first in the file: a block added higher up must not hide the rule.
+  const phone = css.split("@media(max-width:900px){").slice(1).map((b) => b.slice(0, b.indexOf("\n}")));
+  assert.ok(phone.some((b) => /\.hero-sub \{ display:none; \}/.test(b)), "hidden at 900px and below");
 });

@@ -164,7 +164,46 @@ test("on a phone: still larger than the card's plaque, never under 16px; only th
   for (const c of block.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) ?? []) assert.ok(/^(#df88b7|#b8923f|rgba\(10,8,6,[.\d]+\))$/i.test(c), `unexpected colour ${c}`);
 });
 
-test("the other pages decide for themselves: New, Specials, Past Works and the Cart keep the plaque on their cards", () => {
-  for (const f of ["NewCollectionsPage", "SpecialsPage", "SoldPage", "CartPage"]) assert.match(read(`src/pages/${f}.jsx`), /<div className="card-cat">\{item\.category\}<\/div>/, f);
-  assert.doesNotMatch(read("src/pages/CatalogPage.jsx"), /card-cat/, "the shop's own cards carry none");
+test("the other pages decide for themselves: New, Specials and the Cart keep the plaque on their cards", () => {
+  for (const f of ["NewCollectionsPage", "SpecialsPage", "CartPage"]) assert.match(read(`src/pages/${f}.jsx`), /<div className="card-cat">\{item\.category\}<\/div>/, f);
+  for (const f of ["CatalogPage", "SoldPage"]) assert.doesNotMatch(read(`src/pages/${f}.jsx`), /card-cat/, `${f}: its walls carry the names, its cards none`);
+});
+
+// Past Works, the sold archive (the owner's phone, 2026-12-09: a thin SOLD box over the face of "Madame PurpleRosy",
+// her plaque and title on the art over a dark veil). It hangs like the shop now: one wall per collection, and every
+// card is the shop's sold card. Control: the archive before (5b693f6) fails: no walls, a veil over every picture.
+const archive = async (items = SHOP) => {
+  const Page = await component("src/pages/SoldPage.jsx", { react: React, "../lib/a11y": await part("src/lib/a11y.js"), "../components/Pic": { default: Pic },
+    "../components/ArtworkModal": { default: Stub }, "../components/EmptyShelf": { default: Stub } });
+  return draw(Page, { data: { items, settings: {}, categories: MENU }, onShop() {} });
+};
+test("Past Works: one wall per collection, in the shop's order, only sold pieces, no plaque on any card", async () => {
+  const d = await archive();
+  assert.deepEqual(walls(d), [
+    ["The Ladies", ["Madame PurpleRosy", "Madame Rosyrose", "Madame Mango", "Flamingo Party"]],
+    ["Eat me not", ["Mango sorbet"]], ["Nature", ["Pink palms"]], ["Fun flock", ["Fruity sisters"]],
+    ["Ocean life", ["Frida the manatee", "Miss Monroe manatee"]],
+  ]);
+  assert.equal(d.find((n) => cls(n).includes("card-cat")).length, 0, "the wall carries the name");
+  const ids = d.find((n) => n.type === "h2").map((h) => h.props.id);
+  assert.equal(new Set(ids).size, ids.length, "each heading its own id");
+  assert.deepEqual(d.find((n) => n.type === "section").map((s) => s.props["aria-labelledby"]), ids, "each wall is named by its heading");
+});
+test("Past Works: the painting clean in its own colours, SOLD in the picture's corner, the words on the panel below", async () => {
+  const d = await archive();
+  const cards = d.find((n) => cls(n).includes("card"));
+  assert.equal(cards.length, 9);
+  for (const c of cards) {
+    const kids = c.children.filter((k) => typeof k !== "string");
+    assert.equal(kids[0].type, "img", "the picture first");
+    assert.equal(kids[0].props.style, undefined, "no grey filter or other style on the art");
+    const veils = d.find((n) => /absolute/.test(String(n.props?.style?.position)) && n.props?.style?.inset !== undefined, c);
+    assert.equal(veils.length, 0, "nothing laid over the picture");
+    const badge = d.find((n) => cls(n).includes("card-badge"), c);
+    assert.deepEqual(badge.map((b) => d.text(b)), ["Sold"], "the SOLD badge, as on the shop's sold cards");
+    assert.equal(badge[0].props.style.top, 10, "in the picture's top corner");
+    const panel = d.find((n) => cls(n).includes("card-over"), c);
+    assert.equal(panel.length, 1);
+    assert.equal(d.find((n) => cls(n).includes("card-title"), panel[0]).length, 1, "the title on the panel");
+  }
 });

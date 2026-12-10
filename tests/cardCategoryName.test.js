@@ -1,10 +1,11 @@
 // The category name on the art cards (the shop's grid and the New, Specials, Sold and Cart cards) is the
 // collection's title, set like a gallery plaque: bigger than before, centred on its own line, in the brand pink
-// (not the title's white), on a small plaque of the fade's own darkest ink inside a gold hairline frame, with real
+// (not the title's white), on a small plaque of deep ink inside a gold hairline frame, with real
 // space before the title. The owner, 2026-12-09: "The category name if possible even bigger and in the middle
 // some what, also maybe in different color, so its more visible and separated".
 // The plaque carries the contrast by itself: pink on it must be 4.5:1 or more even over a pure white painting,
-// so the fade above it never has to grow (tests/wideCaption.test.js keeps the fade exactly as it was).
+// wherever it hangs. Since 2026-12-09 it sits on the dark panel under the picture (tests/wideCaption.test.js), and
+// the shop's collection headings wear the same plaque (tests/shopByCollection.test.js).
 // Control: the rule before this change (20px white letters, left-aligned, no plaque) fails these tests.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -57,10 +58,10 @@ test("its colour is the brand pink, not the title's white", () => {
   assert.notEqual(propOf(title, "color")?.toLowerCase(), prop("color").toLowerCase());
 });
 
-test("the plaque is the fade's own darkest ink, framed by a gold hairline", () => {
-  const fadeInk = css.match(/^\.card-over \{[^}]*linear-gradient\(to top,(rgba\([^)]*\)) 0%/m)?.[1];
-  assert.ok(fadeInk, "the fade's darkest stop is found");
-  assert.equal(prop("background"), fadeInk);
+test("the plaque is the same deep ink as the shop's collection headings, framed by a gold hairline", () => {
+  const wallInk = propOf(css.match(/^\.wall-plaque\s*\{([^}]*)\}/m)?.[1] ?? "", "background");
+  assert.ok(wallInk, "the collection heading's plaque is found");
+  assert.equal(prop("background"), wallInk);
   assert.equal(prop("border"), "1px solid #b8923f");
   assert.equal(prop("text-shadow"), "none", "no halo is needed on the plaque");
 });
@@ -71,7 +72,7 @@ test("pink on the plaque is 4.5:1 or more over any painting, even pure white", (
   assert.ok(cr >= 5.5, `measured margin kept: ${cr.toFixed(2)}`); // 5.64 today
 });
 
-test("only the brand colours are used: pink, gold and the fade's ink (no cream, no green)", () => {
+test("only the brand colours are used: pink, gold and the deep ink (no cream, no green)", () => {
   const colours = rule.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) ?? [];
   for (const c of colours) assert.ok(/^(#df88b7|#b8923f|rgba\(10,8,6,[.\d]+\))$/i.test(c), `unexpected colour ${c}`);
 });

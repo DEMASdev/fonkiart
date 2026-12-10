@@ -249,15 +249,20 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .page-btn.active { background:var(--gold);color:#fff;border-color:var(--gold); }
 .page-btn:disabled { opacity:.35;cursor:not-allowed; }
 
-.card { position:relative;overflow:hidden;cursor:pointer;background:#fff;border-radius:0;box-shadow:0 2px 16px rgba(0,0,0,.09);transition:box-shadow .3s, transform .3s;border:1.5px solid var(--gold);padding:10px;display:flex;align-items:center;justify-content:center; }
+.card { position:relative;overflow:hidden;cursor:pointer;background:#fff;border-radius:0;box-shadow:0 2px 16px rgba(0,0,0,.09);transition:box-shadow .3s, transform .3s;border:1.5px solid var(--gold);padding:10px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start; }
 /* On hover the card lifts; the piece itself never grows inside it, so none of it is ever cut. */
 .card:hover { box-shadow:0 8px 32px rgba(0,0,0,.16);transform:translateY(-3px); }
 .card img { width:100%;height:auto;display:block;background:#fff;object-fit:contain; }
-/* The caption's shade stops at half the card, as it always did, so the art stays bright; the soft
-   text-shadow keeps the words readable where they sit higher, over a light part of a painting. */
-.card-over { position:absolute;inset:0;background:linear-gradient(to top,rgba(10,8,6,.86) 0%,rgba(10,8,6,.62) 20%,rgba(10,8,6,.3) 34%,transparent 50%);opacity:0;transition:opacity .3s;display:flex;flex-direction:column;justify-content:flex-end;padding:22px;text-shadow:0 1px 2px rgba(10,8,6,.55),0 0 14px rgba(10,8,6,.4); }
-.card-over .card-btn { text-shadow:none; }
-.card:hover .card-over { opacity:1; }
+/* Every card hangs its painting clean, with nothing laid over it, and sets its words on a dark panel under
+   the picture: the plaque where a card keeps one, the title, the price, and SHOP or SOLD OUT. The owner,
+   2026-12-09, choosing the sold card's way for every card: "This / not on top of the picture looks better
+   than ... That on top of the picture". One card for sold and for-sale pieces, on every screen, always shown
+   (nothing waits for a hover), so no shade ever darkens the art. The picture sits in the middle of the room
+   above the panel, so the panels of a row line up at the bottom; the panel reaches the card's edges, past
+   its 10px padding. Its background is !important only to win over the Collections cards' own inline shade.
+   The NEW, SALE and SOLD badges stay in the picture's corner. */
+.card > img { margin:auto 0; }
+.card-over { position:relative;flex:none;display:flex;flex-direction:column;justify-content:flex-end;margin:10px -10px -10px;padding:22px;background:var(--ink) !important; }
 /* The category name over the picture is the collection's title, set like a gallery plaque (the owner, 2026-12-09:
    bigger, in the middle, its own colour, separated from the title). Pink capitals, centred on a line of their own, on
    a small plaque of the fade's own darkest ink inside a gold hairline frame like the card's. The plaque is solid
@@ -591,8 +596,8 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
   .gallery { padding:12px; }
   .gallery-grid { grid-template-columns:repeat(2,1fr);gap:10px; }
 
-  /* Cards — always show info overlay on touch screens */
-  .card-over { opacity:1;background:linear-gradient(to top,rgba(10,8,6,.86) 0%,rgba(10,8,6,.62) 22%,rgba(10,8,6,.3) 38%,transparent 55%);padding:14px; }
+  /* Cards: a snugger panel under the picture on a phone */
+  .card-over { padding:14px; }
   .card-title { font-size:21px; }
   .card-price { font-size:20px;margin-bottom:10px; }
   .card-btn { padding:10px 0;font-size:16px; }
@@ -680,25 +685,13 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 @keyframes shineTwinkle { 0% { opacity:.1;transform:scale(.3) rotate(-60deg); } 50% { opacity:1;transform:none; } 100% { opacity:.1;transform:scale(.3) rotate(60deg); } }
 /* A piece in the cart shines where it is in the shop too: its card's frame and stars. */
 .card.is-mine { isolation:isolate;border-width:0;padding:11.5px;box-shadow:0 0 26px 3px rgba(223,136,183,.45),0 0 64px 10px rgba(185,150,204,.32); }
-.card.is-mine > .card-over { inset:4px; } /* inside the frame, as it was inside the border */
+.card.is-mine > .card-over { margin:11.5px -7.5px -7.5px; } /* to 4px inside the frame, as the words were inside the border */
 .card.is-mine > .shine-star { --star:30px;z-index:auto; } /* under the caption, never over its words */
 .card.is-mine > .shine-star-1 { left:20px;top:20px; }
 .card.is-mine > .shine-star-2 { left:calc(100% - 18px);top:38%; }
 .card.is-mine > .shine-star-3 { left:calc(100% - 22px);top:18px; }
 .card.is-mine > .shine-star-4 { left:18px;top:44%; }
 .card.is-mine > .shine-star-5 { top:16px; }
-/* Words under the picture for a wide piece (Andy, 2026-12-02: "we need the art to be shown either
-   way !"). Over a wide piece the words and their shade covered most of the picture, and on a phone
-   the top of the words rose past the shade onto the bright art. Pic says the picture's shape once it
-   has loaded (data-shape, src/components/Pic.jsx), and a wide piece's card puts its words on a dark
-   band under the picture: on every screen, always shown, so none of the art is under a shade. Tall
-   and square pieces keep their words over the picture exactly as before. The band's background is
-   !important only to win over the Collections cards' own inline shade. A browser without :has()
-   keeps the old card. */
-.card:has(> img[data-shape="wide"]) { flex-direction:column;align-items:stretch;justify-content:flex-start; }
-.card:has(> img[data-shape="wide"]) > img { margin:auto 0; }
-.card:has(> img[data-shape="wide"]) > .card-over { position:relative;inset:auto;flex:none;opacity:1;margin:10px -10px -10px;background:var(--ink) !important; }
-.card.is-mine:has(> img[data-shape="wide"]) > .card-over { margin:11.5px -7.5px -7.5px; }
 /* The moment it goes in the cart: it comes up, stars burst from it, and it flies into the cart. */
 .cart-joy { position:fixed;inset:0;z-index:2000;display:grid;grid-template:100% / 100%;place-items:center;overflow:hidden;pointer-events:none; }
 .cart-joy > * { grid-area:1 / 1; }
@@ -1004,9 +997,8 @@ html:has(.modal-bg), html:has(.cart-drawer), html:has(.lock-scroll) { overflow:h
   textarea { -webkit-appearance:none; appearance:none; border-radius:0; }
 }
 
-/* Touch screens have no hover: show the card info, skip the hover lift. */
+/* Touch screens have no hover: skip the hover lift. */
 @media (hover:none) {
-  .card-over { opacity:1; }
   .card:hover { transform:none; }
 }
 

@@ -3,10 +3,15 @@ import ArtworkModal from "../components/ArtworkModal";
 import Pic from "../components/Pic";
 import { keyPress } from "../lib/a11y";
 import EmptyShelf from "../components/EmptyShelf";
+import { byCollection, collectionWalls } from "../lib/byCollection";
 
 export default function SoldPage({ data, onShop }) {
   const [selected, setSelected] = useState(null);
-  const items = data.items.filter(i => i.isSold);
+  // The archive hangs like the shop: each collection on its own wall under its name, shown once (the owner,
+  // 2026-12-09: "Repeated categories instead of pilling all in one"). Every card is the shop's sold card: the
+  // painting clean and in its own colours, the SOLD badge in its corner, the title and the old price on the dark
+  // panel under the picture (src/index.css, .card-over).
+  const items = byCollection(data.items.filter(i => i.isSold), data.categories, data.items);
   return (
     <div>
       <div className="page-hero">
@@ -17,21 +22,23 @@ export default function SoldPage({ data, onShop }) {
       <div className="gallery">
         {items.length === 0
           ? <EmptyShelf title="Past works will be shown here." action="View the collection" onAction={onShop} />
-          : <div className="gallery-grid">
-              {items.map(item => (
-                <div key={item.id} className="card" onClick={() => setSelected(item)}>
-                  <Pic src={item.image} w={640} alt={item.title} loading="lazy" style={{filter:"grayscale(30%)"}} {...keyPress(() => setSelected(item))} aria-label={`View ${item.title}`} />
-                  <div style={{ position:"absolute", inset:0, background:"rgba(10,8,6,.45)", display:"flex", alignItems:"center", justifyContent:"center", pointerEvents:"none" }}>
-                    <span style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:18, letterSpacing:".22em", textTransform:"uppercase", color:"rgba(255,255,255,.75)", border:"1px solid rgba(255,255,255,.3)", padding:"5px 16px" }}>Sold</span>
-                  </div>
-                  <div className="card-over" style={{cursor:"pointer"}}>
-                    <div className="card-cat">{item.category}</div>
-                    <div className="card-title">{item.title}</div>
-                    {item.price && <div className="card-price" style={{color:"rgba(255,255,255,.5)",textDecoration:"line-through"}}>${Number(item.price).toLocaleString()}</div>}
-                  </div>
+          : collectionWalls(items, data.categories).map((wall, w) => (
+              <section key={`${wall.key}-${w}`} className="wall" aria-labelledby={wall.name ? `sold-wall-${w}` : undefined}>
+                {wall.name && <h2 className="wall-title" id={`sold-wall-${w}`}><span className="wall-plaque">{wall.name}</span></h2>}
+                <div className="gallery-grid">
+                  {wall.items.map(item => (
+                    <div key={item.id} className="card" onClick={() => setSelected(item)}>
+                      <Pic src={item.image} w={640} alt={item.title} loading="lazy" {...keyPress(() => setSelected(item))} aria-label={`View ${item.title}`} />
+                      <div className="card-badge" style={{top:10,background:"#1c1a18",color:"#fff",letterSpacing:".12em"}}>Sold</div>
+                      <div className="card-over" style={{cursor:"pointer"}}>
+                        <div className="card-title">{item.title}</div>
+                        {item.price && <div className="card-price" style={{color:"rgba(255,255,255,.5)",textDecoration:"line-through"}}>${Number(item.price).toLocaleString()}</div>}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </section>
+            ))
         }
       </div>
       {selected && <ArtworkModal item={selected} onClose={() => setSelected(null)} sold />}

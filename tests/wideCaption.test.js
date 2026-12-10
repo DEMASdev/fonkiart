@@ -1,11 +1,10 @@
-// A wide piece's words go under its picture, on every screen. Andy, 2026-12-02, picking that way:
-// "we need the art to be shown either way !". Over a wide piece the words and their shade covered most
-// of the picture, and on a phone the top of the words rose past the shade onto the bright art, so the
-// gold price could not be read. Now the picture says its own shape once it has loaded (Pic, from the
-// picture's real size: nothing is stored), and a wide piece's card stacks the picture over a dark band
-// of words. Tall and square pieces keep their words over the picture exactly as on the live shop.
-// Measured in a browser (Catalog at 390 and 1280, hover included, and the Cart): see the commit.
-// The first four tests fail on the shop before (3026a27); the last two guard what must not change.
+// Every card's words go under its picture, on every screen. First for wide pieces (the owner, 2026-12-02:
+// "we need the art to be shown either way !"): over a wide piece the words and their shade covered most
+// of the picture. Then for every card (the owner, 2026-12-09, holding a sold card beside a for-sale one:
+// "This / not on top of the picture looks better than ... That on top of the picture"): the painting
+// hangs clean in its frame and a dark panel under it carries the plaque, the title, the price and SHOP
+// or SOLD OUT. One card for sold and for-sale pieces. Pic still says the picture's shape once it has
+// loaded (data-shape), which these first tests keep. The panel tests fail on the shop before (5b693f6).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { component, draw, load, read } from "./parts/screen.js";
@@ -38,10 +37,6 @@ const colour = (v) => { const m = v.match(/^var\((--[\w-]+)\)/); return m ? prop
 // WCAG contrast of two #rrggbb colours.
 const lum = (hex) => { const [r, g, b] = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16) / 255).map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-
-const WIDE_CARD = '.card:has(> img[data-shape="wide"])';
-const BAND = `${WIDE_CARD} > .card-over`;
-const MINE_BAND = '.card.is-mine:has(> img[data-shape="wide"]) > .card-over';
 
 test("the instruments: @media blocks come out whole, a rule is found by its exact selector, and the contrast sum is WCAG's", () => {
   const sheet = ".a{x:1}\n@media (max-width:9px){ .a{x:2} .b{y:1} }\n.c{z:1}";
@@ -83,54 +78,56 @@ test("Pic says the picture's shape once it has loaded, from the picture's own si
   assert.deepEqual(told, ["wide", "tall", "square"], "the caller's onLoad ran each time");
 });
 
-test("a wide piece's card: words on a dark band under the picture, on every screen, always shown, the gold price readable", () => {
+const PAGES = ["CatalogPage", "NewCollectionsPage", "SpecialsPage", "SoldPage", "CartPage", "CollectionsPage"];
+
+test("every card: the words on a dark panel under the picture, on every screen, always shown, the gold price readable", () => {
   const all = everyScreen(css);
-  const card = rules(all, WIDE_CARD), band = rules(all, BAND);
-  assert.ok(card.length && band.length, `${WIDE_CARD} and its band hold on every screen (outside any @media)`);
+  const card = rules(all, ".card"), band = rules(all, ".card-over");
+  assert.ok(card.length && band.length, ".card and its panel hold on every screen (outside any @media)");
   assert.equal(prop(card, "flex-direction"), "column", "picture above, words below");
-  assert.equal(prop(band, "position"), "relative", "the band is in the card's flow, not laid over the picture");
-  assert.equal(prop(band, "opacity"), "1", "shown at rest too: a computer shows the words without a hover");
+  assert.equal(prop(rules(all, ".card > img"), "margin"), "auto 0", "the picture sits in the middle of the room above the panel");
+  assert.equal(prop(band, "position"), "relative", "the panel is in the card's flow, not laid over the picture");
+  assert.equal(prop(band, "flex"), "none");
   const bg = prop(band, "background");
-  assert.ok(bg, "the band has its own background");
-  const pages = ["CatalogPage", "NewCollectionsPage", "SpecialsPage", "SoldPage", "CartPage", "CollectionsPage"].map(p => read(`src/pages/${p}.jsx`));
-  if (pages.some(code => /className="card-over"\s+style=\{\{[^}]*background/.test(code))) {
-    assert.match(bg, /!important$/, "a page sets its own shade inline on a card's words (Collections): the band must win over it");
+  assert.ok(bg, "the panel has its own background");
+  if (PAGES.map(p => read(`src/pages/${p}.jsx`)).some(code => /className="card-over"\s+style=\{\{[^}]*background/.test(code))) {
+    assert.match(bg, /!important$/, "a page sets its own shade inline on a card's words (Collections): the panel must win over it");
   }
   const ground = colour(bg);
-  assert.match(ground, /^#[0-9a-f]{6}$/i, `the band is one solid colour (${ground})`);
+  assert.match(ground, /^#[0-9a-f]{6}$/i, `the panel is one solid colour (${ground})`);
   const gold = prop([root], "--gold");
-  assert.ok(contrast(gold, ground) >= 4.5, `the gold price on the band: ${contrast(gold, ground).toFixed(2)} (4.5 needed)`);
-  assert.ok(contrast("#ffffff", ground) >= 7, `the white title on the band: ${contrast("#ffffff", ground).toFixed(2)}`);
+  assert.ok(contrast(gold, ground) >= 4.5, `the gold price on the panel: ${contrast(gold, ground).toFixed(2)} (4.5 needed)`);
+  assert.ok(contrast("#ffffff", ground) >= 7, `the white title on the panel: ${contrast("#ffffff", ground).toFixed(2)}`);
 });
 
-test("the band reaches the card's edges: past its 10px padding, and inside the frame of a piece in the cart", () => {
+test("the panel reaches the card's edges: past its 10px padding, and 4px inside the glowing frame of a piece in the cart", () => {
   const px = (v) => Number.parseFloat(v);
   const pad = px(prop(rules(everyScreen(css), ".card"), "padding"));
-  const band = (prop(rules(everyScreen(css), BAND), "margin") || "").split(/\s+/).map(px);
-  assert.deepEqual(band, [pad, -pad, -pad], `the band: margin ${pad}px -${pad}px -${pad}px`);
+  const band = (prop(rules(everyScreen(css), ".card-over"), "margin") || "").split(/\s+/).map(px);
+  assert.deepEqual(band, [pad, -pad, -pad], `the panel: margin ${pad}px -${pad}px -${pad}px`);
   const minePad = px(prop(rules(css, ".card.is-mine"), "padding"));
-  const mineInset = px(prop(rules(css, ".card.is-mine > .card-over"), "inset"));
-  const mine = (prop(rules(css, MINE_BAND), "margin") || "").split(/\s+/).map(px);
-  const side = mineInset - minePad;
-  assert.deepEqual(mine, [minePad, side, side], `in the cart: margin ${minePad}px ${side}px ${side}px, ${mineInset}px inside the frame as the words were`);
+  const mine = (prop(rules(css, ".card.is-mine > .card-over"), "margin") || "").split(/\s+/).map(px);
+  const side = 4 - minePad;
+  assert.deepEqual(mine, [minePad, side, side], `in the cart: margin ${minePad}px ${side}px ${side}px`);
 });
 
-// What must not change: the live shop's shade over a tall or a square piece (3026a27), so no art is
-// darker than it is today. This passes on 3026a27 too, on purpose.
-test("tall and square pieces keep the live shop's shade, exactly: half the card on a computer's hover, 55% on a phone", () => {
-  const top = rules(everyScreen(css), ".card-over");
-  assert.equal(prop(top, "background"), "linear-gradient(to top,rgba(10,8,6,.86) 0%,rgba(10,8,6,.62) 20%,rgba(10,8,6,.3) 34%,transparent 50%)");
-  assert.equal(prop(top, "position"), "absolute");
-  assert.equal(prop(top, "inset"), "0");
-  assert.equal(prop(top, "opacity"), "0", "hidden at rest on a computer");
-  assert.equal(prop(rules(css, ".card:hover .card-over"), "opacity"), "1");
-  const phone = rules(css, ".card-over").filter(b => /background:/.test(b) && !top.includes(b));
-  assert.deepEqual(phone.map(b => prop([b], "background")), ["linear-gradient(to top,rgba(10,8,6,.86) 0%,rgba(10,8,6,.62) 22%,rgba(10,8,6,.3) 38%,transparent 55%)"]);
-  assert.match(read("src/pages/CollectionsPage.jsx"), /background:"linear-gradient\(to top,rgba\(10,8,6,\.75\) 0%,transparent 60%\)"/, "Collections keeps its own lighter shade");
+// The owner, 2026-12-09: "This / not on top of the picture looks better than ... That on top of the
+// picture". Nothing may lay the words or a shade over the art again, on any screen: this fails on the
+// shop before (5b693f6), where a tall or square piece wore a dark fade under its words.
+test("nothing lies over the art: no card's words sit on the picture, wait for a hover, or bring a shade, at any screen size", () => {
+  const over = rules(css, ".card-over");
+  assert.ok(over.length >= 2, "the panel's rules are found (every screen, and the phone's)");
+  for (const body of over) {
+    assert.doesNotMatch(body, /position:\s*absolute/, `a card's words laid over the picture: ${body}`);
+    assert.doesNotMatch(body, /gradient\(/, `a shade over the picture: ${body}`);
+    assert.doesNotMatch(body, /opacity:\s*0(?![.\d])/, `words hidden until a hover: ${body}`);
+  }
+  assert.deepEqual(rules(css, ".card:hover .card-over"), [], "no hover rule for the words");
+  assert.doesNotMatch(css, /data-shape="wide"/, "no wide-only rule: every card is the same card");
 });
 
-test("every shop card puts its picture straight inside the card, so the card can see the picture's shape", () => {
-  for (const page of ["CatalogPage", "NewCollectionsPage", "SpecialsPage", "SoldPage", "CartPage", "CollectionsPage"]) {
+test("every shop card puts its picture straight inside the card, so the picture sits above the panel", () => {
+  for (const page of PAGES) {
     const code = read(`src/pages/${page}.jsx`);
     // From each card's class, the next element written: its picture (a conditional "{preview ? " may stand before it).
     const cards = [...code.matchAll(/className=(?:"card"|\{`card(?:\$\{[^`]*\})?`\})/g)].map(m => (code.slice(m.index + m[0].length).match(/<([A-Za-z]\w*)/) || [])[1]);
