@@ -1781,6 +1781,11 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .checkout-wall-total-off { text-align:center; }
 .checkout-steps { padding:28px 20px 36px;border-top:1px solid var(--line); }
 .checkout-eyebrow { font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:#8a6a20;margin:0 0 6px; }
+/* The step's heading keeps the ✕'s corner free (2026-12-10): on a phone the ✕ stays at the top right of the screen
+   while the step scrolls under it, and beside the art the heading ran to the column's edge, so the ✕ sat over
+   "STEP 2". 52px on its right: the ✕ (44px, 10px from the edge) and a breath beside it, at every width
+   (tests/looks.test.js measures it against the ✕'s own rules). */
+.checkout-gallery .checkout-eyebrow { padding-right:52px; }
 .checkout-gallery .checkout-q { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:400;line-height:1.15;color:var(--ink);margin:0 0 22px;text-wrap:balance; }
 .checkout-back { display:inline-flex;align-items:center;min-height:44px;margin:-8px 0 4px;padding:0;background:none;border:0;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--quiet); }
 .checkout-back:hover { color:var(--ink); }

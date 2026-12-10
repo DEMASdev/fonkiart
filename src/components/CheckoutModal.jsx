@@ -739,8 +739,10 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
 
           {step === 2 && (
             <>
-              <button type="button" className="tap checkout-back" onClick={backToDetails}>← Back</button>
-              <h2 className="checkout-q">How would you like to pay?</h2>
+              {/* The piece has just found its collector: only the line and "Explore the collection" stay, never a
+                  question about paying (2026-12-10). */}
+              {!foundLine && <button type="button" className="tap checkout-back" onClick={backToDetails}>← Back</button>}
+              {!foundLine && <h2 className="checkout-q">How would you like to pay?</h2>}
               {refused && <p className="pay-calm" role="status">{refused}</p>}
               {foundLine ? <button type="button" className="confirm-btn checkout-go checkout-explore" onClick={explore}>Explore the collection →</button> : <>
                 <PayRows rows={rows} value={method} onChoose={(id) => { stopLooking(); setMethod(id); if (isStripe(id)) stripeJsReady(); }} />

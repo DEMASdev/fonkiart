@@ -1,10 +1,23 @@
-/* The V1 · V2 · V3 switcher (src/looks/LookSwitcher.jsx): a small white card on a gold hairline in the lower left
-   corner, above the phone's bottom bar. The look you are in: ink words on the gold (5.97:1). 16px words. */
-.look-switcher { position:fixed;left:max(16px, env(safe-area-inset-left, 0px));bottom:calc(16px + env(safe-area-inset-bottom, 0px));z-index:390;
-  display:flex;gap:4px;padding:4px;background:#fff;border:1px solid var(--border);box-shadow:0 6px 20px rgba(28,26,24,.10); }
-.look-switcher-btn { min-width:48px;min-height:44px;padding:8px 12px;background:#fff;border:1px solid transparent;cursor:pointer;
-  font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.08em;color:var(--ink); }
-.look-switcher-btn:hover:not(:disabled) { background:var(--sidebar-bg);color:var(--ink); }
-.look-switcher-btn.active { background:var(--gold);color:var(--ink);border-color:var(--gold); }
+/* The V1 · V2 · V3 switcher (src/looks/LookSwitcher.jsx): one quiet line at the top of the page, under the header,
+   between two fine gold lines. It sits in the page, never over it, so it never covers a piece. "Choose your look" in
+   the deep gold (5.0:1), the looks in ink; the look you are in: ink on the gold (5.97:1). 16px words, 44px to a
+   finger. One line on a 390px phone. */
+.look-switcher { display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 18px;padding:8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+  background:#fff;border-top:1px solid var(--border);border-bottom:1px solid var(--border); }
+.look-switcher-label { margin:0;font-family:'DM Sans',sans-serif;font-size:16px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#8a6a20;white-space:nowrap; }
+.look-switcher-looks { display:flex;align-items:center;gap:6px; }
+.look-switcher-dot { font-size:18px;line-height:1;color:var(--gold); }
+.look-switcher-btn { min-width:48px;min-height:44px;padding:8px 12px;background:#fff;border:1px solid transparent;border-radius:0;cursor:pointer;
+  font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.1em;color:var(--ink);transition:background .2s,border-color .2s; }
+.look-switcher-btn:hover:not(:disabled):not(.active) { background:#fff;border-color:var(--gold); }
+.look-switcher-btn.active { background:var(--gold);color:var(--ink);border-color:var(--gold);cursor:default; }
 .look-switcher-btn:disabled { color:var(--muted);cursor:not-allowed; }
-@media (max-width:900px) { .look-switcher { bottom:calc(76px + env(safe-area-inset-bottom, 0px)); } }
+.look-switcher-btn:focus-visible { outline:2px solid var(--ink);outline-offset:2px; }
+.look-switcher-vote:empty { display:none; }
+@media (max-width:480px) {
+  .look-switcher { gap:6px 10px; }
+  .look-switcher-label { letter-spacing:.06em; }
+  .look-switcher-looks { gap:2px; }
+  .look-switcher-btn { min-width:44px;padding:8px 10px; }
+}
+@media (prefers-reduced-motion:reduce) { .look-switcher-btn { transition:none; } }

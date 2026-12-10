@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Menu, Package, LogIn, KeyRound, ShoppingBag, MessageCircle, Receipt, Mail, Lock } from "lucide-react";
 
 import { supabase } from "./lib/supabase";
@@ -16,6 +16,9 @@ import { NAV_ITEMS, DEFAULT_CATEGORIES, DEFAULT_STATE } from "./constants";
 import { NEWS_ID } from "./lib/a11y";
 import { readPreview } from "./lib/seasons";
 import { LOOK_SWITCHER_ON, lookLoaded } from "./looks/looks";
+// The V1 · V2 · V3 switcher, shown while its flag is on. In the shop's first file, so its line is there with the page
+// and nothing moves when it arrives; it is small, and carries none of a look's own parts.
+import LookSwitcher from "./looks/LookSwitcher.jsx";
 
 import CookieBanner from "./components/CookieBanner";
 import Footer from "./components/Footer";
@@ -78,8 +81,6 @@ const ROOM_FROM = "fonkiart-room-from";
 const shop = shopSettings({ db: supabase, admin: adminDb, otherCategories: DEFAULT_CATEGORIES });
 // This page was opened by the sign-in link in an email (read before supabase-js takes it out).
 const BY_SIGN_IN_LINK = isSignInLink(window.location.hash);
-// The V1 · V2 · V3 switcher, loaded only while its flag is on (src/looks/looks.js).
-const LookSwitcher = lazy(() => import("./looks/LookSwitcher.jsx"));
 
 export default function App() {
   // The look this page is in (src/looks/looks.js): its own header and Home, or null for V1, the shop's own.
@@ -523,6 +524,8 @@ export default function App() {
         <MarqueeStrip settings={data.settings} setPage={goToPage} onCart={() => openCart(false)} />
 
         <main id="main" ref={main} tabIndex={-1}>
+        {/* The looks: a line at the top of the page, never over the art; not in the Cart (and its checkout), nor a page opened from an email. */}
+        {LOOK_SWITCHER_ON && page !== "cart" && !LINK_PAGES.has(page) && <LookSwitcher />}
         {page === "home"     && (look?.Home ? <look.Home setPage={goToPage} data={mergedData} onView={setDeepModal} /> : <HomePage setPage={goToPage} data={mergedData} />)}
         {page === "catalog"  && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory={pendingCategory} key={pendingCategory || "all"} pageName="catalog" onContact={() => goToPage("contact")} />}
         {page === "artprints" && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory="Art Prints" key="artprints" pageName="artprints" onContact={() => goToPage("contact")} />}
@@ -568,7 +571,6 @@ export default function App() {
         {joy && <CartJoy key={joy.n} item={joy.item} onDone={() => setJoy(null)} />}
         {/* The season falling across the shop (src/lib/seasons.js): never over a piece's window, the cart or a payment. */}
         <SeasonalLayer page={page} cartOpen={cartOpen} />
-        {LOOK_SWITCHER_ON && <Suspense fallback={null}><LookSwitcher /></Suspense>}
       </div>
     </div>
   );

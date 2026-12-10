@@ -1,0 +1,190 @@
+/* ── THE THIRD LOOK, V3 (Andy, 2026-11-01: "create a V3 based on [a painter's gallery site], but a more sharp clean
+   version 1/3 of the huge size pictures they used in that site and same colors we have but more gold lines here and
+   there") ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Ported from v3-catchup (61ff845) onto today's shop. Loaded only for V3 (src/looks/looks.js), and every rule here is
+   written for <html data-look="v3"> alone, so it can never touch V1 or V2 (tests/looks.test.js holds that).
+   Her layout: a boxed name in the middle with the rooms underneath, then picture-and-words blocks down the page. The
+   pictures stay at about a third of the page inside thin gold frames, headings are spaced capitals, gold hairlines
+   mark off each block. Where V3's first copy met today's rules, today's rules won:
+   - every word reads on the white: words in the deep gold #8a6a20 (5.0:1), never the bright gold (2.9:1), which stays
+     for lines; the gold buttons carry ink words (6.0:1), not white (2.9:1); the latest works' quiet titles in the
+     shop's muted plum (4.7:1), not the pale lilac (2.3:1);
+   - no black fills (a button under the pointer turns the shop's pink, never ink), no cream or sand, nothing under
+     16px, and the art is never cut or zoomed (contain, everywhere);
+   - the name reads "IslaMorada";
+   - the shop itself keeps today's cards, the phone's front room and the tiles inside a collection exactly as they are:
+     V3 gives the shop's cards its fine gold line and spaced capitals on a computer (901px and wider) only. */
+
+/* V3's bar is taller: the name in its double gold box over the rooms (113px), one row on a tablet (72px) and a phone
+   (64px). Everything that sits under the shop's bars (the page, the checkout's art and steps, the way back) follows
+   --topbar, so it all moves down with it. */
+html[data-look="v3"] { --v3-line:#e8c97a;--v3-soft:#fcf4f8;--v3-text:#4a4540;--topbar:113px; }
+@media (max-width:1100px) { html[data-look="v3"] { --topbar:72px; } }
+@media (max-width:900px) { html[data-look="v3"] { --topbar:64px; } }
+
+/* The pink strip, with a gold line under it */
+html[data-look="v3"] .marquee-wrap { border-bottom:1px solid var(--gold); }
+
+/* Header: the menu button on the left, the boxed name in the middle, the cart and the account on the right, the rooms
+   below. The menu button stays at every width: every room, Track My Order and Request Access are in the menu. */
+html[data-look="v3"] .topbar { display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:72px 40px;align-items:center;
+  height:var(--topbar);padding:0 max(32px, env(safe-area-inset-right, 0px)) 0 max(32px, env(safe-area-inset-left, 0px));background:#fff;backdrop-filter:none;border-bottom:1px solid var(--gold); }
+html[data-look="v3"] .v3-bar-side { display:flex;align-items:center;min-width:0; }
+html[data-look="v3"] .topbar-right { justify-self:end; }
+html[data-look="v3"] .v3-logo { justify-self:center;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;
+  border:1px solid var(--gold);outline:1px solid var(--gold);outline-offset:3px;padding:8px 22px 7px;color:var(--ink); }
+html[data-look="v3"] .v3-logo:focus-visible { outline:2px solid var(--ink); }
+html[data-look="v3"] .v3-logo-name { font-family:'Cormorant Garamond',serif;font-size:25px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;line-height:1;margin-right:-.22em; }
+html[data-look="v3"] .v3-logo-sub { font-family:'Cormorant Garamond',serif;font-style:italic;font-size:17px;letter-spacing:.04em;color:#8a6a20;line-height:1; }
+html[data-look="v3"] .v3-nav { grid-column:1 / -1;align-self:stretch;display:flex;align-items:center;justify-content:center;gap:28px;border-top:1px solid var(--v3-line); }
+html[data-look="v3"] .v3-nav-link { background:none;border:none;cursor:pointer;padding:6px 0;border-bottom:1px solid transparent;
+  font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);white-space:nowrap;transition:color .2s,border-color .2s; }
+html[data-look="v3"] .v3-nav-link:hover { color:#8a6a20; }
+html[data-look="v3"] .v3-nav-link.active { color:#8a6a20;border-bottom-color:var(--gold); }
+@media (max-width:1100px) { html[data-look="v3"] .topbar { grid-template-rows:1fr; } html[data-look="v3"] .v3-nav { display:none; } }
+
+/* Words and buttons: spaced capitals, square gold buttons with ink words */
+html[data-look="v3"] .v3-eyebrow { font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.2em;text-transform:uppercase;color:#8a6a20;margin-bottom:16px; }
+html[data-look="v3"] .v3-script { font-family:'Cormorant Garamond',serif;font-style:italic;font-size:21px;color:var(--muted);margin-bottom:6px; }
+html[data-look="v3"] .v3-h1 { font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(32px,3.3vw,46px);line-height:1.12;letter-spacing:.12em;text-transform:uppercase;color:var(--ink); }
+html[data-look="v3"] .v3-h2 { font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(28px,2.6vw,36px);line-height:1.15;letter-spacing:.14em;text-transform:uppercase;color:var(--ink); }
+html[data-look="v3"] .v3-rule { display:block;width:56px;height:1px;background:var(--gold);margin:20px 0; }
+html[data-look="v3"] .v3-sub { font-size:17px;line-height:1.75;color:var(--v3-text);max-width:420px;margin-bottom:26px; }
+html[data-look="v3"] .v3-btn { background:var(--gold);color:var(--ink);border:1px solid var(--gold);border-radius:0;padding:15px 34px;cursor:pointer;
+  font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;transition:background .2s,border-color .2s; }
+html[data-look="v3"] .v3-btn:hover { background:#df88b7;border-color:#df88b7;color:var(--ink); }
+html[data-look="v3"] .v3-btn-line { background:#fff;color:#8a6a20;border:1px solid var(--gold);border-radius:0;padding:15px 34px;cursor:pointer;
+  font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;transition:background .2s,color .2s; }
+html[data-look="v3"] .v3-btn-line:hover { background:var(--gold);color:var(--ink); }
+html[data-look="v3"] .v3-link { display:block;margin:18px auto 0;background:none;border:none;cursor:pointer;padding:0;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.08em;color:#8a6a20;font-weight:600; }
+html[data-look="v3"] .v3-link:hover { color:var(--ink); }
+html[data-look="v3"] .v3-center { text-align:center;margin-top:44px; }
+html[data-look="v3"] .v3-heading { display:flex;align-items:center;justify-content:center;gap:24px;margin:0 0 44px;text-align:center;
+  font-family:'Cormorant Garamond',serif;font-weight:400;font-size:clamp(26px,2.4vw,32px);letter-spacing:.16em;text-transform:uppercase;color:var(--ink); }
+html[data-look="v3"] .v3-heading::before, html[data-look="v3"] .v3-heading::after { content:"";flex:0 1 90px;height:1px;background:var(--gold); }
+
+/* Frames: a white mat inside one gold line, about a third of the page wide; the whole piece, never cut */
+html[data-look="v3"] .v3-frame { display:flex;align-items:center;justify-content:center;aspect-ratio:4/5;width:100%;max-width:340px;
+  background:#fff;border:1px solid var(--gold);padding:12px;cursor:pointer;transition:box-shadow .3s,transform .3s; }
+html[data-look="v3"] .v3-frame img { max-width:100%;max-height:100%;object-fit:contain;display:block; }
+html[data-look="v3"] .v3-frame:hover { box-shadow:0 14px 34px rgba(28,26,24,.10);transform:translateY(-2px); }
+/* Before the art arrives: the frame waits, empty and still, at its size, so nothing below it jumps. */
+html[data-look="v3"] .v3-frame.is-rest { cursor:default; }
+html[data-look="v3"] .v3-frame.is-rest:hover { box-shadow:none;transform:none; }
+
+/* Home: picture · words in a double gold box · picture */
+html[data-look="v3"] .v3-hero { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:44px;align-items:center;justify-items:center;
+  max-width:1200px;margin:0 auto;padding:56px 40px 60px; }
+html[data-look="v3"] .v3-hero-box { text-align:center;padding:44px 34px;border:1px solid var(--gold);outline:1px solid var(--v3-line);outline-offset:-8px; }
+html[data-look="v3"] .v3-hero-box .v3-rule { margin:22px auto; }
+html[data-look="v3"] .v3-hero-box .v3-sub { margin:0 auto 28px; }
+
+/* Home: the one-line promise between two gold lines */
+html[data-look="v3"] .v3-band { margin:0 max(16px, calc((100% - 1040px) / 2));padding:30px 24px;border-top:1px solid var(--gold);border-bottom:1px solid var(--gold);text-align:center; }
+html[data-look="v3"] .v3-band p { font-family:'Cormorant Garamond',serif;font-size:clamp(19px,1.9vw,24px);letter-spacing:.16em;text-transform:uppercase;color:var(--ink);line-height:1.5; }
+
+/* Home: blocks, each closed off by a fine gold line */
+html[data-look="v3"] :is(.v3-split, .v3-latest, .v3-shop) { max-width:1040px;margin:0 auto;padding:72px 40px;border-bottom:1px solid var(--v3-line); }
+html[data-look="v3"] .v3-split { display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:64px;align-items:center; }
+html[data-look="v3"] .v3-split.flip { grid-template-columns:minmax(0,1fr) minmax(0,2fr); }
+html[data-look="v3"] .v3-split.flip .v3-frame { order:-1; }
+html[data-look="v3"] .v3-split-text { justify-self:center;max-width:520px;width:100%; }
+html[data-look="v3"] :is(.v3-split, .v3-latest) .v3-frame { justify-self:center;max-width:320px; }
+
+/* Home: the latest works. Point at a title (or tap it) and its picture comes up */
+html[data-look="v3"] .v3-latest-body { display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:64px;align-items:center; }
+html[data-look="v3"] .v3-latest-list { display:flex;flex-direction:column;align-items:flex-start;justify-self:center;max-width:520px;width:100%; }
+html[data-look="v3"] .v3-latest-title { background:none;border:none;cursor:pointer;padding:6px 0;text-align:left;
+  font-family:'Cormorant Garamond',serif;font-size:clamp(22px,2.2vw,30px);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);transition:color .2s; }
+html[data-look="v3"] .v3-latest-title:hover, html[data-look="v3"] .v3-latest-title.active { color:var(--ink); }
+html[data-look="v3"] .v3-latest-meta { font-size:16px;color:var(--v3-text);margin-bottom:6px; }
+html[data-look="v3"] .v3-price { font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:600;letter-spacing:.02em;font-variant-numeric:lining-nums;color:#8a6a20;margin-bottom:24px; }
+html[data-look="v3"] .v3-price.is-ask { font-family:'DM Sans',sans-serif;font-size:17px;font-weight:400;letter-spacing:.06em; }
+
+/* Home: the shop's grid, four across, a gold line around the picture under the pointer */
+html[data-look="v3"] .v3-grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px 28px; }
+html[data-look="v3"] .v3-card { background:none;border:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;min-width:0; }
+html[data-look="v3"] .v3-card-img { display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1/1;background:#fff;border:1px solid var(--v3-line);padding:12px;transition:border-color .2s; }
+html[data-look="v3"] .v3-card-img img { max-width:100%;max-height:100%;object-fit:contain;display:block; }
+html[data-look="v3"] .v3-card:hover .v3-card-img { border-color:var(--gold); }
+html[data-look="v3"] .v3-card-title { margin-top:8px;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);line-height:1.5;overflow-wrap:anywhere; }
+html[data-look="v3"] .v3-card-price { font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;letter-spacing:.02em;font-variant-numeric:lining-nums;color:#8a6a20; }
+html[data-look="v3"] .v3-card-price.is-ask { font-family:'DM Sans',sans-serif;font-size:16px;font-weight:400;letter-spacing:.06em; }
+/* A phone has no hover: a tap must not leave a frame lifted; and Reduce Motion lifts nothing. */
+@media (hover:none) { html[data-look="v3"] .v3-frame:hover { transform:none;box-shadow:none; } }
+@media (prefers-reduced-motion:reduce) { html[data-look="v3"] :is(.v3-frame, .v3-card-img) { transition:none; } }
+
+/* The Collectors Club: her pale sign-up box, in our pink, inside a double gold line */
+html[data-look="v3"] .collectors-section { width:calc(100% - 32px);max-width:1040px;margin:72px auto 0;background:var(--v3-soft);border:1px solid var(--gold);
+  box-shadow:inset 0 0 0 6px var(--v3-soft), inset 0 0 0 7px var(--v3-line);padding:48px 56px;gap:44px; }
+html[data-look="v3"] .collectors-badge { font-size:clamp(26px,2.6vw,36px);font-weight:400;letter-spacing:.16em;text-transform:uppercase;color:var(--ink); }
+html[data-look="v3"] .collectors-title { font-size:20px;opacity:1;color:var(--v3-text); }
+html[data-look="v3"] .collectors-sub { opacity:1;color:var(--v3-text);font-size:17px; }
+html[data-look="v3"] .collectors-input { border:1px solid var(--v3-line);border-radius:0;padding:13px 14px;font-size:16px; }
+html[data-look="v3"] .collectors-input:focus { border-color:var(--gold); }
+html[data-look="v3"] .collectors-submit { background:var(--gold);color:var(--ink);border-radius:0;font-size:16px;font-weight:600;letter-spacing:.14em;padding:14px 22px; }
+html[data-look="v3"] .collectors-submit:hover { background:#df88b7;color:var(--ink); }
+
+/* Inner pages: the title in spaced capitals over a thin gold line */
+html[data-look="v3"] .page-hero { text-align:center;padding:56px 32px 46px;border-bottom:1px solid var(--gold); }
+html[data-look="v3"] .page-hero-eyebrow { font-size:16px;letter-spacing:.2em; }
+html[data-look="v3"] .page-hero-title { font-weight:400;font-size:clamp(32px,3.4vw,46px);letter-spacing:.14em;text-transform:uppercase; }
+html[data-look="v3"] .page-hero-sub { margin:16px auto 0;font-size:17px;color:var(--v3-text);max-width:560px; }
+
+/* The shop on a computer: the cards on a fine gold line, still under the pointer (the frame turns gold instead of the
+   card lifting), the words centred in spaced capitals, the price in the deep gold. The phone keeps today's front room
+   and tiles; a Collectors piece keeps its own glow. */
+html[data-look="v3"] .cats { border-bottom-color:var(--v3-line); }
+html[data-look="v3"] .cat-tab.active { color:#8a6a20;border-bottom-color:var(--gold); }
+@media (min-width:901px) {
+  html[data-look="v3"] .cats { justify-content:center; }
+  html[data-look="v3"] .cat-tab { letter-spacing:.14em;padding:18px; }
+  html[data-look="v3"] .gallery-grid { gap:40px 28px; }
+  html[data-look="v3"] .gallery-grid > .card:not(.is-mine) { border:1px solid var(--v3-line);box-shadow:none; }
+  html[data-look="v3"] .gallery-grid > .card:not(.is-mine):hover { box-shadow:none;transform:none;border-color:var(--gold); }
+  html[data-look="v3"] .gallery-grid > .card > .card-over { align-items:center;text-align:center;border-top-color:var(--v3-line); }
+  html[data-look="v3"] .gallery-grid > .card .card-title { font-family:'DM Sans',sans-serif;font-size:16px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;line-height:1.5; }
+  html[data-look="v3"] .gallery-grid > .card .card-price { font-size:22px; }
+  html[data-look="v3"] .gallery-grid > .card .card-btn { background:#fff;color:#8a6a20;border:1px solid var(--gold);border-radius:0;font-weight:600; }
+  html[data-look="v3"] .gallery-grid > .card .card-btn:hover { background:var(--gold);color:var(--ink); }
+  html[data-look="v3"] .gallery-grid > .card .card-btn.is-checkout { background:var(--gold);color:var(--ink); }
+  html[data-look="v3"] .gallery-grid > .card .card-btn.is-checkout:hover { background:#df88b7;border-color:#df88b7;color:var(--ink); }
+}
+
+/* The Cart: the same spaced capitals as every other heading here, figures as tall as the capitals, and the gold lines
+   either side of "You May Also Like" */
+html[data-look="v3"] .cart-page-title { font-weight:400;letter-spacing:.14em;text-transform:uppercase;font-variant-numeric:lining-nums; }
+html[data-look="v3"] .cart-suggestions-title { display:flex;align-items:center;justify-content:center;gap:24px;font-size:clamp(26px,2.4vw,32px);font-weight:400;letter-spacing:.16em;text-transform:uppercase; }
+html[data-look="v3"] .cart-suggestions-title::before, html[data-look="v3"] .cart-suggestions-title::after { content:"";flex:0 1 90px;height:1px;background:var(--gold); }
+
+/* The footer: a gold line above it */
+html[data-look="v3"] .footer { border-top:1px solid var(--gold);padding:36px 48px;margin-top:72px; }
+html[data-look="v3"] .footer-logo { letter-spacing:.22em; }
+
+/* Phones and small tablets: one column, the picture on top */
+@media (max-width:900px) {
+  html[data-look="v3"] .topbar { padding:0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px)); }
+  html[data-look="v3"] .v3-logo { padding:6px 12px 5px;outline-offset:2px; }
+  html[data-look="v3"] .v3-logo-name { font-size:19px;letter-spacing:.18em;margin-right:-.18em; }
+  html[data-look="v3"] .v3-logo-sub { display:none; }
+  html[data-look="v3"] .v3-hero { grid-template-columns:1fr 1fr;gap:16px;padding:28px 16px 40px; }
+  html[data-look="v3"] .v3-hero-box { grid-column:1 / -1;order:-1;padding:32px 20px; }
+  html[data-look="v3"] .v3-hero .v3-frame { max-width:none; }
+  html[data-look="v3"] .v3-band { padding:24px 12px; }
+  html[data-look="v3"] :is(.v3-split, .v3-split.flip, .v3-latest-body) { grid-template-columns:1fr;gap:28px; }
+  html[data-look="v3"] :is(.v3-split, .v3-latest, .v3-shop) { padding:48px 16px; }
+  html[data-look="v3"] :is(.v3-split, .v3-latest-list) { text-align:center; }
+  html[data-look="v3"] :is(.v3-split, .v3-latest) .v3-frame { order:-1;max-width:240px; }
+  html[data-look="v3"] .v3-latest-list { align-items:center; }
+  html[data-look="v3"] .v3-latest-title { text-align:center; }
+  html[data-look="v3"] :is(.v3-split, .v3-latest) .v3-rule { margin:18px auto; }
+  html[data-look="v3"] .v3-sub { margin-left:auto;margin-right:auto; }
+  html[data-look="v3"] .v3-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px; }
+  html[data-look="v3"] .v3-heading { gap:14px;margin-bottom:28px; }
+  html[data-look="v3"] .v3-heading::before, html[data-look="v3"] .v3-heading::after { flex-basis:32px; }
+  html[data-look="v3"] .cart-suggestions-title { gap:14px; }
+  html[data-look="v3"] .cart-suggestions-title::before, html[data-look="v3"] .cart-suggestions-title::after { flex-basis:32px; }
+  html[data-look="v3"] .collectors-section { grid-template-columns:1fr;padding:36px 24px;margin-top:48px; }
+  html[data-look="v3"] .page-hero { padding:36px 16px 30px; }
+  html[data-look="v3"] .footer { padding:28px 16px;margin-top:48px; }
+}

@@ -12,9 +12,9 @@ export const DEFAULT_LOOK = "v1";
 // Where this browser keeps the look it chose. index.html reads the same key, by name.
 export const LOOK_KEY = "fonkiart-look";
 
-// THE FLAG. The V1 · V2 · V3 switcher shows on the site only while this is true. It stays false until V3 exists;
-// ?look=v2 opens V2 all the same.
-export const LOOK_SWITCHER_ON = false;
+// THE FLAG. The V1 · V2 · V3 switcher shows on the site only while this is true. On since V3 was built (2026-12-10);
+// ?look=v1|v2|v3 opens a look all the same.
+export const LOOK_SWITCHER_ON = true;
 
 // The look the page opened in.
 export function lookNow() {
@@ -23,8 +23,8 @@ export function lookNow() {
 }
 
 // A look's own parts ({ Header, Home }, and its sheet), loaded only for that look. V1 has none: it is the shop's own
-// pages. A look not built yet has none either, so it opens as V1.
-const PARTS = { v2: () => import("./v2.js") };
+// pages. A look not built has none either, so it opens as V1.
+const PARTS = { v2: () => import("./v2.js"), v3: () => import("./v3.js") };
 export const lookBuilt = (look) => look === DEFAULT_LOOK || Object.hasOwn(PARTS, look);
 
 // The parts of the look this page is in, once loaded (null: the shop's own header and Home, V1).

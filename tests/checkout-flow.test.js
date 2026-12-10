@@ -2664,16 +2664,19 @@ test("CART CHECK: sold while the buyer was filling it in: the second question ca
   assert.match(textOf(steps(root)), /Send via Venmo/, "control: for sale, it goes on");
 });
 
-test("FOUND ITS COLLECTOR: the line stays as it is, and no way to pay and no Continue show under it: one button, Explore the collection, opens the Shop at the piece's collection", async () => {
+test("FOUND ITS COLLECTOR: the line stays as it is, and no pay heading, no Back, no way to pay and no Continue show under it: one button, Explore the collection, opens the Shop at the piece's collection", async () => {
   const { FOUND_LINE } = await import("../src/lib/spokenFor.js");
   const { root, log } = await openCheckout([PRINT], {});
   await details(root);
   click(button(root, "Continue →")); await settle();
   assert.ok(payOptions(root).length > 0 && buttons(root).includes("Continue →"), "control: before it, the ways to pay and Continue");
+  assert.match(screen(root), /How would you like to pay\?/, "control: before it, the pay heading");
+  assert.ok(buttons(root).includes("← Back"), "control: before it, the way Back");
   server.world.check = { sold: [{ title: "Test Print Z", line: FOUND_LINE }] };
   await choose(root, "Zelle");
   assert.deepEqual(statuses(root), [FOUND_LINE], "the line, word for word");
-  assert.match(screen(root), /How would you like to pay\?/);
+  assert.doesNotMatch(screen(root), /How would you like to pay\?/, "no pay heading under the line (2026-12-10)");
+  assert.equal(buttons(root).includes("← Back"), false, "no Back: only the line and Explore the collection");
   assert.deepEqual(payOptions(root), [], "no way to pay");
   assert.equal(buttons(root).includes("Continue →"), false, "no Continue");
   assert.doesNotMatch(screen(root), /Send via Zelle|I've Sent the Payment/);
