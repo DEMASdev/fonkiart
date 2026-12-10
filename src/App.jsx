@@ -18,6 +18,7 @@ import { readPreview } from "./lib/seasons";
 import CookieBanner from "./components/CookieBanner";
 import Footer from "./components/Footer";
 import MarqueeStrip from "./components/MarqueeStrip";
+import WelcomeSplash from "./components/WelcomeSplash";
 import SocialIcons from "./components/SocialIcons";
 import FloatingCart from "./components/FloatingCart";
 import CartJoy from "./components/CartJoy";
@@ -178,6 +179,8 @@ export default function App() {
     setLoginModal(true);
   };
   const [collectorsClient, setCollectorsClient] = useState(() => keptJson("fonkiart-collectors-client", null));
+  // A tap on the welcome in the ticker (src/components/WelcomeSplash.jsx): their own room.
+  const openWelcomed = (to) => { if (to === "collectors-room") setRoomFrom(""); setPage(to); };
 
   // The moment a piece goes in (CartJoy): only for a tap that adds it, never for a cart that comes back.
   const [joy, setJoy] = useState(null);
@@ -481,6 +484,8 @@ export default function App() {
           onDone={() => { setResetLink(null); setLoginModal(true); }} />}
         {loginModal && <BuyerAuthModal initialEmail={loginNotice?.email} notice={loginNotice?.text} onClose={() => { setLoginModal(false); setLoginNotice(null); }}onAdminLogin={() => { setAdminAuthed(true); setPage("admin"); setLoginModal(false); setSidebarOpen(false); }} onClientLogin={(client) => { setCollectorsClient(client); setPage("collectors"); setLoginModal(false); setSidebarOpen(false); }} />}
         <CookieBanner onPrivacy={() => goToPage("privacy")} />
+        {/* The welcome in the ticker: just before the strip, which it pauses while it shows (src/welcome.css). */}
+        <WelcomeSplash user={user} client={collectorsClient} page={page} cartOpen={cartOpen} onOpen={openWelcomed} />
         <MarqueeStrip settings={data.settings} setPage={goToPage} onCart={() => openCart(false)} />
 
         <main id="main" ref={main} tabIndex={-1}>
