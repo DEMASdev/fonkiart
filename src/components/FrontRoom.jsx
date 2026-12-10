@@ -11,12 +11,19 @@ import { FOUR, PAUSE_MS, STAGGER_MS, TURN_MS, frontWall, setAt, step, swipeOf, t
 // leads its wall; a collection of more than four turns its pieces through the wall, a set every 4.5 s, each tile
 // cross-fading a moment after the one before it (the owner, 2026-12-10: "A slide show of 4 , if there's more they
 // switch classy tech but nice and useful"). Which pieces, in which order: src/lib/frontWall.js. The look:
-// src/shopGrid.css. A computer, a single collection and a search keep the shop's full cards (CatalogPage.jsx).
+// src/shopGrid.css. A computer and a search keep the shop's full cards (CatalogPage.jsx).
 //
 // Light on a phone: a wall turns only while it is on the screen, the page is in front and nobody is touching it or
 // moving through it with the keyboard; one timer per wall, nothing at all for a phone that asks for less motion
 // (there the dots and a swipe still move it). Each tile's next picture is loaded, unseen, a whole turn ahead, so it
-// fades in over the one before: never a blank tile, never a jump.
+// fades in over the one before: never a blank tile, never a jump. Its words never overlap: the old title and price
+// fade out over the first half of the cross-fade, the new ones in over the second (src/shopGrid.css).
+//
+// Back to the front room (src/lib/shopBack.js): each wall opens on the set it was showing (turned, by the wall's key),
+// and says which it shows (onTurn).
+//
+// Inside one collection on a phone (FrontShelf, below), its pieces hang as the same tiles, two across, every one of
+// them in view and nothing turning (the owner, 2026-12-10: "B · walls of four"); the shop's pager keeps its twelve.
 
 const calmNow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hiddenNow = () => typeof document !== "undefined" && !!document.hidden;
@@ -30,7 +37,7 @@ const said = (item) => {
 };
 const idOf = (t) => (t ? `${t.item.id}|${t.src}` : "");
 
-export default function FrontRoom({ walls, categories, items, mine, onOpen, onEnter }) {
+export default function FrontRoom({ walls, categories, items, mine, onOpen, onEnter, turned, onTurn }) {
   // Aliana's covers, read once per visit and shared with the Collections page (src/lib/collectionCovers.js).
   const [covers, setCovers] = useState(knownCovers);
   useEffect(() => {
@@ -52,15 +59,17 @@ export default function FrontRoom({ walls, categories, items, mine, onOpen, onEn
   return (walls || []).map((wall, w) => {
     const tab = tabOf(wall, categories);
     const cover = tab && covers ? coverFor(shown, tab, covers) : null;
-    return <Wall key={`${wall.key}-${w}`} at={w} wall={wall} tab={tab} cover={cover} calm={calm} awake={!hidden} mine={mine} onOpen={onOpen} onEnter={onEnter} />;
+    return <Wall key={`${wall.key}-${w}`} at={w} wall={wall} tab={tab} cover={cover} calm={calm} awake={!hidden} mine={mine} onOpen={onOpen} onEnter={onEnter}
+      first={turned?.[wall.key] || 0} onTurn={onTurn} />;
   });
 }
 
-function Wall({ at, wall, tab, cover, calm, awake, mine, onOpen, onEnter }) {
+function Wall({ at, wall, tab, cover, calm, awake, mine, onOpen, onEnter, first, onTurn }) {
   const plan = frontWall(wall.items, cover);
   const turns = plan.sets > 1;
-  const [k, setK] = useState(0);
+  const [k, setK] = useState(first || 0);
   const now = step(k, 0, plan.sets);
+  useEffect(() => { onTurn?.(wall.key, now); }, [onTurn, wall.key, now]);
   // On the screen. A browser with no IntersectionObserver cannot say, so its walls count as seen.
   const [seen, setSeen] = useState(() => typeof IntersectionObserver !== "function");
   const [held, setHeld] = useState(0);       // when a touch last held it
@@ -128,6 +137,20 @@ function Wall({ at, wall, tab, cover, calm, awake, mine, onOpen, onEnter }) {
   );
 }
 
+// One collection on a phone: each of its pieces on this page as the front room's tile, two across, still. A tap opens
+// the piece, as on the wall. No timer, no dots, no SHOP button: the piece's own window has its button.
+export function FrontShelf({ items, mine, onOpen }) {
+  return (
+    <div className="front-grid front-shelf">
+      {(items || []).map((item) => (
+        <div key={item.id} className="front-slot" {...keyPress(() => onOpen(item))} aria-label={said(item)} onClick={() => onOpen(item)}>
+          <Tile t={{ item, src: item.image }} role="base" mine={!!mine?.(item)} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // One tile of the wall. show: the piece it shows now ({ item, src }); ahead: the one it will show next, loaded unseen
 // beneath it. A new piece fades in over the one before once its picture is in; a tap opens the piece on top: the one
 // before until the new one begins to appear, then the new one.
@@ -147,7 +170,7 @@ function Slot({ show, ahead, delay, mine, onOpen }) {
   return (
     <div className="front-slot" {...keyPress(() => onOpen(top.item))} aria-label={said(top.item)} onClick={() => onOpen(top.item)}>
       {next && layer(next, "next")}
-      {layer(base, "base")}
+      {layer(base, fading ? "out" : "base")}
       {entering && layer(entering, fading ? "in" : "next")}
     </div>
   );
@@ -160,8 +183,9 @@ function Tile({ t, role, delay, mine, onLoad, onStart, onDone }) {
   // Only the tile's own fade, never a twinkle of its stars bubbling up.
   const own = (fn) => (fn ? (e) => { if (e.target === e.currentTarget && e.animationName === "frontTileIn") fn(); } : undefined);
   return (
-    <div className={`card front-tile${mine ? " is-mine" : ""}${role === "in" ? " is-entering" : role === "next" ? " is-waiting" : ""}`}
-      style={role === "in" ? { animationDelay: `${delay}ms` } : undefined} aria-hidden="true" onAnimationStart={own(onStart)} onAnimationEnd={own(onDone)}>
+    <div className={`card front-tile${mine ? " is-mine" : ""}${role === "in" ? " is-entering" : role === "out" ? " is-leaving" : role === "next" ? " is-waiting" : ""}`}
+      style={role === "in" ? { animationDelay: `${delay}ms`, "--front-delay": `${delay}ms` } : role === "out" ? { "--front-delay": `${delay}ms` } : undefined}
+      aria-hidden="true" onAnimationStart={own(onStart)} onAnimationEnd={own(onDone)}>
       <div className="front-tile-frame"><Pic src={src} w={640} alt={item.title} loading="lazy" onLoad={onLoad} /></div>
       {mine && <Stars count={5} edge />}
       {item.isChildren && <div className="card-children" role="img" aria-label="Children Benefit">❤️</div>}

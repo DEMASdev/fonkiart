@@ -8,7 +8,7 @@
 .pins-row { display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:14px;row-gap:10px;align-items:center;padding:14px 12px;border-bottom:1px solid var(--border);border-left:3px solid transparent; }
 .pins-row:last-child { border-bottom:0; }
 .pins-row.is-pinned { border-left-color:#df88b7; }
-.pins-n { font-family:'Cormorant Garamond',serif;font-size:26px;line-height:1;color:#b8923f;text-align:center; }
+.pins-n { font-family:'Cormorant Garamond',serif;font-size:26px;line-height:1;color:#8a6a20;text-align:center; }
 .pins-info { min-width:0;display:flex;flex-direction:column;gap:2px; }
 .pins-name { font-family:'Cormorant Garamond',serif;font-size:22px;line-height:1.2;color:#1c1a18;overflow-wrap:anywhere; }
 .pins-tag { font-size:16px;line-height:1.45;color:#1c1a18;font-weight:600; }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
 import ArtworkModal from "../components/ArtworkModal";
 import PriceInquiryModal from "../components/PriceInquiryModal";
@@ -9,7 +9,8 @@ import { keyPress } from "../lib/a11y";
 import EmptyShelf from "../components/EmptyShelf";
 import { sellPrice, saleOf } from "../lib/salePrice";
 import { byCollection, collectionWalls } from "../lib/byCollection";
-import FrontRoom from "../components/FrontRoom";
+import FrontRoom, { FrontShelf } from "../components/FrontRoom";
+import { ALL, catOf, landed, opening, pick } from "../lib/shopBack";
 import "../shopGrid.css";
 
 // An empty collection speaks to buyers, never to Aliana (EmptyShelf.jsx). Art Prints: the shop sells prints
@@ -39,8 +40,44 @@ function usePhone() {
   return phone;
 }
 
-export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, initialCategory, onContact }) {
-  const [cat, setCat] = useState(initialCategory || "All");
+// Back to the spot the buyer left the shop's All view at (src/lib/shopBack.js). The spot is the first of the shop's
+// titles, tiles or cards still on the screen, and how far down the screen it stood; failing that, how far down the
+// page. Pictures still arriving can move it at first, so it is taken again each frame for a moment, unless the
+// buyer moves first.
+const MARKS = ".gallery .wall-title, .gallery .front-slot, .gallery .gallery-grid > .card";
+function markOf(root) {
+  const all = root?.querySelectorAll ? [...root.querySelectorAll(MARKS)] : [];
+  const mark = all.findIndex((el) => el.getBoundingClientRect().bottom > 0);
+  return mark < 0 ? {} : { mark, off: Math.round(all[mark].getBoundingClientRect().top) };
+}
+function returnTo(root, at) {
+  if (typeof window === "undefined" || typeof window.scrollTo !== "function") return undefined;
+  const to = () => {
+    const el = root?.querySelectorAll && at.mark != null ? root.querySelectorAll(MARKS)[at.mark] : null;
+    return el ? (window.scrollY || 0) + el.getBoundingClientRect().top - at.off : at.y || 0;
+  };
+  const go = () => { const y = to(); if (Math.abs((window.scrollY || 0) - y) > 1) window.scrollTo(0, y); };
+  go();
+  if (typeof window.requestAnimationFrame !== "function") return undefined;
+  const MOVES = ["wheel", "touchstart", "keydown", "mousedown"];
+  let live = true;
+  const t0 = Date.now();
+  const stop = () => { live = false; MOVES.forEach((m) => window.removeEventListener?.(m, stop)); };
+  MOVES.forEach((m) => window.addEventListener?.(m, stop, { passive: true }));
+  const tick = () => { if (!live) return; if (Date.now() - t0 > 1500) { stop(); return; } go(); window.requestAnimationFrame(tick); };
+  window.requestAnimationFrame(tick);
+  return stop;
+}
+
+// The shop pages open now ({ catalog: 1 }): a page that opens while its own is still open is the same page opened
+// again by a link to it (the menu's "Shop" from inside a collection), never Back or a reload onto one of its entries.
+const openNow = {};
+
+export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, initialCategory, pageName: here, onContact }) {
+  // The entry the browser is on as the shop opens: Back or a reload onto one of the shop's own shows its collection.
+  const [again] = useState(() => !!here && (openNow[here] || 0) > 0);
+  const [start] = useState(() => (typeof window !== "undefined" && !again ? window.history?.state ?? null : null));
+  const [cat, setCat] = useState(() => catOf(start, here) || initialCategory || ALL);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("default");
   const [page, setPage] = useState(1);
@@ -69,13 +106,63 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
   const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   const handleCat = (c) => { setCat(c); setPage(1); };
+  // The shop's own Back (src/lib/shopBack.js): opening one collection from All adds one entry of its own, and Back
+  // comes off it, to All, at the spot the buyer left it, each wall on the set it was showing.
+  const shopTop = useRef(null);
+  const turned = useRef({});                           // the set each wall shows now
+  const [sets, setSets] = useState({});                // the set each wall starts on
+  const [back, setBack] = useState(null);              // All's spot, to come back to
+  const byTab = useRef(false);                         // "All" by its tab: All as the tab opens it, at the top
+  const onTurn = useCallback((key, k) => { turned.current[key] = k; }, []);
+  const choose = (to) => {
+    const h = typeof window !== "undefined" ? window.history : null;
+    const ask = pick(h?.state, here, cat, to, () => ({ y: Math.round(window.scrollY || 0), page, sets: { ...turned.current }, ...markOf(shopTop.current) }));
+    if (ask.back) { if (!byTab.current) { byTab.current = true; h.back(); } return; }
+    if (ask.replace) h.replaceState(ask.replace, "");
+    if (ask.push) h.pushState(ask.push, "");
+    if (to === ALL) setSets({});
+    handleCat(to);
+  };
+  useEffect(() => {
+    if (!here || typeof window === "undefined" || typeof window.addEventListener !== "function") return undefined;
+    const on = (e) => {
+      const to = landed(e.state, here, initialCategory || ALL);
+      if (!to) return;
+      const spot = byTab.current ? null : to.at;
+      byTab.current = false;
+      setSelected(null);
+      setSets(spot?.sets || {});
+      setPage(spot?.page || 1);
+      setCat(to.cat);
+      if (spot) setBack({ ...spot, n: Date.now() });
+    };
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, [here, initialCategory]);
+  useLayoutEffect(() => (back ? returnTo(shopTop.current, back) : undefined), [back]);
+  // As it opens: after a reload, what the shop had said in its entry is put back; opened again by a link, it opens
+  // as that link always has (src/lib/shopBack.js, opening()).
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!here) return undefined;
+    openNow[here] = (openNow[here] || 0) + 1;
+    const h = typeof window !== "undefined" ? window.history : null;
+    if (h && !opened.current) {
+      opened.current = true;
+      const ask = opening(start, h.state, here, initialCategory || ALL, again);
+      if (ask.back) { byTab.current = true; h.back(); }
+      else if (ask.replace) h.replaceState(ask.replace, "");
+    }
+    return () => { openNow[here] -= 1; };
+  }, [here, start, again, initialCategory]);
   // On a phone, "All" with no search is the front room: every collection a wall of four, in one scroll.
   const phone = usePhone();
   const front = phone && cat === "All" && !search.trim();
+  // Inside one collection on a phone, no search: its pieces as the front room's tiles, two across (FrontShelf).
+  const shelf = phone && cat !== "All" && !search.trim();
   // A wall's "See all" (or its name) opens the collection as its tab does, back at the top of the shop, the tab lit.
-  const shopTop = useRef(null);
   const [entered, setEntered] = useState(0);
-  const enter = (c) => { handleCat(c); setEntered((n) => n + 1); };
+  const enter = (c) => { choose(c); setEntered((n) => n + 1); };
   useEffect(() => {
     if (!entered) return;
     const smooth = calmNow() ? "auto" : "smooth";
@@ -93,7 +180,7 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
       <h1 className="sr-only">{initialCategory === "Art Prints" ? "Art Prints" : "Original Art"}</h1>
       <div className="cats">
         {tabs.map(c => (
-          <button key={c} className={`cat-tab${cat === c ? " active" : ""}`} aria-pressed={cat === c} onClick={() => handleCat(c)}>{c}</button>
+          <button key={c} className={`cat-tab${cat === c ? " active" : ""}`} aria-pressed={cat === c} onClick={() => choose(c)}>{c}</button>
         ))}
       </div>
       <div className="catalog-search-wrap">
@@ -115,13 +202,13 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
               </div>
             : <EmptyShelf {...(PRINTS.test(cat) ? PRINTS_EMPTY : COLLECTION_EMPTY)} onAction={onContact} />
           : front
-          ? <FrontRoom walls={collectionWalls(filtered, data.categories)} categories={data.categories} items={data.items} mine={mine} onOpen={setSelected} onEnter={enter} />
+          ? <FrontRoom walls={collectionWalls(filtered, data.categories)} categories={data.categories} items={data.items} mine={mine} onOpen={setSelected} onEnter={enter} turned={sets} onTurn={onTurn} />
           // One wall per collection on this page: its title once (a heading), then its pieces; the cards carry no
           // name of their own. A page that begins in the middle of a collection begins with its title again.
           : collectionWalls(paginated, data.categories).map((wall, w) => (
               <section key={`${wall.key}-${w}`} className="wall" aria-labelledby={wall.name ? `wall-${w}` : undefined}>
                 {wall.name && <h2 className="wall-title" id={`wall-${w}`}><span className="wall-plaque">{wall.name}</span></h2>}
-                <div className="gallery-grid">
+                {shelf ? <FrontShelf items={wall.items} mine={mine} onOpen={setSelected} /> : <div className="gallery-grid">
                   {wall.items.map(item => (
                     <div key={item.id} className={`card${mine(item) ? " is-mine" : ""}`} onClick={() => setSelected(item)}>
                       <Pic src={item.image} w={640} alt={item.title} loading="lazy" {...keyPress(() => setSelected(item))} aria-label={`View ${item.title}`} />
@@ -143,7 +230,7 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
                       </div>
                     </div>
                   ))}
-                </div>
+                </div>}
               </section>
             ))
         }

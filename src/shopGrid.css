@@ -1,8 +1,9 @@
 /* THE FRONT ROOM ON A PHONE (src/components/FrontRoom.jsx): in the shop's "All" view each collection is a little
    wall of four, two by two, with an invitation to step inside; a collection of more than four turns its pieces
    through the wall (the owner, 2026-12-10: "make thumbnails in the phone" and "A slide show of 4 , if there's more
-   they switch classy tech but nice and useful"). Only the phone ever draws these: a computer, a single collection
-   and a search keep the shop's full cards (src/index.css). Each tile is the card's white square under its gold
+   they switch classy tech but nice and useful"). Inside one collection the same tiles hang two across, still, every
+   piece in view ("B · walls of four", 2026-12-10). Only the phone ever draws these: a computer and a search keep the
+   shop's full cards (src/index.css). Each tile is the card's white square under its gold
    hairline, the whole painting contained and centred in it, never cropped; under it the title in the serif and the
    price in the deep gold (5.0:1 on white), the old price in the quiet plum (8.1:1). The NEW, SALE and SOLD pills keep
    their live look, a size down for the tile, never under 14px. */
@@ -34,6 +35,13 @@
 .front-tile.is-waiting { opacity:0; }
 .front-tile.is-entering { animation:frontTileIn 700ms ease-in-out both; }
 @keyframes frontTileIn { from { opacity:0; } to { opacity:1; } }
+/* Its words never overlap: the old title, price and pill (Sold, Sale, New) fade out over the first half of the same
+   700ms, the new ones in over the second half, each tile at its own moment. Only the words: the white box and its gold
+   hairline stay still. */
+.front-tile.is-leaving :is(.front-tile-title,.front-tile-price,.card-badge) { animation:frontWordsOut 700ms ease-in-out both;animation-delay:var(--front-delay,0ms); }
+.front-tile.is-entering :is(.front-tile-title,.front-tile-price,.card-badge) { animation:frontWordsIn 700ms ease-in-out both;animation-delay:var(--front-delay,0ms); }
+@keyframes frontWordsOut { 0% { opacity:1; } 50%, 100% { opacity:0; } }
+@keyframes frontWordsIn { 0%, 50% { opacity:0; } 100% { opacity:1; } }
 
 /* The collection's name opens it, as its tab does: the wall's title, unchanged, as a button. */
 .front-wall-name { min-height:44px;margin:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer; }
@@ -55,5 +63,6 @@
 /* Less motion, asked for: the wall never turns by itself (FrontRoom.jsx); a dot or a swipe changes the set at once. */
 @media (prefers-reduced-motion:reduce) {
   .front-tile.is-entering { animation-duration:1ms;animation-delay:0ms !important; }
+  .front-tile:is(.is-entering,.is-leaving) :is(.front-tile-title,.front-tile-price,.card-badge) { animation-duration:1ms;animation-delay:0ms !important; }
   .front-dot::before { transition:none; }
 }

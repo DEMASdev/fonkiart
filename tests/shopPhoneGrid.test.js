@@ -5,7 +5,8 @@
 // a collection of more than four, which opens it as its tab does. Aliana's chosen cover leads its wall ("And for the
 // Folder/category aliana should be able to pick the cover"), and a collection of more than four turns its pieces
 // through the wall ("A slide show of 4 , if there's more they switch classy tech but nice and useful").
-// A computer, a single collection and a search keep the full cards, unchanged.
+// A computer and a search keep the full cards, unchanged. One collection on a phone hangs as the same tiles, two
+// across, still (2026-12-10, "B · walls of four"; tests/shopBack.test.js).
 // Control: the shop before this change (5da9f83) fails every test here but the computer's, which must hold on both.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -37,7 +38,7 @@ let opened = [];
 let paging = null;
 let scrolled = [];
 const wallPart = () => part("src/lib/frontWall.js");
-const room = async () => component("src/components/FrontRoom.jsx", {
+const room = async () => part("src/components/FrontRoom.jsx", {
   react: React, "./Pic": { default: Pic }, "./Shine": { Stars }, "../lib/a11y": await part("src/lib/a11y.js"),
   "../lib/collectionCovers": { ...(await part("src/lib/collectionCovers.js")), knownCovers: () => covers, loadCovers: async () => covers },
   "../lib/frontWall": await wallPart(),
@@ -46,7 +47,7 @@ const page = async () => component("src/pages/CatalogPage.jsx", {
   react: React, "../lib/a11y": await part("src/lib/a11y.js"), "../components/Pic": { default: Pic }, "../components/Shine": { Stars },
   "../components/ArtworkModal": { default: ({ item }) => { opened.push(item.id); return null; } }, "../components/PriceInquiryModal": { default: Stub },
   "../components/ShopButton": { default: Stub }, "../components/Pagination": { default: (p) => { paging = p; return null; } },
-  "../components/EmptyShelf": { default: Stub }, "../components/FrontRoom": { default: await room() },
+  "../components/EmptyShelf": { default: Stub }, "../components/FrontRoom": await room(),
 });
 
 // The shop as a phone (or a computer) sees it: its width, Reduce Motion, a hidden page, a screen that can say what
@@ -125,14 +126,14 @@ test("See all N works: only past four, the real count, opening the collection as
     const tab = d.find((n) => has("cat-tab")(n) && d.text(n) === "The Ladies")[0];
     assert.equal(tab.props["aria-pressed"], true, "the tab lit");
     assert.deepEqual(scrolled.at(-1), { top: 0, behavior: "smooth" }, "back to the top of the shop, smoothly");
-    assert.equal(walls(d).length, 0, "the collection opened: its full cards");
-    assert.equal(cards(d).length, 10);
+    assert.equal(walls(d).length, 0, "the collection opened: no wall that turns");
+    assert.equal(d.find(has("front-slot")).length, 10, "its pieces, as tiles");
   });
   await shop({}, (d) => {
     const [name] = d.find(has("front-wall-name"), wallNamed(d, "Minis"));
     name.props.onClick();
     assert.equal(d.find((n) => has("cat-tab")(n) && d.text(n) === "Minis")[0].props["aria-pressed"], true, "the collection's name opens it too");
-    assert.equal(cards(d).length, 6);
+    assert.equal(d.find(has("front-slot")).length, 6);
   });
   await shop({ calm: true }, (d) => {
     d.find(has("front-see-all"), wallNamed(d, "Minis"))[0].props.onClick();
@@ -190,7 +191,7 @@ test("the art is never cropped, and the tile is a gallery's: white square, gold 
   assert.doesNotMatch(code, /objectFit|ShopButton/, "no crop in the code, and no SHOP button on a tile");
 });
 
-test("a computer, a single collection and a search keep the full cards, unchanged", async () => {
+test("a computer and a search keep the full cards, unchanged; one collection on a phone hangs as tiles (tests/shopBack.test.js)", async () => {
   await shop({ phone: false }, (d) => {
     assert.equal(walls(d).length, 0, "a computer: no walls of four");
     assert.equal(d.find((n) => cls(n).some((c) => c.startsWith("front-"))).length, 0);
@@ -203,8 +204,9 @@ test("a computer, a single collection and a search keep the full cards, unchange
   try { const d = draw(Page, { data: { items: SHOP, settings: {}, categories: MENU }, cart: [], addToCart() {}, onCheckout() {}, onContact() {} }); assert.equal(cards(d).length, 12); d.close(); }
   finally { delete globalThis.window; }
   await shop({ props: { initialCategory: "The Ladies" } }, (d) => {
-    assert.equal(walls(d).length, 0, "a phone, one collection: its full cards");
-    assert.equal(cards(d).length, 10);
+    assert.equal(walls(d).length, 0, "a phone, one collection: no wall of four that turns");
+    assert.equal(cards(d).length, 0, "and no full cards: its tiles, two across (2026-12-10: \"B · walls of four\")");
+    assert.equal(d.find((n) => cls(n).includes("front-slot")).length, 10);
   });
   await shop({}, (d) => {
     d.type(d.find((n) => n.props["aria-label"] === "Search artworks")[0], "Madame");

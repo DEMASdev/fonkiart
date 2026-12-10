@@ -7,7 +7,7 @@ import SignInAgain from "./SignInAgain";
 import { mouseHover } from "../utils/hover";
 
 const ADMIN_EMAIL = "fonkiart@gmail.com";
-const linkBtn = { background:"none", border:"none", cursor:"pointer", color:"var(--gold)", fontSize:16, fontFamily:"'DM Sans',sans-serif", textDecoration:"underline", textUnderlineOffset:3, padding:0 };
+const linkBtn = { background:"none", border:"none", cursor:"pointer", color:"#8a6a20", fontSize:16, fontFamily:"'DM Sans',sans-serif", textDecoration:"underline", textUnderlineOffset:3, padding:0 };
 
 export default function AdminPage({ data, updateData, addArtwork, editArtwork, deleteArtwork, patchArtwork, loadArtworks, onBack, autoAuth, onAutoAuthUsed, onViewRoom, tab, setTab }) {
   const [authed, setAuthed] = useState(() => autoAuth || adminHasToken());

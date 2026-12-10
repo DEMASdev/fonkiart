@@ -7,7 +7,7 @@
 .covers-row:last-child { border-bottom:0; }
 .covers-thumb { flex:0 0 auto;width:88px;height:88px;border:1.5px solid #b8923f;background:#fff;padding:4px;display:flex;align-items:center;justify-content:center; }
 .covers-thumb img { width:100%;height:100%;object-fit:contain;display:block; }
-.covers-thumb-none { color:#b8923f;display:flex; }
+.covers-thumb-none { color:#8a6a20;display:flex; }
 .covers-info { flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px; }
 .covers-name { font-family:'Cormorant Garamond',serif;font-size:22px;line-height:1.2;color:#1c1a18;overflow-wrap:anywhere; }
 .covers-how { font-size:16px;line-height:1.45;color:#5b4a5c; }

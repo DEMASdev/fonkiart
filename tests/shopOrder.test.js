@@ -380,7 +380,7 @@ test("the look: nothing under 16px, only the site's own colours, real buttons of
   assert.deepEqual(sizes.filter((n) => n < 16), []);
   const colours = [...css.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => m[0].toLowerCase());
   assert.ok(colours.includes("#df88b7") && colours.includes("#b8923f"), "the site's pink and gold");
-  assert.deepEqual(colours.filter((c) => !["#df88b7", "#b8923f", "#1c1a18", "#5b4a5c", "#c0392b", "#fff"].includes(c)), [], "only the site's own colours");
+  assert.deepEqual(colours.filter((c) => !["#df88b7", "#b8923f", "#8a6a20", "#1c1a18", "#5b4a5c", "#c0392b", "#fff"].includes(c)), [], "only the site's own colours (the deep gold #8a6a20 for words, 2026-12-10)");
   const jsx = read("src/admin/CollectionPins.jsx");
   assert.doesNotMatch(css + jsx, /cream|sand|beige|ivory|green|\balert\(|\bconfirm\(|\bprompt\(/i);
   assert.match(css, /\.pins-arrow \{[^}]*width:44px;height:44px/);

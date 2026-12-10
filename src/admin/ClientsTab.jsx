@@ -136,7 +136,7 @@ export default function ClientsTab() {
             <label htmlFor="client-pw">Collectors Room Password</label>
             {!pwField ? (
               <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",fontSize:16,lineHeight:1.5}}>
-                <span><span style={{color:"var(--gold)"}}>✓</span> A password is set. It is kept scrambled, so it can&apos;t be shown, only replaced.</span>
+                <span><span style={{color:"#8a6a20"}}>✓</span> A password is set. It is kept scrambled, so it can&apos;t be shown, only replaced.</span>
                 <button type="button" className="btn-s" onClick={()=>{ setPwOpen(true); f("password",""); }}>Reset password</button>
               </div>
             ) : (
@@ -161,7 +161,7 @@ export default function ClientsTab() {
       )}
       {given && (
         <div className="crm-add-form" role="status" aria-live="polite" style={{borderColor:"var(--gold)",borderTop:"3px solid var(--gold)",padding:"26px 28px"}}>
-          <p style={{fontSize:16,letterSpacing:".14em",textTransform:"uppercase",color:"var(--gold)",marginBottom:6}}>Collectors Room</p>
+          <p style={{fontSize:16,letterSpacing:".14em",textTransform:"uppercase",color:"#8a6a20",marginBottom:6}}>Collectors Room</p>
           <h3 style={{fontFamily:"'Cormorant Garamond',serif",fontSize:30,fontWeight:400,lineHeight:1.2,marginBottom:6}}>New password for {given.name}</h3>
           <p style={{fontSize:16,lineHeight:1.5,marginBottom:14}}>Shown once: copy it now and give it to them. It opens the room for {given.email}.</p>
           <p style={{fontFamily:"'DM Mono',ui-monospace,Menlo,Consolas,monospace",fontSize:26,letterSpacing:".08em",textAlign:"center",color:"var(--ink)",background:"#fff",border:"1px solid var(--gold)",padding:"14px 16px",overflowWrap:"anywhere",marginBottom:10}}>{given.password}</p>

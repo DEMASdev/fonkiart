@@ -30,7 +30,7 @@
 .art-photos .photo-add { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:2px dashed var(--border);background:#fff;color:#5b4a5c;font-size:16px;cursor:pointer; }
 .art-photos .photo-add:hover { border-color:var(--gold); }
 .art-photos .photo-add:focus-visible { outline:3px solid var(--ink);outline-offset:2px; }
-.art-photos .photo-add-plus { font-size:32px;line-height:1;color:var(--gold); }
+.art-photos .photo-add-plus { font-size:32px;line-height:1;color:#8a6a20; }
 
 /* A box that keeps the piece from being saved (the sale price, a new category's name): a red frame. While
    she types in it, the shop's gold typing ring and its glow (index.css) show as on every other box. */

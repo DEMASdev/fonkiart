@@ -58,7 +58,7 @@ export default function AdminTasksWidget({ goToTab, goToSettings }) {
               <span onClick={() => handleClick(t)} style={{ color:done[t.id]?"var(--muted)":"var(--ink)", textDecoration:done[t.id]?"line-through":"none", flex:1, lineHeight:1.4 }}>
                 {t.text}
               </span>
-              {t.action && !done[t.id] && <span onClick={() => handleClick(t)} style={{ color:"var(--gold)", letterSpacing:".08em", whiteSpace:"nowrap" }}>Go →</span>}
+              {t.action && !done[t.id] && <span onClick={() => handleClick(t)} style={{ color:"#8a6a20", letterSpacing:".08em", whiteSpace:"nowrap" }}>Go →</span>}
               {!t.action && !done[t.id] && <span onClick={() => handleClick(t)} style={{ color:"var(--muted)", letterSpacing:".08em", whiteSpace:"nowrap" }}>ℹ Info</span>}
             </div>
             {tooltip === t.id && t.note && (
