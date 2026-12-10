@@ -10,8 +10,8 @@ export default function SoldPage({ data, onShop }) {
   const [selected, setSelected] = useState(null);
   // The archive hangs like the shop: each collection on its own wall under its name, shown once (the owner,
   // 2026-12-09: "Repeated categories instead of pilling all in one"). Every card is the shop's sold card: the
-  // painting clean and in its own colours, the SOLD badge in its corner, the title and the old price on the dark
-  // panel under the picture (src/index.css, .card-over).
+  // painting clean and in its own colours, the SOLD badge in its corner, the title and the old price on the white
+  // wall label under the picture (src/index.css, .card-over).
   const items = byCollection(data.items.filter(i => i.isSold), data.categories, data.items);
   return (
     <div>
@@ -30,10 +30,10 @@ export default function SoldPage({ data, onShop }) {
                   {wall.items.map(item => (
                     <div key={item.id} className="card" onClick={() => setSelected(item)}>
                       <Pic src={item.image} w={640} alt={item.title} loading="lazy" {...keyPress(() => setSelected(item))} aria-label={`View ${item.title}`} />
-                      <div className="card-badge" style={{top:10,background:"#1c1a18",color:"#fff",letterSpacing:".12em"}}>Sold</div>
+                      <div className="card-badge card-badge-sold" style={{top:10}}>Sold</div>
                       <div className="card-over" style={{cursor:"pointer"}}>
                         <div className="card-title">{item.title}</div>
-                        {item.price && <div className="card-price" style={{color:"rgba(255,255,255,.5)",textDecoration:"line-through"}}>${Number(item.price).toLocaleString()}</div>}
+                        {item.price && <div className="card-price" style={{color:"#5b4a5c",textDecoration:"line-through"}}>${Number(item.price).toLocaleString()}</div>}
                         <RequestYours item={item} />
                       </div>
                     </div>

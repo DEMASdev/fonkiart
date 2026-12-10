@@ -121,7 +121,7 @@ test("a page that begins in the middle of a collection begins with its title aga
   assert.deepEqual(walls(d), [["Ocean life", ["Miss Monroe manatee"]]], "page 2 opens with the Ocean life title");
 });
 
-// ── the look: the card's plaque, larger, as the wall's title ──────────────────────────
+// ── the look: the collection's name, larger, as the wall's title ──────────────────────
 const css = read("src/index.css");
 const rule = (sel, sheet = css) => sheet.match(new RegExp(`^${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 const prop = (r, name) => r.match(new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([^;]+)`))?.[1].trim();
@@ -133,38 +133,49 @@ const over = ([r, g, b, a], under) => [r, g, b].map((c, i) => a * c + (1 - a) * 
 const rgba = (s) => s?.match(/^rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)$/)?.slice(1).map(Number);
 const WHITE = [255, 255, 255];
 
-test("the title is the card's plaque, larger: pink capitals on the plaque's ink, a gold hairline, centred", () => {
+// The owner, 2026-12-09, on his phone: "We don't like tha black ... Find a better order / combo no black". The wall's
+// name lost its dark plate: large spaced capitals straight on the white wall, between fine gold rules, in the rose of
+// the collection's name on a card, which reads on the white by itself.
+test("the title is the collection's name, larger than a card's: spaced capitals in the shop's rose between fine gold rules, centred, no plate", () => {
   const title = rule(".wall-title"), plaque = rule(".wall-plaque"), card = rule(".card-cat");
-  assert.ok(title && plaque, "the wall's title and its plaque have rules");
-  assert.equal(prop(title, "color").toLowerCase(), "#df88b7");
+  assert.ok(title && plaque, "the wall's title and its name have rules");
+  assert.equal(prop(title, "color").toLowerCase(), "#b0528a");
+  assert.equal(prop(title, "color"), prop(card, "color"), "the same rose as the collection's name on a card");
   assert.equal(prop(title, "text-transform"), "uppercase");
   assert.equal(prop(title, "font-weight"), "600");
-  assert.ok(parseFloat(prop(title, "font-size")) > parseFloat(prop(card, "font-size")), `larger than the card's plaque (${prop(title, "font-size")})`);
+  assert.ok(parseFloat(prop(title, "font-size")) > parseFloat(prop(card, "font-size")), `larger than the card's name (${prop(title, "font-size")})`);
   assert.equal(prop(title, "text-align"), "center");
-  assert.equal(prop(plaque, "background"), prop(card, "background"), "the same ink as the card's plaque");
-  assert.equal(prop(plaque, "border"), "1px solid #b8923f");
+  assert.equal(prop(title, "background"), undefined, "the title has no fill");
+  assert.equal(prop(plaque, "background"), undefined, "no plate behind the name");
+  assert.equal(prop(plaque, "border"), undefined, "no frame round the name");
   assert.equal(prop(rule(".wall-title::before, .wall-title::after"), "border-top"), "1px solid #b8923f", "gold hairlines either side");
   const ls = prop(title, "letter-spacing");
-  assert.match(prop(plaque, "padding"), new RegExp(`calc\\(\\s*22px \\+ ${ls.replace(".", "\\.")}\\s*\\)$`), "the space after the last letter is given back on the left");
+  assert.equal(prop(plaque, "padding"), `0 0 0 ${ls}`, "the space after the last letter is given back on the left");
   assert.equal(prop(plaque, "overflow-wrap"), "anywhere", "a long name wraps inside the page");
 });
 
-test("on the white page pink alone is too faint (2.5:1), so the plaque carries it: 4.5:1 or more", () => {
+test("on the white wall the brand pink alone is too faint (2.5:1), so the name is the deeper rose: 4.5:1 or more by itself", () => {
   const pink = lum(hex("#df88b7"));
   assert.ok(ratio(pink, lum(WHITE)) < 4.5, "control: pink straight on the page would fail");
-  const ink = rgba(prop(rule(".wall-plaque"), "background"));
-  assert.ok(ink, "the plaque has its ink");
-  const cr = ratio(pink, lum(over(ink, WHITE)));
-  assert.ok(cr >= 4.5, `pink on the plaque over the white page: ${cr.toFixed(2)}`);
+  const rose = prop(rule(".wall-title"), "color");
+  assert.match(rose, /^#[0-9a-f]{6}$/i, "the name has its own solid colour");
+  const cr = ratio(lum(hex(rose)), lum(WHITE));
+  assert.ok(cr >= 4.5, `the rose on the white page: ${cr.toFixed(2)}`);
+  // control: the dark plate the owner turned down is caught by the no-plate check above
+  const old = ".wall-plaque { min-width:0;max-width:100%;padding:10px 22px 10px calc(22px + .2em);background:rgba(10,8,6,.86);border:1px solid #b8923f;border-radius:2px; }";
+  assert.ok(rgba(prop(rule(".wall-plaque", old), "background")), "control: the old plate had a fill");
+  assert.ok(lum(over(rgba(prop(rule(".wall-plaque", old), "background")), WHITE)) < 0.05, "control: and it was near-black");
 });
 
-test("on a phone: still larger than the card's plaque, never under 16px; only the brand's colours", () => {
+test("on a phone: still larger than the card's name, never under 16px; only the brand's colours, no black", () => {
   const phone = css.match(/@media\(max-width:900px\)\{\n {2}\.wall \+ \.wall[^]*?\n\}/)?.[0] ?? "";
   assert.ok(phone, "the phone rules for the walls");
   const size = parseFloat(prop(phone.match(/\.wall-title \{([^}]*)\}/)?.[1] ?? "", "font-size"));
   assert.ok(size > 24 && size >= 16, `phone title ${size}px`);
   const block = [".wall + .wall", ".wall-title", ".wall-title::before, .wall-title::after", ".wall-plaque"].map((s) => rule(s)).join(";") + phone;
-  for (const c of block.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) ?? []) assert.ok(/^(#df88b7|#b8923f|rgba\(10,8,6,[.\d]+\))$/i.test(c), `unexpected colour ${c}`);
+  const colours = block.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) ?? [];
+  assert.ok(colours.length >= 2, `control: the colours are read (${colours})`);
+  for (const c of colours) assert.ok(/^(#b0528a|#b8923f)$/i.test(c), `unexpected colour ${c}`);
 });
 
 test("the other pages decide for themselves: New, Specials and the Cart keep the plaque on their cards", () => {

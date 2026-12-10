@@ -2,9 +2,12 @@
 // "we need the art to be shown either way !"): over a wide piece the words and their shade covered most
 // of the picture. Then for every card (the owner, 2026-12-09, holding a sold card beside a for-sale one:
 // "This / not on top of the picture looks better than ... That on top of the picture"): the painting
-// hangs clean in its frame and a dark panel under it carries the plaque, the title, the price and SHOP
-// or SOLD OUT. One card for sold and for-sale pieces. Pic still says the picture's shape once it has
-// loaded (data-shape), which these first tests keep. The panel tests fail on the shop before (5b693f6).
+// hangs clean in its frame and a panel under it carries the collection's name, the title, the price and
+// SHOP or the sold lines. One card for sold and for-sale pieces. Since the owner's "no black" the same
+// day ("We don't like tha black ... Find a better order / combo no black") the panel is a white gallery
+// wall label under a gold hairline, every word on it readable (tests/noBlackCards.test.js holds the
+// black out). Pic still says the picture's shape once it has loaded (data-shape), which these first tests
+// keep. The panel tests fail on the shop before (5b693f6).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { component, draw, load, read } from "./parts/screen.js";
@@ -80,7 +83,7 @@ test("Pic says the picture's shape once it has loaded, from the picture's own si
 
 const PAGES = ["CatalogPage", "NewCollectionsPage", "SpecialsPage", "SoldPage", "CartPage", "CollectionsPage"];
 
-test("every card: the words on a dark panel under the picture, on every screen, always shown, the gold price readable", () => {
+test("every card: the words on a white label under the picture, on every screen, always shown, every word readable on it", () => {
   const all = everyScreen(css);
   const card = rules(all, ".card"), band = rules(all, ".card-over");
   assert.ok(card.length && band.length, ".card and its panel hold on every screen (outside any @media)");
@@ -91,13 +94,21 @@ test("every card: the words on a dark panel under the picture, on every screen, 
   const bg = prop(band, "background");
   assert.ok(bg, "the panel has its own background");
   if (PAGES.map(p => read(`src/pages/${p}.jsx`)).some(code => /className="card-over"\s+style=\{\{[^}]*background/.test(code))) {
-    assert.match(bg, /!important$/, "a page sets its own shade inline on a card's words (Collections): the panel must win over it");
+    assert.match(bg, /!important$/, "a page sets its own shade inline on a card's words: the panel must win over it");
   }
   const ground = colour(bg);
   assert.match(ground, /^#[0-9a-f]{6}$/i, `the panel is one solid colour (${ground})`);
-  const gold = prop([root], "--gold");
-  assert.ok(contrast(gold, ground) >= 4.5, `the gold price on the panel: ${contrast(gold, ground).toFixed(2)} (4.5 needed)`);
-  assert.ok(contrast("#ffffff", ground) >= 7, `the white title on the panel: ${contrast("#ffffff", ground).toFixed(2)}`);
+  assert.equal(ground.toLowerCase(), "#ffffff", "a white wall label");
+  assert.equal(prop(band, "border-top"), "1px solid #b8923f", "a fine gold hairline between the picture and the words");
+  // every word on the label, read from its own rule: 4.5:1 or more on the white
+  const words = { ".card-title": 7, ".card-price": 4.5, ".card-price-was": 4.5, ".card-cat": 4.5 };
+  for (const [sel, need] of Object.entries(words)) {
+    const ink = colour(prop(rules(all, sel), "color") || "");
+    assert.match(ink, /^#[0-9a-f]{6}$/i, `${sel} has one solid colour (${ink})`);
+    assert.ok(contrast(ink, ground) >= need, `${sel} on the label: ${contrast(ink, ground).toFixed(2)} (${need} needed)`);
+  }
+  // control: the shop's own gold, kept for lines and frames, would be too faint for the price on white
+  assert.ok(contrast(prop([root], "--gold"), ground) < 4.5, "control: the gold #b8923f is under 4.5:1 on white");
 });
 
 test("the panel reaches the card's edges: past its 10px padding, and 4px inside the glowing frame of a piece in the cart", () => {

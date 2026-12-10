@@ -91,14 +91,14 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
                       <Pic src={item.image} w={640} alt={item.title} loading="lazy" {...keyPress(() => setSelected(item))} aria-label={`View ${item.title}`} />
                       {mine(item) && <Stars count={5} edge />}
                       {item.isChildren && <div className="card-children" role="img" aria-label="Children Benefit">❤️</div>}
-                      {item.isSold && <div className="card-badge" style={{top:10,background:"#1c1a18",color:"#fff",letterSpacing:".12em"}}>Sold</div>}
+                      {item.isSold && <div className="card-badge card-badge-sold" style={{top:10}}>Sold</div>}
                       {!item.isSold && saleOf(item) !== null && <div className="card-badge card-badge-sale" style={{top:10}}>Sale</div>}
                       {!item.isSold && item.isNew && <div className="card-badge card-badge-new" style={{top:saleOf(item)!==null?44:10}}>New</div>}
                       <div className="card-over">
                         <div className="card-title">{item.title}</div>
                         {saleOf(item) !== null
                           ? <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
-                              <span className="card-price" style={{marginBottom:0,color:"var(--gold)"}}>${saleOf(item).toLocaleString()}</span>
+                              <span className="card-price" style={{marginBottom:0}}>${saleOf(item).toLocaleString()}</span>
                               {item.price && <span className="card-price-was">${Number(item.price).toLocaleString()}</span>}
                             </div>
                           : <div className="card-price">{item.price ? `$${Number(item.price).toLocaleString()}` : <span className="card-price-ask">Price on request</span>}</div>

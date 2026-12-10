@@ -33,10 +33,12 @@ test("the 7 grey and mauve words now pass 4.5:1, and the old values would not (c
   assert.ok(contrast(mix(INK, PINK, 0.64), PINK) >= 4.5, "No spam line on the pink box");
   assert.ok(contrast(mix(INK, PINK, 0.45), PINK) < 4.5, "control: the old .45 fails");
 
-  const a = Number((rule(".hero-shop-btn").match(/background:rgba\(10,8,6,([\d.]+)\)/) || [])[1]);
-  assert.equal(a, 0.56, "grey Shop the Collection button");
-  assert.ok(contrast(WHITE, mix([10, 8, 6], WHITE, a)) >= 4.5, "white words on the grey button");
-  assert.ok(contrast(WHITE, mix([10, 8, 6], WHITE, 0.55)) < 4.5, "control: the old .55 grey fails");
+  // Shop the Collection: since the owner's "no black" (2026-12-09) a white label with ink words, not the grey glass
+  assert.match(rule(".hero-shop-btn"), /;background:#fff;border:1px solid #b8923f;color:var\(--ink\);/);
+  assert.ok(contrast(INK, WHITE) >= 4.5, "ink words on the white button");
+  assert.ok(contrast(INK, rgb("#df88b7")) >= 4.5, "and on its pink hover");
+  assert.match(rule(".hero-shop-btn:hover"), /^ background:#df88b7;border-color:#df88b7; $/);
+  assert.ok(contrast(WHITE, mix([10, 8, 6], WHITE, 0.55)) < 4.5, "control: the old .55 grey with white words fails");
 });
 
 test("the pink and the gold stay exactly as they are", () => {

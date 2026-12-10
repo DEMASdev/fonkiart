@@ -149,8 +149,11 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .hero-title em { font-style:italic;color:#ffe066;font-weight:600;font-size:1.25em; }
 .hero-sub { font-size:17px;color:#fff;line-height:1.55;max-width:340px; }
 .hero-right { position:relative;overflow:hidden;background:#fff;border:3px solid #d4a847; }
-.hero-shop-btn { position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(10,8,6,.56);backdrop-filter:blur(6px);border:1px solid rgba(212,168,71,.6);color:#fff;padding:11px 22px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;transition:all .25s;white-space:nowrap; }
-.hero-shop-btn:hover { background:#d4a847;border-color:#d4a847; }
+/* Shop the Collection, over the three pictures: a white gallery label in a gold hairline, ink words (17.4:1), the
+   shop's pink under the finger or the mouse (ink on it 6.9:1). No black (the owner, 2026-12-09: "We don't like tha
+   black"); the same place, size and way to the collection as before. */
+.hero-shop-btn { position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:10;background:#fff;border:1px solid #b8923f;color:var(--ink);padding:11px 22px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;transition:all .25s;white-space:nowrap;box-shadow:0 2px 12px rgba(0,0,0,.14); }
+.hero-shop-btn:hover { background:#df88b7;border-color:#df88b7; }
 /* The two hero buttons. Their sizes were inline until 2026-11-18; phones stack them, below. */
 .hero-buttons .btn-p { font-size:16px;letter-spacing:.16em;padding:13px 28px; }
 .hero-buttons .btn-s { font-size:16px; }
@@ -222,18 +225,20 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .gallery-empty p { font-size:17px;line-height:1.65;color:#5b4a5c;max-width:52ch;margin:0 auto;text-wrap:pretty; }
 .gallery-empty .gallery-empty-go { margin-top:24px;min-height:48px;font-size:16px; }
 /* The shop hangs each collection on its own wall under one title, as a gallery does (the owner, 2026-12-09:
-   "Repeated categories instead of pilling all in one, fix it"): the card's plaque, larger, as the heading above
-   the collection's pieces, centred between two gold hairlines. It sits on the white page, where pink alone is
-   only 2.5:1, so it keeps its plaque of the fade's darkest ink: pink on it is 5.6:1. 600 is loaded in index.html. */
+   "Repeated categories instead of pilling all in one, fix it"): the collection's name in large spaced capitals,
+   as the heading above its pieces, centred between two fine gold rules, straight on the white wall. No black plate
+   (the owner, 2026-12-09: "We don't like tha black ... Find a better order / combo no black"): the name is the
+   shop's rose, deep enough to read on white (#b0528a, 4.75:1; the brand pink #df88b7 alone is only 2.5:1), the
+   same rose as the collection's name on a card. The space after the last letter is given back on the left, so the
+   name sits truly centred. 600 is loaded in index.html. */
 .wall + .wall { margin-top:64px; }
-.wall-title { display:flex;align-items:center;gap:20px;margin:0 0 32px;font-family:'DM Sans',sans-serif;font-size:30px;font-weight:600;line-height:1.15;letter-spacing:.2em;text-transform:uppercase;color:#df88b7;text-align:center; }
+.wall-title { display:flex;align-items:center;gap:20px;margin:0 0 32px;font-family:'DM Sans',sans-serif;font-size:30px;font-weight:600;line-height:1.15;letter-spacing:.2em;text-transform:uppercase;color:#b0528a;text-align:center; }
 .wall-title::before, .wall-title::after { content:"";flex:1 1 24px;min-width:24px;border-top:1px solid #b8923f; }
-.wall-plaque { min-width:0;max-width:100%;padding:10px 22px 10px calc(22px + .2em);background:rgba(10,8,6,.86);border:1px solid #b8923f;border-radius:2px;text-wrap:balance;overflow-wrap:anywhere; }
+.wall-plaque { min-width:0;max-width:100%;padding:0 0 0 .2em;text-wrap:balance;overflow-wrap:anywhere; }
 @media(max-width:900px){
   .wall + .wall { margin-top:40px; }
   .wall-title { font-size:26px;gap:12px;margin-bottom:16px; }
   .wall-title::before, .wall-title::after { flex-basis:16px;min-width:16px; }
-  .wall-plaque { padding:8px 16px 8px calc(16px + .2em); }
 }
 
 /* ── CATALOG SEARCH ── */
@@ -253,41 +258,49 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 /* On hover the card lifts; the piece itself never grows inside it, so none of it is ever cut. */
 .card:hover { box-shadow:0 8px 32px rgba(0,0,0,.16);transform:translateY(-3px); }
 .card img { width:100%;height:auto;display:block;background:#fff;object-fit:contain; }
-/* Every card hangs its painting clean, with nothing laid over it, and sets its words on a dark panel under
-   the picture: the plaque where a card keeps one, the title, the price, and SHOP or SOLD OUT. The owner,
-   2026-12-09, choosing the sold card's way for every card: "This / not on top of the picture looks better
+/* Every card hangs its painting clean, with nothing laid over it, and sets its words under the picture: the
+   owner, 2026-12-09, choosing the sold card's way for every card: "This / not on top of the picture looks better
    than ... That on top of the picture". One card for sold and for-sale pieces, on every screen, always shown
    (nothing waits for a hover), so no shade ever darkens the art. The picture sits in the middle of the room
-   above the panel, so the panels of a row line up at the bottom; the panel reaches the card's edges, past
-   its 10px padding. Its background is !important only to win over the Collections cards' own inline shade.
-   The NEW, SALE and SOLD badges stay in the picture's corner. */
+   above the words, so the labels of a row line up at the bottom; the label reaches the card's edges, past its
+   10px padding. The NEW, SALE and SOLD badges stay in the picture's corner.
+   THE GALLERY WALL LABEL, no black (the owner, 2026-12-09, on his phone: "We don't like tha black ... Find a
+   better order / combo no black"): white, under a fine gold hairline, in the order a gallery label reads: the
+   collection's name in the shop's rose, the title in the serif in ink, the price in a deep gold, then the pink
+   button with ink words. Every word reads on the white: ink 17.4:1, the deep gold #8a6a20 5.0:1 (the shop's gold
+   #b8923f is 2.9:1, so it stays for lines and frames), the rose #b0528a 4.75:1, the quiet plum #5b4a5c 8.1:1,
+   and ink on the pink button 6.9:1. */
 .card > img { margin:auto 0; }
-.card-over { position:relative;flex:none;display:flex;flex-direction:column;justify-content:flex-end;margin:10px -10px -10px;padding:22px;background:var(--ink) !important; }
-/* The category name over the picture is the collection's title, set like a gallery plaque (the owner, 2026-12-09:
-   bigger, in the middle, its own colour, separated from the title). Pink capitals, centred on a line of their own, on
-   a small plaque of the fade's own darkest ink inside a gold hairline frame like the card's. The plaque is solid
-   enough that pink on it is 5.6:1 even over a pure white painting, so it reads on every piece while the fade above
-   stays exactly as it was. Long names wrap, balanced, inside the card; the letter-spacing after the last letter is
-   given back on the left so the words sit truly centred. 600 is loaded in index.html. */
-.card-cat { align-self:center;max-width:100%;font-size:24px;font-weight:600;line-height:1.15;letter-spacing:.18em;text-transform:uppercase;color:#df88b7;text-align:center;text-wrap:balance;overflow-wrap:anywhere;margin-bottom:12px;padding:6px 14px 6px calc(14px + .18em);background:rgba(10,8,6,.86);border:1px solid #b8923f;border-radius:2px;text-shadow:none; }
-.card-title { font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:300;color:#fff;margin-bottom:4px;line-height:1.15; }
+.card-over { position:relative;flex:none;display:flex;flex-direction:column;justify-content:flex-end;margin:10px -10px -10px;padding:22px;background:#ffffff;border-top:1px solid #b8923f; }
+/* The collection's name on a card (New, Specials, the Cart's suggestions) is its eyebrow (the owner, 2026-12-09:
+   bigger, in the middle, its own colour, separated from the title): the shop's rose in spaced capitals, centred on
+   a line of its own above the title, with no box. Long names wrap, balanced, inside the card; the letter-spacing
+   after the last letter is given back on the left so the words sit truly centred. 600 is loaded in index.html. */
+.card-cat { align-self:center;max-width:100%;font-size:24px;font-weight:600;line-height:1.15;letter-spacing:.18em;text-transform:uppercase;color:#b0528a;text-align:center;text-wrap:balance;overflow-wrap:anywhere;margin-bottom:12px;padding:0 0 0 .18em;text-shadow:none; }
+.card-title { font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:300;color:var(--ink);margin-bottom:4px;line-height:1.15; }
 /* The shop's price tags (Catalog, New, Specials, and the same cards on the Cart and Sold pages):
    money in Cormorant Garamond 600 with lining figures, as everywhere else, so a 1 reads as a 1
    (Andy, 2026-11-17: "the number 1 can't be read well in that font"). The old price beside a
-   sale price too; words in the price's place ("Price on request") stay in the site font. */
-.card-price { font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:600;line-height:1.2;letter-spacing:.02em;color:var(--gold);font-variant-numeric:lining-nums;margin-bottom:14px; }
-.card-price-was { font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:600;letter-spacing:.02em;color:rgba(255,255,255,.5);font-variant-numeric:lining-nums;text-decoration:line-through; }
-.card-price-ask { font-family:'DM Sans',sans-serif;font-size:16px;font-weight:400;letter-spacing:.06em;opacity:.75; }
-.card-btn { background:var(--sidebar-bg);color:#fff;border:none;padding:12px 0;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.14em;text-transform:uppercase;font-weight:500;width:100%;transition:background .2s;border-radius:4px; }
+   sale price too; words in the price's place ("Price on request") stay in the site font. On the white
+   label the price wears the deep gold (5.0:1) and the old price the quiet plum (8.1:1). */
+.card-price { font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:600;line-height:1.2;letter-spacing:.02em;color:#8a6a20;font-variant-numeric:lining-nums;margin-bottom:14px; }
+.card-price-was { font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:600;letter-spacing:.02em;color:#5b4a5c;font-variant-numeric:lining-nums;text-decoration:line-through; }
+.card-price-ask { font-family:'DM Sans',sans-serif;font-size:16px;font-weight:400;letter-spacing:.06em; }
+.card-btn { background:var(--sidebar-bg);color:var(--ink);border:none;padding:12px 0;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.14em;text-transform:uppercase;font-weight:500;width:100%;transition:background .2s;border-radius:4px; }
 .card-btn:hover { background:var(--gold); }
 /* The piece is in the cart: its button goes to the checkout, in the checkout's own gold
-   (src/components/ShopButton.jsx). */
+   (src/components/ShopButton.jsx); ink words on the gold are 6.0:1, and its hover turns pink. */
 .card-btn.is-checkout { background:var(--gold); }
-.card-btn.is-checkout:hover { background:#a07a3a; }
+.card-btn.is-checkout:hover { background:var(--sidebar-bg); }
 .card-children { position:absolute;top:12px;right:12px;background:#e74c3c;color:#fff;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none; }
 .card-badge { position:absolute;left:12px;font-size:16px;letter-spacing:.12em;text-transform:uppercase;line-height:1.2;padding:4px 10px;z-index:2;pointer-events:none;font-weight:500;border-radius:3px; }
 .card-badge-sale { background:#c0392b;color:#fff; }
-.card-badge-new  { background:var(--sidebar-bg);color:#fff; }
+/* NEW: the shop's pink with ink words, as the card's button (6.9:1; white on the pink was 2.5:1). */
+.card-badge-new  { background:var(--sidebar-bg);color:var(--ink); }
+/* SOLD: a white pill, the word in ink and a small pink dot before it, the gallery's red dot in the shop's pink (the
+   owner, 2026-12-09: no black). A gold hairline keeps the pill whole over a white painting. */
+.card-badge-sold { display:flex;align-items:center;gap:7px;background:#fff;color:var(--ink);border:1px solid #b8923f;border-radius:999px;padding:4px 11px 4px 10px;box-shadow:0 1px 6px rgba(0,0,0,.12); }
+.card-badge-sold::before { content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#df88b7; }
 
 /* ── MODALS ── */
 .modal-bg { position:fixed;inset:0;z-index:700;background:rgba(10,8,6,.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;animation:fi .2s ease; }

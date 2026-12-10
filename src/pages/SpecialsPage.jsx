@@ -28,14 +28,14 @@ export default function SpecialsPage({ data, addToCart, cart, onCheckout, onShop
                   <Pic src={item.image} w={640} alt={item.title} loading="lazy" {...keyPress(() => setSelected(item))} aria-label={`View ${item.title}`} />
                   {mine(item) && <Stars count={5} edge />}
                   {item.isChildren && <div className="card-children" role="img" aria-label="Children Benefit">❤️</div>}
-                  {item.isSold && <div className="card-badge" style={{top:10,background:"#1c1a18",color:"#fff",letterSpacing:".12em"}}>Sold</div>}
+                  {item.isSold && <div className="card-badge card-badge-sold" style={{top:10}}>Sold</div>}
                   {!item.isSold && <div className="card-badge card-badge-sale" style={{top:10}}>Sale</div>}
                   {!item.isSold && item.isNew && <div className="card-badge card-badge-new" style={{top:44}}>New</div>}
                   <div className="card-over">
                     <div className="card-cat">{item.category}</div>
                     <div className="card-title">{item.title}</div>
                     <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
-                      <div className="card-price" style={{color:"var(--gold)"}}>${saleOf(item).toLocaleString()}</div>
+                      <div className="card-price">${saleOf(item).toLocaleString()}</div>
                       {item.price && <div className="card-price-was">${Number(item.price).toLocaleString()}</div>}
                     </div>
                     <ShopButton item={item} inCart={inCart(item)} onAdd={addToCart} onCheckout={onCheckout} />

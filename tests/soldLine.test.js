@@ -63,10 +63,10 @@ const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 
 const lum = (h) => [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16))).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
 const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
-test("its look: the quiet line, white words easy to read on the caption's dark, a gold underline and a gold ring for the keyboard, the caption shown while it has the keyboard; a finger's height", () => {
+test("its look: the quiet line, ink words easy to read on the card's white label, a gold underline and a gold ring for the keyboard, the caption shown while it has the keyboard; a finger's height", () => {
   const line = body(lookCss, ".card-sold");
   assert.ok(line, "a rule for the line");
-  assert.equal(prop(line, "color"), "#fff");
+  assert.equal(prop(line, "color"), "var(--ink)", "ink on the white label (no black panel since the owner's \"no black\", 2026-12-09)");
   assert.equal(prop(line, "background"), "none", "not a second pink bar");
   assert.equal(prop(line, "font-size"), "16px", "16px");
   assert.equal(prop(line, "text-transform"), undefined, "sentence case: in capitals it would not fit a phone");
@@ -75,8 +75,12 @@ test("its look: the quiet line, white words easy to read on the caption's dark, 
   assert.equal(prop(line, "text-decoration-color"), "var(--gold)");
   assert.ok(parseFloat(prop(line, "min-height")) >= 44, "a finger's height");
   const ink = rootVar("--ink");
-  assert.ok(ratio("#ffffff", ink) >= 4.5, `white on the caption's ink ${ratio("#ffffff", ink).toFixed(2)}`);
-  assert.ok(ratio("#df88b7", ink) >= 4.5, "and the pink of its hover");
+  const label = prop(body(css, ".card-over"), "background");
+  assert.equal(label, "#ffffff", "the card's label is white");
+  assert.ok(ratio(ink, label) >= 4.5, `ink on the white label ${ratio(ink, label).toFixed(2)}`);
+  const hover = prop(body(lookCss, ".card-sold:hover"), "color");
+  assert.ok(ratio(hover, label) >= 4.5, `and the rose of its hover ${ratio(hover, label).toFixed(2)}`);
+  assert.ok(ratio("#df88b7", label) < 4.5, "control: the brand pink itself would be too faint for words on white");
   assert.doesNotMatch(lookCss, /\.card-btn\.card-sold/, "no longer the pink bar");
   const ring = body(lookCss, ".card-sold:focus-visible");
   assert.match(prop(ring, "outline") || "", /^3px solid var\(--gold\)$/);
