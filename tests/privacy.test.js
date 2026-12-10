@@ -273,7 +273,7 @@ test("what stays in the buyer's own browser is what the page says: a new thing k
     "fonkiart-cart": "your cart", "fonkiart-cart-since": "your cart", "fonkiart-cart-box": "", "fonkiart-cart-sent": "your cart", "fonkiart-cart-back": "your cart",
     "fonkiart-cart-email": "your email address", "fonkiart-cart-told": "your email address", "fonkiart-cart-pass": "your email address",
     "fonkiart-card-order": "your name, phone number and address once you proceed to payment", "fonkiart-invoice-card:": "", "fonkiart-page": "the page you were viewing",
-    "fonkiart-collectors-client": "your sign-in", "fonkiart-welcomed-": "your sign-in", "fonkiart-cookie-ok-2": "", "fonkiart-welcome-seen": "", "fonkiart-nav-visible": "", "fonkiart-v2": "",
+    "fonkiart-collectors-client": "your sign-in", "fonkiart-welcomed-": "your sign-in", "fonkiart-cookie-ok-2": "", "fonkiart-welcome-seen": "", "fonkiart-nav-visible": "", "fonkiart-v2": "", "fonkiart-look": "",
     "fonkiart-admin-authed": "", "fonkiart-admin-tab": "", "fonkiart-admin-tasks": "", "fonkiart-open-unfinished": "", "fonkiart-room-from": "",
   };
   const names = new Set(code.filter((f) => /^src\/.*\.jsx?$/.test(f)).flatMap((f) => [...read(f).matchAll(/["'`](fonkiart-[a-z0-9:-]+)(?=["'`$])/g)].map((m) => m[1])));

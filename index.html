@@ -2,6 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- The shop's look (src/looks/looks.js), set on <html> before the first paint, so a look never flashes
+         another: ?look=v1|v2|v3 first, then the look this browser chose (fonkiart-look), then v1, the official
+         one. Anything else is v1. -->
+    <script>
+      (function () {
+        var looks = ["v1", "v2", "v3"], look = null;
+        try { look = new URLSearchParams(location.search).get("look"); } catch (e) { look = null; }
+        if (!look) { try { look = localStorage.getItem("fonkiart-look"); } catch (e) { look = null; } }
+        look = String(look || "v1").trim().toLowerCase();
+        document.documentElement.setAttribute("data-look", looks.indexOf(look) > -1 ? look : "v1");
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

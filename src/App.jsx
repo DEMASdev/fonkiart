@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
 import { Menu, Package, LogIn, KeyRound, ShoppingBag, MessageCircle, Receipt, Mail, Lock } from "lucide-react";
 
 import { supabase } from "./lib/supabase";
@@ -14,6 +14,7 @@ import { isSignInLink, landing } from "./lib/landing";
 import { NAV_ITEMS, DEFAULT_CATEGORIES, DEFAULT_STATE } from "./constants";
 import { NEWS_ID } from "./lib/a11y";
 import { readPreview } from "./lib/seasons";
+import { LOOK_SWITCHER_ON, lookLoaded } from "./looks/looks";
 
 import CookieBanner from "./components/CookieBanner";
 import Footer from "./components/Footer";
@@ -76,8 +77,12 @@ const ROOM_FROM = "fonkiart-room-from";
 const shop = shopSettings({ db: supabase, admin: adminDb, otherCategories: DEFAULT_CATEGORIES });
 // This page was opened by the sign-in link in an email (read before supabase-js takes it out).
 const BY_SIGN_IN_LINK = isSignInLink(window.location.hash);
+// The V1 · V2 · V3 switcher, loaded only while its flag is on (src/looks/looks.js).
+const LookSwitcher = lazy(() => import("./looks/LookSwitcher.jsx"));
 
 export default function App() {
+  // The look this page is in (src/looks/looks.js): its own header and Home, or null for V1, the shop's own.
+  const look = lookLoaded();
   const [invoiceToken] = useState(() => new URLSearchParams(window.location.search).get("invoice"));
   const [invoiceShopView] = useState(() => readInvoiceParams(window.location.search).shopView);
   const [threadToken]  = useState(() => new URLSearchParams(window.location.search).get("thread"));
@@ -412,6 +417,23 @@ export default function App() {
     : page === "care" ? { label: "Care", Icon: Package }
     : (NAV_ITEMS.find(n => n.id === page) || NAV_ITEMS[0]);
 
+  // The menu button, the cart and the account: the shop's one copy, in every look's header.
+  const menuButton = (
+    <button ref={menuBtn} className="hamburger" aria-label="Menu" aria-expanded={sidebarOpen} aria-controls="site-menu" onClick={() => setSidebarOpen(o => !o)}><Menu size={24} /></button>
+  );
+  const topIcons = (
+    <>
+      <button onClick={() => setCartOpen(o => !o)} title="Shopping Cart" aria-label={`Shopping Cart, ${cart.length} ${cart.length === 1 ? "piece" : "pieces"}`} aria-expanded={cartOpen} className={`topbar-icon-btn topbar-cart${cartPulse ? " cart-icon-pulse" : ""}`}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+        {cart.length > 0 && <span className="cart-fab-badge" style={{ position:"absolute", top:"calc(50% - 21px)", right:"calc(50% - 24px)" }}>{cart.length}</span>}
+      </button>
+      <button onClick={goAccount} title="My Account" aria-label="My Account" className="topbar-icon-btn topbar-account">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        {user && <span style={{ position:"absolute", bottom:"calc(50% - 11px)", right:"calc(50% - 11px)", width:8, height:8, borderRadius:"50%", background:"var(--ok)", border:"1px solid #fff" }} />}
+      </button>
+    </>
+  );
+
   return (
     <div className="layout">
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>
@@ -444,9 +466,12 @@ export default function App() {
       </aside>
 
       <div className="content">
+        {look?.Header ? (
+          <look.Header page={page} navVisible={mergedData.settings.navVisible} go={goToPage} menuButton={menuButton} icons={topIcons} onShop={() => goToPage("catalog")} />
+        ) : (
         <div className="topbar">
           <div className="topbar-left">
-            <button ref={menuBtn} className="hamburger" aria-label="Menu" aria-expanded={sidebarOpen} aria-controls="site-menu" onClick={() => setSidebarOpen(o => !o)}><Menu size={24} /></button>
+            {menuButton}
             <SocialIcons settings={data.settings} className="social-icons-desktop" />
             {page !== "home" && (
               <div className="topbar-title"><currentNav.Icon size={19} style={{ flexShrink:0 }} /><span className="topbar-title-text">{currentNav.label}</span></div>
@@ -458,18 +483,12 @@ export default function App() {
             </div>
           )}
           <div className="topbar-right">
-            <button onClick={() => setCartOpen(o => !o)} title="Shopping Cart" aria-label={`Shopping Cart, ${cart.length} ${cart.length === 1 ? "piece" : "pieces"}`} aria-expanded={cartOpen} className={`topbar-icon-btn topbar-cart${cartPulse ? " cart-icon-pulse" : ""}`}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-              {cart.length > 0 && <span className="cart-fab-badge" style={{ position:"absolute", top:"calc(50% - 21px)", right:"calc(50% - 24px)" }}>{cart.length}</span>}
-            </button>
-            <button onClick={goAccount} title="My Account" aria-label="My Account" className="topbar-icon-btn topbar-account">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              {user && <span style={{ position:"absolute", bottom:"calc(50% - 11px)", right:"calc(50% - 11px)", width:8, height:8, borderRadius:"50%", background:"var(--ok)", border:"1px solid #fff" }} />}
-            </button>
+            {topIcons}
             {page !== "home" && <button className="topbar-home-btn" onClick={() => setPage("home")} style={{ background:"none", border:"none", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".1em", color:"#8a6a20", display:"flex", alignItems:"center", gap:5, padding:0 }}>← Home</button>}
             {page === "home" && <button className="topbar-tag" onClick={() => goToPage("catalog")} style={{ cursor:"pointer", border:"none" }}>Shop Now</button>}
           </div>
         </div>
+        )}
 
         {showWelcome && <WelcomeModal onClose={() => { setShowWelcome(false); keepTab.set("fonkiart-welcome-seen","1"); }} discount={mergedData.settings.couponDiscount ?? 15} artworks={mergedData.items} saving={cartSaving} onSignIn={user ? undefined : signInAs} />}
         {authModal && <AuthModal user={user} onClose={() => setAuthModal(false)} artworks={mergedData.items} />}
@@ -489,7 +508,7 @@ export default function App() {
         <MarqueeStrip settings={data.settings} setPage={goToPage} onCart={() => openCart(false)} />
 
         <main id="main" ref={main} tabIndex={-1}>
-        {page === "home"     && <HomePage setPage={goToPage} data={mergedData} />}
+        {page === "home"     && (look?.Home ? <look.Home setPage={goToPage} data={mergedData} onView={setDeepModal} /> : <HomePage setPage={goToPage} data={mergedData} />)}
         {page === "catalog"  && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory={pendingCategory} key={pendingCategory || "all"} pageName="catalog" onContact={() => goToPage("contact")} />}
         {page === "artprints" && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory="Art Prints" key="artprints" pageName="artprints" onContact={() => goToPage("contact")} />}
         {page === "collections" && <CollectionsPage data={mergedData} setPage={goToPage} goToCategory={goToCategory} />}
@@ -534,6 +553,7 @@ export default function App() {
         {joy && <CartJoy key={joy.n} item={joy.item} onDone={() => setJoy(null)} />}
         {/* The season falling across the shop (src/lib/seasons.js): never over a piece's window, the cart or a payment. */}
         <SeasonalLayer page={page} cartOpen={cartOpen} />
+        {LOOK_SWITCHER_ON && <Suspense fallback={null}><LookSwitcher /></Suspense>}
       </div>
     </div>
   );

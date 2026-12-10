@@ -260,7 +260,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .pagination { display:flex;align-items:center;justify-content:center;gap:6px;padding:32px 48px; }
 .page-btn { background:none;border:1px solid var(--border);padding:8px 16px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.06em;color:var(--muted);transition:all .2s; }
 .page-btn:hover:not(:disabled) { background:var(--sidebar-bg);color:var(--ink);border-color:var(--sidebar-bg); }
-.page-btn.active { background:var(--gold);color:#fff;border-color:var(--gold); }
+.page-btn.active { background:var(--gold);color:var(--ink);border-color:var(--gold); } /* the page you are on: ink on the gold, 5.97:1 (white read 2.9:1) */
 .page-btn:disabled { opacity:.35;cursor:not-allowed; }
 
 .card { position:relative;overflow:hidden;cursor:pointer;background:#fff;border-radius:0;box-shadow:0 2px 16px rgba(0,0,0,.09);transition:box-shadow .3s, transform .3s;border:1.5px solid var(--gold);padding:10px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start; }

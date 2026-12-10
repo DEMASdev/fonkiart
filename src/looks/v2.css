@@ -1,0 +1,113 @@
+/* ── THE SECOND LOOK, V2 (Andy, 2026-11-01: "a 2nd look redesign of the site sharper cleaner more intuitive") ──────
+   Ported from v2-catchup (bff090a) onto today's shop. Loaded only for V2 (src/looks/looks.js), and every rule here
+   is written for <html data-look="v2"> alone, so it can never touch V1 or V3 (tests/looks.test.js holds that).
+   White space, crisp type, the name on the left, the shop's rooms as words; the picture of a piece comes first.
+   Where V2's first copy met today's rules, today's rules won:
+   - every word reads on the white: words in the deep gold #8a6a20 (5.0:1), never the bright gold (2.9:1), which
+     stays for lines; the gold button carries ink words (6.0:1), not white (2.9:1); the hero's "art" in the shop's
+     rose #b0528a (4.75:1), not the light pink (2.4:1);
+   - no black, no cream or sand, nothing under 16px, and the art is never cut or zoomed (contain, everywhere);
+   - the shop itself keeps today's cards, the phone's front room and the tiles inside a collection exactly as they
+     are: V2 only gives the shop's cards a fine grey line and more air on a computer (901px and wider). */
+
+html[data-look="v2"] { --v2-line:#e4e4e4;--v2-soft:#fbf7fa;--topbar:66px; }
+
+/* Header: the menu button, the name on the left, the main rooms as plain words */
+html[data-look="v2"] .topbar { height:var(--topbar);background:#fff;backdrop-filter:none;border-bottom:1px solid var(--v2-line);
+  padding:0 max(32px, env(safe-area-inset-right, 0px)) 0 max(32px, env(safe-area-inset-left, 0px)); }
+html[data-look="v2"] .v2-logo { background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:9px;padding:0;
+  font-family:'Cormorant Garamond',serif;font-size:23px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--ink); }
+html[data-look="v2"] .v2-logo-dot { width:6px;height:6px;border-radius:50%;background:var(--gold);flex-shrink:0; }
+html[data-look="v2"] .v2-nav { display:flex;align-items:center;gap:22px;position:absolute;left:50%;transform:translateX(-50%); }
+html[data-look="v2"] .v2-nav-link { background:none;border:none;cursor:pointer;padding:6px 0;border-bottom:2px solid transparent;
+  font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);white-space:nowrap;transition:color .2s,border-color .2s; }
+html[data-look="v2"] .v2-nav-link:hover { color:#8a6a20; }
+html[data-look="v2"] .v2-nav-link.active { color:#8a6a20;border-bottom-color:#b8923f; }
+/* At 16px the six words need about 790px, centred, clear of the name and the icons (measured on Home, the widest
+   case: cart, account and Shop Now), so they show from 1360px wide; narrower screens use the menu button. */
+@media (max-width:1359px) { html[data-look="v2"] .v2-nav { display:none; } }
+@media (max-width:900px) {
+  html[data-look="v2"] .topbar { padding:0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+  html[data-look="v2"] .v2-logo { font-size:19px; }
+}
+
+/* Buttons: one gold action, square corners, ink words */
+html[data-look="v2"] .v2-btn { background:#b8923f;color:var(--ink);border:none;border-radius:0;padding:14px 30px;cursor:pointer;
+  font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;transition:background .2s; }
+html[data-look="v2"] .v2-btn:hover { background:#df88b7;color:var(--ink); }
+html[data-look="v2"] .v2-link { background:none;border:none;cursor:pointer;padding:0;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.08em;color:#8a6a20;font-weight:600; }
+html[data-look="v2"] .v2-link:hover { color:var(--ink); }
+
+/* Home: the hero, one piece hung large */
+html[data-look="v2"] .v2-hero { display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;padding:56px 48px 40px;border-bottom:1px solid var(--v2-line); }
+html[data-look="v2"] .v2-eyebrow { font-size:16px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:18px; }
+html[data-look="v2"] .v2-hero-title { font-family:'Cormorant Garamond',serif;font-weight:300;font-size:clamp(42px,5.2vw,74px);line-height:1.02;color:var(--ink);margin-bottom:20px; }
+html[data-look="v2"] .v2-hero-title em { font-style:italic;color:#b0528a;font-weight:500; }
+html[data-look="v2"] .v2-hero-sub { font-size:17px;line-height:1.7;color:#4a4540;max-width:440px;margin-bottom:30px; }
+html[data-look="v2"] .v2-hero-actions { display:flex;align-items:center;gap:26px;flex-wrap:wrap; }
+html[data-look="v2"] .v2-hero-art { background:#fff;border:1px solid var(--border);padding:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:10px; }
+html[data-look="v2"] .v2-hero-art img { display:block;width:100%;max-height:62vh;object-fit:contain; }
+/* Before the art arrives: the frame waits, empty and still, at its size, so nothing below it jumps. */
+html[data-look="v2"] .v2-hero-art.is-rest { cursor:default;min-height:min(62vh, 520px); }
+html[data-look="v2"] .v2-hero-caption { font-family:'Cormorant Garamond',serif;font-style:italic;font-size:16px;color:var(--muted); }
+
+/* Home: the newest pieces, and the shop's rooms */
+html[data-look="v2"] .v2-section { padding:48px 48px 8px; }
+html[data-look="v2"] .v2-section-head { display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:24px;border-bottom:1px solid var(--v2-line);padding-bottom:12px; }
+html[data-look="v2"] .v2-section-head h2 { font-family:'Cormorant Garamond',serif;font-weight:400;font-size:36px;color:var(--ink);margin:0; }
+html[data-look="v2"] .v2-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:32px; }
+html[data-look="v2"] .v2-card { background:none;border:none;padding:0;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:6px; }
+html[data-look="v2"] .v2-card-img { display:flex;align-items:center;justify-content:center;aspect-ratio:4/5;background:#fff;border:1px solid var(--v2-line);padding:14px;overflow:hidden;transition:transform .3s ease,box-shadow .3s ease; }
+html[data-look="v2"] .v2-card-img img { max-width:100%;max-height:100%;object-fit:contain; }
+html[data-look="v2"] .v2-card:hover .v2-card-img { transform:translateY(-3px);box-shadow:0 10px 30px rgba(28,26,24,.08); }
+html[data-look="v2"] .v2-card-title { font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--ink);margin-top:6px; }
+html[data-look="v2"] .v2-card-price { font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;letter-spacing:.02em;font-variant-numeric:lining-nums;color:#8a6a20; }
+html[data-look="v2"] .v2-card-price.is-ask { font-family:'DM Sans',sans-serif;font-size:16px;font-weight:400;letter-spacing:.06em; }
+html[data-look="v2"] .v2-tiles { display:grid;grid-template-columns:repeat(4,1fr);gap:24px; }
+html[data-look="v2"] .v2-tile { background:none;border:none;padding:0;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:4px; }
+html[data-look="v2"] .v2-tile-img { display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;background:#fff;border:1px solid var(--v2-line);padding:12px;margin-bottom:8px;overflow:hidden;transition:transform .3s ease,box-shadow .3s ease; }
+html[data-look="v2"] .v2-tile-img img { max-width:100%;max-height:100%;object-fit:contain; }
+html[data-look="v2"] .v2-tile:hover .v2-tile-img { transform:translateY(-3px);box-shadow:0 10px 30px rgba(28,26,24,.08); }
+html[data-look="v2"] .v2-tile-label { font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--ink); }
+html[data-look="v2"] .v2-tile-desc { font-size:16px;color:var(--muted); }
+/* A phone has no hover: a tap must not leave a box lifted; and Reduce Motion lifts nothing. */
+@media (hover:none) { html[data-look="v2"] :is(.v2-card:hover .v2-card-img, .v2-tile:hover .v2-tile-img) { transform:none;box-shadow:none; } }
+@media (prefers-reduced-motion:reduce) { html[data-look="v2"] :is(.v2-card-img, .v2-tile-img) { transition:none; } }
+
+/* The shop on a computer: the cards on a fine grey line with more air. The phone keeps today's front room and tiles. */
+@media (min-width:901px) {
+  html[data-look="v2"] .cats { padding:0 32px;border-bottom-color:var(--v2-line); }
+  html[data-look="v2"] .gallery { padding:36px 32px; }
+  html[data-look="v2"] .gallery-grid { gap:32px; }
+  html[data-look="v2"] .gallery-grid > .card:not(.is-mine) { border:1px solid var(--v2-line);box-shadow:none; }
+  html[data-look="v2"] .gallery-grid > .card:not(.is-mine):hover { box-shadow:0 10px 30px rgba(28,26,24,.08); }
+}
+
+/* The Collectors Club: white with a whisper of the pink, and the gold action */
+html[data-look="v2"] .collectors-section { background:var(--v2-soft);border-top:1px solid var(--v2-line);border-bottom:1px solid var(--v2-line);padding:44px 48px;margin-top:48px; }
+html[data-look="v2"] .collectors-badge { color:var(--ink); }
+html[data-look="v2"] :is(.collectors-title, .collectors-sub) { opacity:1;color:#4a4540; }
+html[data-look="v2"] .collectors-input { border-color:var(--v2-line); }
+html[data-look="v2"] .collectors-submit { background:#b8923f;color:var(--ink);font-size:16px;font-weight:600; }
+html[data-look="v2"] .collectors-submit:hover { background:#df88b7;color:var(--ink); }
+
+/* The footer: a fine grey line; right under the Collectors band on Home */
+html[data-look="v2"] .footer { border-top:1px solid var(--v2-line);padding:32px 48px; }
+html[data-look="v2"] main:has(> .v2-home) ~ .footer { margin-top:0; }
+
+/* Phones and tablets */
+@media (max-width:900px) {
+  html[data-look="v2"] .v2-hero { grid-template-columns:1fr;gap:28px;padding:28px 16px 28px; }
+  html[data-look="v2"] .v2-hero-art { order:-1; }
+  html[data-look="v2"] .v2-hero-art.is-rest { min-height:320px; }
+  html[data-look="v2"] .v2-section { padding:32px 16px 4px; }
+  html[data-look="v2"] .v2-section-head h2 { font-size:30px; }
+  html[data-look="v2"] .v2-grid { grid-template-columns:repeat(2,1fr);gap:18px; }
+  html[data-look="v2"] .v2-tiles { grid-template-columns:repeat(2,1fr);gap:16px; }
+  html[data-look="v2"] .collectors-section { padding:32px 16px; }
+  html[data-look="v2"] .footer { padding:28px 16px; }
+}
+@media (max-width:420px) {
+  html[data-look="v2"] .v2-card-title { font-size:19px; }
+  html[data-look="v2"] .v2-tile-label { font-size:21px; }
+}
