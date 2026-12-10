@@ -205,11 +205,13 @@ const WINDOWS = [
   ["My Account (sign in)", "src/components/BuyerAuthModal.jsx", { "../lib/supabase": { supabase: { auth: {} } }, "../lib/adminAuth": { adminLogin() {}, requestAdminReset() {} }, "../lib/store": store,
     "./PasswordInput": { default: Field }, "./PasswordRules": { default: Stub }, "../lib/pwRules": { pwRulesMet: () => true }, "../lib/useOnce": once },
     { onClose() {}, onAdminLogin() {}, onClientLogin() {} }, "My Account", ["Sign In →", "Enter your email and password."]],
-  ["Request Pricing", "src/components/PriceInquiryModal.jsx", { "../lib/store": store },
+  ["Request Pricing", "src/components/PriceInquiryModal.jsx", { "../lib/store": store, "./Pic": { default: Pic } },
     { onClose() {}, item: PIECE }, "Request Pricing", null],
+  ["Request yours (a sold piece)", "src/components/PriceInquiryModal.jsx", { "../lib/store": store, "./Pic": { default: Pic } },
+    { onClose() {}, item: PIECE, version: true }, "Request yours", null],
   ["the 5-minute box", "src/components/CartEmailBox.jsx", { "../lib/store": store, "../lib/cartMemory": { remember() {}, toldEmail() {} }, "./Pic": { default: Pic }, "./SignInLine": { default: Stub } },
     { onClose() {}, cart: [PIECE], percent: 15, saving: false }, "Leave your email and get 15% off these pieces", null],
-  ["a piece's window", "src/components/ArtworkModal.jsx", { "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": { Stars: Stub }, "./FirstLook": { default: Stub } },
+  ["a piece's window", "src/components/ArtworkModal.jsx", { "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": { Stars: Stub }, "./FirstLook": { default: Stub }, "./RequestYours": { default: Stub } },
     { onClose() {}, onBuy() {}, item: MANY }, "Test Tide", null],
   ["the cart's drawer", "src/components/FloatingCart.jsx", { "./Pic": { default: Pic }, "./Shine": { default: ({ children }) => children }, "../utils/hover": { mouseHover: () => ({}) } },
     { cart: [PIECE, OTHER], removeFromCart() {}, cartOpen: true, setCartOpen() {}, onView() {}, onViewCart() {} }, "Your Cart (2)", null],
@@ -230,7 +232,7 @@ for (const [what, file, given, props, name, error] of WINDOWS) {
 }
 
 test("a piece's window: its pictures are named (Picture 2 of 3), its ✕ is 'Close', and the big picture opens larger by the keyboard too, in a window of its own", async () => {
-  const Win = await component("src/components/ArtworkModal.jsx", { react, "../lib/a11y": await a11y(), "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": { Stars: Stub }, "./FirstLook": { default: Stub } });
+  const Win = await component("src/components/ArtworkModal.jsx", { react, "../lib/a11y": await a11y(), "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": { Stars: Stub }, "./FirstLook": { default: Stub }, "./RequestYours": { default: Stub } });
   const d = draw(Win, { item: { ...MANY, salePrice: 800 }, onClose() {}, onBuy() {} });
   assert.deepEqual(d.find((n) => n.type === "button" && String(n.props.className).startsWith("modal-thumb")).map((n) => [n.props["aria-label"], n.props["aria-current"]]),
     [["Picture 1 of 3", "true"], ["Picture 2 of 3", undefined], ["Picture 3 of 3", undefined]]);
@@ -285,7 +287,7 @@ test("the shop's page: a heading, a named search and sort, tabs that say which i
 });
 
 test("the shop's button says which piece: 'Shop Test Tide', 'Inquire about …'; once in the cart it says 'Checkout →' as shown", async () => {
-  const ShopButton = await component("src/components/ShopButton.jsx", { react, "./FirstLook": { FirstLookLink: () => null } });
+  const ShopButton = await component("src/components/ShopButton.jsx", { react, "./FirstLook": { FirstLookLink: () => null }, "./RequestYours": { default: () => null } });
   const name = (item, inCart) => draw(ShopButton, { item, inCart, onAdd() {}, onAsk() {}, onCheckout() {} }).find((n) => n.type === "button")[0].props["aria-label"];
   assert.equal(name(PIECE, false), "Shop Test Tide");
   assert.equal(name({ ...PIECE, price: null }, false), "Inquire about Test Tide");

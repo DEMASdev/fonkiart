@@ -181,9 +181,21 @@ export async function opRequest(db, body, mail) {
     const email = emailField(body.email);
     const phone = text(body.phone, 50, "phone");
     const message = text(body.message, 5000, "message");
+    // "Request yours" on a sold piece (src/components/RequestYours.jsx; the owner, 2026-12-09): a one-of-a-kind
+    // version of it, painted for them, and the size they have in mind. The same path and the same checks as a
+    // price inquiry, in its own words, so Aliana sees at once what is asked (Admin -> Requests, and the email).
+    const version = body.version === true;
+    const size = version ? text(body.size, 100, "size") : "";
     if (!/^\d{1,20}$/.test(String(body.artworkId ?? ""))) throw new InputError("Bad artwork");
     const { data: art } = await db.from("Artworks").select("*").eq("id", String(body.artworkId)).maybeSingle();
     if (!art) throw new InputError("Artwork not found", 404);
+    if (version) {
+      await toShop(db, mail, "inquiry",
+        { name, email, message: `A one-of-a-kind version of "${art.title}"${art.category ? ` (${art.category})` : ""}.${size ? ` Size wish: ${size.replace(/\.+$/, "")}.` : ""}${message ? ` Note: ${message}` : ""}` },
+        { subject: `A one-of-a-kind version of ${art.title}`, htmlContent: T.inquiryStore({ art, name, email, phone, message, version, size }) });
+      await Promise.allSettled([mail.send({ to: email, subject: `Your request — ${art.title} · Fonkiart`, htmlContent: T.inquiryBuyer({ name, artTitle: art.title, version }) })]);
+      return { ok: true };
+    }
     await toShop(db, mail, "inquiry",
       { name, email, message: `Price inquiry for "${art.title}"${message ? ` — ${message}` : ""}. Phone: ${phone || "not provided"}.` },
       { subject: `Enquiry about ${art.title}`, htmlContent: T.inquiryStore({ art, name, email, phone, message }) });

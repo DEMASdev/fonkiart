@@ -174,7 +174,7 @@ test("the other pages decide for themselves: New, Specials and the Cart keep the
 // card is the shop's sold card. Control: the archive before (5b693f6) fails: no walls, a veil over every picture.
 const archive = async (items = SHOP) => {
   const Page = await component("src/pages/SoldPage.jsx", { react: React, "../lib/a11y": await part("src/lib/a11y.js"), "../components/Pic": { default: Pic },
-    "../components/ArtworkModal": { default: Stub }, "../components/EmptyShelf": { default: Stub } });
+    "../components/ArtworkModal": { default: Stub }, "../components/EmptyShelf": { default: Stub }, "../components/RequestYours": { default: Stub } });
   return draw(Page, { data: { items, settings: {}, categories: MENU }, onShop() {} });
 };
 test("Past Works: one wall per collection, in the shop's order, only sold pieces, no plaque on any card", async () => {

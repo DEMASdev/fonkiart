@@ -4,6 +4,7 @@ import Pic from "../components/Pic";
 import { keyPress } from "../lib/a11y";
 import EmptyShelf from "../components/EmptyShelf";
 import { byCollection, collectionWalls } from "../lib/byCollection";
+import RequestYours from "../components/RequestYours";
 
 export default function SoldPage({ data, onShop }) {
   const [selected, setSelected] = useState(null);
@@ -33,6 +34,7 @@ export default function SoldPage({ data, onShop }) {
                       <div className="card-over" style={{cursor:"pointer"}}>
                         <div className="card-title">{item.title}</div>
                         {item.price && <div className="card-price" style={{color:"rgba(255,255,255,.5)",textDecoration:"line-through"}}>${Number(item.price).toLocaleString()}</div>}
+                        <RequestYours item={item} />
                       </div>
                     </div>
                   ))}

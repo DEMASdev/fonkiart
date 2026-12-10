@@ -14,7 +14,7 @@ const Stub = () => null;
 const shelf = async () => ({ default: await component("src/components/EmptyShelf.jsx") });
 const given = async () => ({ react: React, "../components/Pagination": { default: Stub }, "../components/ArtworkModal": { default: Stub }, "../components/PriceInquiryModal": { default: Stub },
   "../components/ShopButton": { default: Stub }, "../components/Pic": { default: Stub }, "../components/Shine": { Stars: Stub }, "../components/EmptyShelf": await shelf(), "../lib/a11y": await part("src/lib/a11y.js"),
-  "../lib/collectionCovers": { knownCovers: () => ({}), loadCovers: async () => ({}), coverFor: () => null } });
+  "../lib/collectionCovers": { knownCovers: () => ({}), loadCovers: async () => ({}), coverFor: () => null }, "../components/RequestYours": { default: Stub } });
 const SOLD = { id: 1, title: "Tide", category: "Ocean", image: "x.jpg", price: 900, isSold: true };
 const data = { items: [SOLD], categories: ["Ocean", "Paintings", "Art Prints"], settings: {} };
 const NOTES = /Admin|Mark artworks|Add (pieces|categories|a sale price)/i;

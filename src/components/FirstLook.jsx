@@ -6,15 +6,16 @@ import "../firstLook.css";
 // "Get first look at Aliana's next piece" on a sold piece (Andy, 2026-12-02, "120bm build it"). Whoever
 // leaves their email here gets the new-art email when Aliana adds a piece (api/_lib/newArtEmail.js), with
 // an Unsubscribe link in every one. The words: src/lib/firstLook.js.
-//  - FirstLookLink: the sold piece's card's pink bar itself, "Sold · First look at Aliana's next piece →"
+//  - FirstLookLink: the sold piece's card's one line, "Sold · First look at Aliana's next piece →"
 //    (ShopButton.jsx; the owner, 2026-12-09: "Sold Out" and the link joined into ONE line, so the caption
-//    is shorter and the collection's plaque drops back into the shade under the art). A card is too small
+//    is shorter). Since "Request yours" (RequestYours.jsx, the same day) the pink bar above it is that
+//    request, and this line under it is quiet: white words, a gold underline. A card is too small
 //    for a box on a phone, so it is only a link: the card's own tap opens the piece's window, and the link
 //    asks that window to bring the box into view. The arrow is not read out.
 //  - FirstLook (default): the invitation, the box and the button, in the piece's window (ArtworkModal.jsx).
 //    "You're on the list" only once the shop has it; if not, the email stays in the box.
 export function FirstLookLink() {
-  return <button type="button" className="card-btn card-sold" onClick={() => askFirstLook()}>{FIRST_LOOK_LINE} <span aria-hidden="true">→</span></button>;
+  return <button type="button" className="card-sold" onClick={() => askFirstLook()}>{FIRST_LOOK_LINE} <span aria-hidden="true">→</span></button>;
 }
 
 // piece: the sold piece's id, so the shop knows which kind of art they asked about (its category).

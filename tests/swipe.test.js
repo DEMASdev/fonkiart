@@ -16,7 +16,7 @@ const MANY = { id: "p1", title: "Test Tide", category: "Ocean", image: PICS[0], 
 const ONE = { id: "p2", title: "Test Shell", category: "Ocean", image: "https://img.example.test/shell.jpg", images: [], price: 300 };
 const Stub = () => null;
 const Pic = ({ src, alt, className, onClick, ...rest }) => ({ type: "img", props: { src, alt, className, onClick, ...rest } });
-const Window = async () => component("src/components/ArtworkModal.jsx", { react: React, "../lib/a11y": await part("src/lib/a11y.js"), "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": { Stars: Stub }, "./FirstLook": { default: Stub } });
+const Window = async () => component("src/components/ArtworkModal.jsx", { react: React, "../lib/a11y": await part("src/lib/a11y.js"), "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": { Stars: Stub }, "./FirstLook": { default: Stub }, "./RequestYours": { default: Stub } });
 
 // A stand-in for the row on the page: how far it is scrolled, how wide a page is, what it was asked to do.
 function fakeRow(width = 300) {

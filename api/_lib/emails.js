@@ -325,9 +325,12 @@ export function orderBuyer({ firstName, orderRef, items, total, applied, addr })
     + signoff, { big: items.map(i => i.title) });
 }
 
-export function inquiryBuyer({ name, artTitle }) {
+// version: "Request yours" on a sold piece, a one-of-a-kind version of it (storeOps.js opRequest).
+export function inquiryBuyer({ name, artTitle, version = false }) {
   return frame(`Thank you, ${e(firstWord(name))}!`,
-    p(`We received your inquiry about <strong>${e(artTitle)}</strong> and will get back to you shortly with pricing and availability.`)
+    p(version
+      ? `Your request for a one-of-a-kind version of <strong>${e(artTitle)}</strong> is with Aliana, and she will write to you shortly.`
+      : `We received your inquiry about <strong>${e(artTitle)}</strong> and will get back to you shortly with pricing and availability.`)
     + small(`Questions? Contact us at ${shopEmail}.`)
     + signoff, [artTitle]);
 }
@@ -342,18 +345,23 @@ export function contactBuyer({ name, message }) {
 
 // A price inquiry is saved as a request whose text starts with the piece's title, in the words
 // opRequest writes (storeOps.js): Price inquiry for "<title>" — <their message>. Phone: <phone>.
+// A one-of-a-kind version of a sold piece ("Request yours"), in its own words:
+// A one-of-a-kind version of "<title>" (<collection>). Size wish: <size>. Note: <their note>
 // So a conversation about it can show THAT piece. Anything else (a contact message, a
 // commission) is about no piece: "". A title or message with quotes in it could be cut in more
 // than one place; then it's "" too (no picture), never a guess that could be another piece.
 const INQUIRY_HEAD = 'Price inquiry for "';
 const INQUIRY_TAIL = /^"(?: — [\s\S]*)?\. Phone: [\s\S]*\.$/;
+const VERSION_HEAD = 'A one-of-a-kind version of "';
+const VERSION_TAIL = /^"(?: \([\s\S]*\))?\.(?: (?:Size wish|Note): [\s\S]*)?$/;
 export function inquiryTitle(message) {
   const s = String(message ?? "");
-  if (!s.startsWith(INQUIRY_HEAD)) return "";
-  const rest = s.slice(INQUIRY_HEAD.length);
+  const [head, tail] = [[INQUIRY_HEAD, INQUIRY_TAIL], [VERSION_HEAD, VERSION_TAIL]].find(([h]) => s.startsWith(h)) || [];
+  if (!head) return "";
+  const rest = s.slice(head.length);
   const cuts = [];
   for (let i = rest.indexOf('"'); i !== -1; i = rest.indexOf('"', i + 1)) {
-    if (i > 0 && INQUIRY_TAIL.test(rest.slice(i))) cuts.push(rest.slice(0, i));
+    if (i > 0 && tail.test(rest.slice(i))) cuts.push(rest.slice(0, i));
   }
   return cuts.length === 1 ? cuts[0] : "";
 }
@@ -405,21 +413,23 @@ export function shopTrouble({ what, lose, fix, pieces = [] }) {
     + footnote, pieces);
 }
 
-export function inquiryStore({ art, name, email, phone, message }) {
+// version: "Request yours" on a sold piece, a one-of-a-kind version of it, with the size they have in mind.
+export function inquiryStore({ art, name, email, phone, message, version = false, size = "" }) {
   const details = [
     art.category && `Category: ${e(art.category)}`,
     art.medium && `Medium: ${e(art.medium)}`,
     art.dimensions && `Dimensions: ${e(art.dimensions)}`,
   ].filter(Boolean).join("<br/>");
-  return frame("Price Inquiry",
-    small("A customer is asking for pricing on one of your artworks.")
+  return frame(version ? "A One-of-a-Kind Version" : "Price Inquiry",
+    small(version ? "A collector fell in love with this sold piece and asks for a one-of-a-kind version of their own." : "A customer is asking for pricing on one of your artworks.")
     + panel("Artwork", `<p style="margin:0 0 8px;font-size:23px;">${e(art.title)}</p>`
       + (details ? `<p style="margin:0;font-size:16px;line-height:1.8;color:${C.muted};">${details}</p>` : "")
       + (art.description ? `<p style="margin:8px 0 0;font-size:16px;font-style:italic;color:${C.muted};">"${e(art.description)}"</p>` : ""))
     + panel("Customer", field("Name", e(name))
       + field("Email", link(`mailto:${email}`, e(email)))
       + (phone ? field("Phone", e(phone)) : "")
-      + (message ? `<p style="margin:10px 0 0;font-size:17px;"><strong>Message:</strong> ${multiline(message)}</p>` : ""))
+      + (size ? field("Size wish", e(size)) : "")
+      + (message ? `<p style="margin:10px 0 0;font-size:17px;"><strong>${version ? "Note" : "Message"}:</strong> ${multiline(message)}</p>` : ""))
     + footnote, [art.title]);
 }
 

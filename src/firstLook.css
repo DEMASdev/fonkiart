@@ -7,8 +7,12 @@
    under the art. The words in the ink of the site, 6.8:1 on the pink; in capitals and wide spacing they
    would not fit a phone. A gold ring for the keyboard, and on a computer, where the caption only shows on
    hover, it shows while the bar has the keyboard too. */
-.card-btn.card-sold { color:var(--ink);text-transform:none;letter-spacing:.02em; }
-.card-btn.card-sold:focus-visible { outline:3px solid var(--gold);outline-offset:2px; }
+/* Since "Request yours" (2026-12-09) the pink bar above it is the request (src/requestYours.css), and this line
+   is the quiet one under it: white words in the shade of the caption, a gold underline, still a full-width
+   target as tall as a finger. */
+.card-sold { display:block;width:100%;min-height:44px;margin:6px 0 0;padding:8px 0;background:none;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.35;letter-spacing:.02em;color:#fff;text-align:center;text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:1px;text-underline-offset:5px; }
+.card-sold:hover { color:#df88b7; }
+.card-sold:focus-visible { outline:3px solid var(--gold);outline-offset:2px; }
 .card-over:has(.card-sold:focus-visible) { opacity:1; }
 /* In the piece's window, between "This piece has found its home" and the commission line. */
 .firstlook { border-top:1px solid var(--border);padding:16px 0 4px;margin:0 0 14px; }

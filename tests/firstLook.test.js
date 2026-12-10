@@ -42,14 +42,14 @@ const SOLD = { id: 7, title: "Window at Dusk (test)", category: "Windows", descr
 const FOR_SALE = { ...SOLD, id: 8, title: "Tide (test)", isSold: false };
 async function pieceWindow(FirstLook) {
   return component("src/components/ArtworkModal.jsx", { "./Pic": { default: () => null }, "./KlarnaLine": { default: () => null }, "../lib/klarnaLine": { priceCents: () => 0 },
-    "./Shine": { Stars: () => null }, "./FirstLook": { default: FirstLook }, "../lib/a11y": await part("src/lib/a11y.js") });
+    "./Shine": { Stars: () => null }, "./FirstLook": { default: FirstLook }, "./RequestYours": { default: () => null }, "../lib/a11y": await part("src/lib/a11y.js") });
 }
 
 // ── 1. where it shows ───────────────────────────────────────────
 
-test("only on a sold piece: on its card one pink line, 'Sold · First look …', that opens the piece; in its window the line, the box and the button, and the commission line stays", async () => {
+test("only on a sold piece: on its card one quiet line under 'Request yours', 'Sold · First look …', that opens the piece; in its window the line, the box and the button, and the commission line stays", async () => {
   const { mod, lib } = await firstLook();
-  const Button = await component("src/components/ShopButton.jsx", { "./FirstLook": mod });
+  const Button = await component("src/components/ShopButton.jsx", { "./FirstLook": mod, "./RequestYours": { default: () => null } });
   const card = draw(Button, { item: SOLD, inCart: false, onAdd() {}, onAsk() {}, onCheckout() {} });
   assert.deepEqual(card.buttons(), [`${LINE} →`]);
   assert.equal(card.button(`${LINE} →`).props.disabled, undefined);

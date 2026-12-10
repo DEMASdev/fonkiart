@@ -14,7 +14,7 @@ import { React, component, draw, part, read } from "./parts/screen.js";
 const Stub = () => null;
 const Pic = ({ src, alt, className, onClick, ...rest }) => ({ type: "img", props: { src, alt, className, onClick, ...rest } });
 const FirstLook = () => ({ type: "div", props: { className: "firstlook", children: "FIRST LOOK BOX" } });
-const Window = async () => component("src/components/ArtworkModal.jsx", { react: React, "../lib/a11y": await part("src/lib/a11y.js"), "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": { Stars: Stub }, "./FirstLook": { default: FirstLook } });
+const Window = async () => component("src/components/ArtworkModal.jsx", { react: React, "../lib/a11y": await part("src/lib/a11y.js"), "./Pic": { default: Pic }, "./KlarnaLine": { default: Stub }, "../lib/klarnaLine": { priceCents: () => 0 }, "./Shine": { Stars: Stub }, "./FirstLook": { default: FirstLook }, "./RequestYours": { default: Stub } });
 const PICS = ["https://img.example.test/1.jpg", "https://img.example.test/2.jpg"];
 const LIME = { id: "t1", title: "Test Lime", category: "Test Collection", description: "Thick acrylic on canvas (test).", medium: "Acrylic", dimensions: "6x6", image: PICS[0], images: PICS, price: 450 };
 const metaOf = (d) => d.find((n) => n.props.className === "modal-meta").map((n) => d.text(n));
