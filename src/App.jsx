@@ -466,7 +466,7 @@ export default function App() {
           onDone={() => { setResetLink(null); setLoginModal(true); }} />}
         {loginModal && <BuyerAuthModal initialEmail={loginNotice?.email} notice={loginNotice?.text} onClose={() => { setLoginModal(false); setLoginNotice(null); }}onAdminLogin={() => { setAdminAuthed(true); setPage("admin"); setLoginModal(false); setSidebarOpen(false); }} onClientLogin={(client) => { setCollectorsClient(client); setPage("collectors"); setLoginModal(false); setSidebarOpen(false); }} />}
         <CookieBanner onPrivacy={() => goToPage("privacy")} />
-        <MarqueeStrip settings={data.settings} />
+        <MarqueeStrip settings={data.settings} setPage={goToPage} onCart={() => openCart(false)} />
 
         <main id="main" ref={main} tabIndex={-1}>
         {page === "home"     && <HomePage setPage={goToPage} data={mergedData} />}
