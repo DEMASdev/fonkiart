@@ -50,6 +50,8 @@ import { InputError } from "./errors.js";
 import { clientKey, tryTwice, tellShop } from "./shopTrouble.js";
 import { artPrice, cardImage, findPricedArtwork, heldStuck, holdArtForOrder, markSoldForOrder, otherPageClearing, PAID_STATUSES, releaseArtForOrder } from "./artworks.js";
 import { bankClearing, bankState, cardKeys, cardReady, createCartCheckout, expireCheckout, getCheckout, isSessionId, paidWith, publishableKey, StripeError, toCents, WAY_REFUSED } from "./stripe.js";
+import { holdQuietly, roomOnly, heldFor } from "./pieceHold.js";
+import { foundLine, roomLine } from "../../src/lib/spokenFor.js";
 import { bankFailed, bankFailedShop, bankFailedShopSubject, bankFailedSubject, cartPaidShop, cartPaidSubject, cartReceived, cartReceivedSubject } from "./cartEmails.js";
 import { couponPrices } from "../../src/lib/couponSize.js";
 import { paidAtFor } from "./paidAt.js";
@@ -112,7 +114,9 @@ export const soldLine = (title) => `“${title}” has already been sold. Please
 // one, else the price, less what the coupon gives (sizes: what that code gives, none unless the
 // server found it valid; src/lib/couponSize.js, the same sums the checkout shows). Answers the
 // lines, their total, and what the coupon took off ({ off, size }), for its words.
-export async function priceCart(db, items, sizes) {
+// check(pieces): asked once every piece is found, unsold and priced, with [{ title, art }], before
+// anything is saved; it may refuse (spokenFor below).
+export async function priceCart(db, items, sizes, check) {
   const arts = await Promise.all(items.map(i => findPricedArtwork(db, i.title)));
   const prices = items.map(({ title }, n) => {
     const art = arts[n];
@@ -123,6 +127,7 @@ export async function priceCart(db, items, sizes) {
     if (price === null) throw new InputError(`${name} has no price yet, so it can't be paid by card. You can still order it with Zelle, Venmo or Cash App.`, 409);
     return price;
   });
+  await check?.(items.map(({ title }, n) => ({ title, art: arts[n] })));
   const { amounts, total, off, size } = couponPrices(prices, sizes);
   return { items: items.map(({ title }, n) => ({ title, amount: amounts[n], image: cardImage(arts[n].image) })), total, off, size };
 }
@@ -140,13 +145,26 @@ export function formKey(op, body) {
   throw new InputError(CARD_FORM_DOWN, 409);
 }
 
+// Before a card form opens for these pieces, nothing saved yet: a Private Collectors Room piece only for a
+// signed-in collector (collector(), from the router), and each original HELD for this buyer while the form
+// is open (pieceHold.js "card"). One that another collector holds: refused (409) with spokenFor.js's line,
+// before any money moves. who: { emails, ref? } as pieceHold.js. Storage out of reach: no hold, as before.
+async function spokenFor(db, op, pieces, who, collector) {
+  const room = roomOnly(pieces);
+  if (room.length && !(await collector?.())) throw new InputError(room.map(roomLine).join(" "), 409);
+  const { taken } = await holdQuietly(db, pieces, { ...who, why: "card" }, op);
+  if (taken.length) throw new InputError(taken.map(t => foundLine(t, pieces.length === 1)).join(" "), 409);
+}
+
 // "Pay Securely with Card". body: the checkout's order, exactly as for Zelle (opOrder), plus
 // embedded: true (the browser has Stripe.js ready to show the form inside the page).
 // saveOrder: opOrder, handed in by the router (storeOps.js) so this file needs nothing from it.
-export async function opCartCard(db, body, mail, saveOrder) {
+// collector: is a signed-in collector asking (storeOps.js signedInCollector), handed in likewise.
+export async function opCartCard(db, body, mail, saveOrder, { collector } = {}) {
   if (!cardReady()) throw new InputError(CARD_SOON, 409);
   const key = formKey("cart-card", body);
-  const order = await saveOrder(db, body, mail, { price: (items, sizes) => priceCart(db, items, sizes) });
+  const check = (pieces) => spokenFor(db, "cart-card", pieces, { emails: [body.customer?.email, ...heldFor(body.holdFor)] }, collector);
+  const order = await saveOrder(db, body, mail, { price: (items, sizes) => priceCart(db, items, sizes, check) });
   if (!order.saved) throw new InputError("We couldn't save your order.", 500);
   // ids: the saved rows, which the checkout keeps to pay this same order again (cart-again);
   // coupon: the code, when it counted, and in words what it took off ("$300 off"), so the checkout
@@ -465,6 +483,10 @@ export async function opCartAgain(db, body, mail, helpers = {}) {
   const pricesVouch = rows.every((r, n) => arts[n] && cents(artPrice(arts[n])) === cents(r.amount));
   if (!pageVouches && !pricesVouch) throw new InputError("This order can't be paid by card here. You can still pay it with Zelle, Venmo or Cash App, or contact Fonkiart.", 409);
   const key = formKey("cart-again", body); // before the page before is closed: no form, no change
+  // Held for this buyer again while the new form is open; held by another collector by now (this
+  // order's last form lapsed): refused, before the page before is touched.
+  await spokenFor(db, "cart-again", rows.map((r, n) => ({ title: r.item_title, art: arts[n] })),
+    { emails: [checked?.email, ...rows.map(r => r.client_email), body.email, body.customer?.email], ref }, helpers.collector);
 
   if (last?.status === "open") {
     try {
@@ -535,6 +557,12 @@ export async function opCartOther(db, body, mail, orderReceived, helpers = {}) {
   }
   if (rows.some(r => r.status !== "pending")) throw new InputError("This order can't be paid here any more. Please contact Fonkiart.", 409);
   rows = await withDetails(db, ref, ids, rows, checked, helpers, mail);
+  // Held for this collector while the shop looks for the money (pieceHold.js "sent"). Held by another
+  // collector by now: never refused, the money may have moved; the shop's email says so (flags).
+  const arts = await Promise.all(rows.map(r => findPricedArtwork(db, r.item_title).catch(() => null)));
+  const { taken } = await holdQuietly(db, rows.map((r, n) => ({ title: r.item_title, art: arts[n] })),
+    { emails: [rows[0].client_email, body.email, body.customer?.email], ref, why: "sent" }, "cart-other");
+  const flags = taken.map(t => `“${t}” is held for another collector's order: check both before taking the money`);
   if (page?.status === "open") {
     try {
       await expireCheckout(page.id);
@@ -565,7 +593,7 @@ export async function opCartOther(db, body, mail, orderReceived, helpers = {}) {
         firstName: firstName(r.ship_name), fullName: String(r.ship_name || "").trim(), email: r.client_email, phone: r.ship_phone || "",
         addr: [r.ship_address, r.ship_city, r.ship_state, r.ship_zip, r.ship_country].filter(Boolean).join(", "),
         orderRef: ref, items: rows.map(x => ({ title: x.item_title, amount: Number(x.amount) })), total: sumCents(rows) / 100,
-        applied: coupon ? coupon[1] : "",
+        applied: coupon ? coupon[1] : "", flags,
       }));
     }
   }

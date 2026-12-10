@@ -38,10 +38,11 @@ export async function findArtworkByTitle(db, title) {
 // ── the price, for the Cart's card payment ──────────────────────
 // The Cart charges the shop's own price, never one the browser sends (cartCheckout.js). Same
 // rule as above: exactly one artwork with exactly this title, or null. Its own read, so the
-// lookups above keep asking for no more than they need.
+// lookups above keep asking for no more than they need. isCollectorsOnly: a Private Collectors Room
+// piece, sold only to a signed-in collector (storeOps.js, cartCheckout.js).
 export async function findPricedArtwork(db, title) {
   if (!usable(title)) return null;
-  const { data, error } = await db.from("Artworks").select("id,title,image,isSold,category,price,salePrice").eq("title", title).limit(2);
+  const { data, error } = await db.from("Artworks").select("id,title,image,isSold,category,price,salePrice,isCollectorsOnly").eq("title", title).limit(2);
   if (error) throw new Error(`Artworks read: ${error.message}`);
   return Array.isArray(data) && data.length === 1 ? data[0] : null;
 }
@@ -89,7 +90,7 @@ export async function cardPicture(db, title, { waitMs = 2500 } = {}) {
 // ── SOLD once paid ──────────────────────────────────────────────
 // A print is not one of a kind: a piece in a print category (the shop's "Art Prints" page) is
 // never marked Sold by itself, so one print sale can't take the rest off the shop.
-const isPrint = (art) => /\bprints?\b/i.test(String(art?.category || ""));
+export const isPrint = (art) => /\bprints?\b/i.test(String(art?.category || ""));
 
 // An order is paid: mark its artwork Sold, so the shop shows "Sold Out" and stops selling it.
 //  - only for a paid status, and only the one artwork with exactly the order's title;

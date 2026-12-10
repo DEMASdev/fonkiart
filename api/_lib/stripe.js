@@ -358,6 +358,11 @@ export async function createCheckout({ order, invNum, image, way }) {
   return { id: session.id, clientSecret: session.client_secret };
 }
 
+// How long a Cart order's card page can take the money: 40 minutes, then Stripe closes it (expires_at;
+// Stripe allows 30 minutes to a day, and was a day before 2026-12-10). The piece is held for that buyer
+// a little longer (pieceHold.js, 45), so a page can never be paid once the piece is free for another.
+export const CART_PAGE_MINUTES = 40;
+
 // The card form for a Cart order (cartCheckout.js), INSIDE fonkiart.com (Stripe.js; ui_mode
 // "embedded"), and never Stripe's own page (Andy, 2026-11-18: "i don't want to be making the user
 // jump to stripe then back"). One line per piece, each with its name, its picture and the price
@@ -389,6 +394,7 @@ export async function createCartCheckout({ ref, ids, lines, email, way }) {
     metadata: tags,
     // What Aliana sees on the payment in Stripe's own list.
     payment_intent_data: { description: `Fonkiart order ${ref}: ${names.join(", ")}`.slice(0, 1000), metadata: tags },
+    expires_at: Math.floor(Date.now() / 1000) + CART_PAGE_MINUTES * 60,
     ui_mode: "embedded",
     ...waysToPay(types, `/?cart=${encodeURIComponent(ref)}&card=`), // as invoices
   });

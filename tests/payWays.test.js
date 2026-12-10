@@ -94,8 +94,8 @@ test("each mark beside a way is the footer's own badge, copied exactly (one look
 test("the server is asked which ways it opens, and told the way chosen: the Cart's checkout (cart-card, cart-again) and the invoice page (card-checkout)", () => {
   const modal = read("src/components/CheckoutModal.jsx");
   assert.match(modal, /storeCall\("card-setup"\)\.then\(\(r\) => \{\s*const can = serverWays\(r\);/);
-  assert.match(modal, /storeCall\("cart-again", \{ \.\.\.cardOrderBody\(keepTyped\(\), items\), customer, embedded: true, way: method \}\)/);
-  assert.match(modal, /storeCall\("cart-card", \{ \.\.\.orderPayload\(\), embedded: true, way: method \}\)/);
+  assert.match(modal, /storeCall\("cart-again", \{ \.\.\.cardOrderBody\(keepTyped\(\), items\), customer, embedded: true, way: method \}, \{ signedIn: true \}\)/);
+  assert.match(modal, /storeCall\("cart-card", \{ \.\.\.orderPayload\(\), embedded: true, way: method \}, \{ signedIn: true \}\)/);
   const invoice = read("src/pages/InvoicePage.jsx");
   assert.match(invoice, /storeCall\("card-setup"\)\.then\(\(r\) => \{\s*const can = serverWays\(r\);/);
   assert.match(invoice, /storeCall\("card-checkout", \{ token, embedded: true, way, /);

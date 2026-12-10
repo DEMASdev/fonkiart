@@ -2,6 +2,7 @@ import { useState, useEffect, useEffectEvent, useLayoutEffect, useRef } from "re
 import { SHOP_EMAIL } from "../lib/shopEmail";
 import { SALES_FINAL, DAMAGED } from "../lib/salesTerms";
 import { storeCall } from "../lib/store";
+import { isSpokenFor } from "../lib/spokenFor";
 import { stripeJsReady } from "../lib/stripeJs";
 import { readCardOrder, saveCardOrder, dropCardOrder, matchesCart, cardOrderBody, CARD_FORM_DOWN } from "../lib/cartOrder";
 import { couponPrices, moneyWords, sizesOf, sizeWords } from "../lib/couponSize";
@@ -128,9 +129,11 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const [couponOff, setCouponOff] = useState(false); // a coupon applied before that no longer counts, taken off
   const [looking, setLooking] = useState(false);     // asked again, as Continue was tapped
   const look = useRef(0);                            // only the latest of those may move the step
+  const heldWith = useRef([]);                       // the emails its pieces were held with (pieceHold.js)
   const pieces = JSON.stringify(items.map(i => ({ title: i.title })));
-  const askShop = async (coupon) => {
-    const said = shopSaid(await storeCall("cart-check", { items: JSON.parse(pieces), ...coupon }), pieces, items.length);
+  // signedIn: a Private Collectors Room piece is a collector's to buy, signed in (api/_lib/storeOps.js).
+  const askShop = async (coupon, hold) => {
+    const said = shopSaid(await storeCall("cart-check", { items: JSON.parse(pieces), ...coupon, ...hold }, { signedIn: true }), pieces, items.length);
     setShop(said);
     return said;
   };
@@ -140,7 +143,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     if (savedAtOpen) return undefined;
     let gone = false;
     const asked = JSON.parse(pieces);
-    storeCall("cart-check", { items: asked })
+    storeCall("cart-check", { items: asked }, { signedIn: true })
       .then((r) => { if (!gone) setShop(shopSaid(r, pieces, asked.length)); })
       .catch(e => console.warn("Cart check:", e));
     return () => { gone = true; };
@@ -215,20 +218,27 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     // "jumps into another useless page ... instead of just going into the CC page"). The buyer sees
     // "Opening the secure card form…" (or "payment form…"), then the form. The server prices it then.
     if (isStripe(method)) { setStep(3); startCard(); return; }
-    if (saved) setStep(3); // its amounts are the server's
-    else sendByHand();
+    sendByHand();
   };
   // Zelle, Venmo, Cash App: step 3 says how much to send, and the money then moves where the shop can't
   // stop it. So the shop is asked once more: a piece sold since is said here, and a price or a coupon
   // that changed shows as it is now. Out of reach, it goes on as it stands: the server checks the order
   // all the same, and tells Fonkiart (storeOps.js opOrder).
+  // holdFor: each piece is HELD for this collector before the steps show, so two collectors are never
+  // both told to send money for one piece (api/_lib/pieceHold.js); one somebody else holds is said here
+  // instead, calmly. A card order saved before (paid another way now) is asked too, with the email it was
+  // saved with: its amounts are the server's already, so only those lines can stop it.
   const sendByHand = async () => {
     const mine = look.current += 1;
     setLooking(true);
-    const coupon = couponOn ? { couponCode: couponCode.trim().toUpperCase(), email: customer.email.trim() } : {};
-    const now = await inTime(askShop(coupon)).catch((e) => { console.warn("Cart check:", e); return null; });
+    const was = savedNow.current;
+    const coupon = couponOn && !was ? { couponCode: couponCode.trim().toUpperCase(), email: customer.email.trim() } : {};
+    const hold = { holdFor: [customer.email.trim(), was?.email].filter(Boolean) };
+    heldWith.current = [...new Set([...hold.holdFor, ...heldWith.current])].slice(0, 3);
+    const now = await inTime(askShop(coupon, hold)).catch((e) => { console.warn("Cart check:", e); return null; });
     if (mine !== look.current || closed.current || over.current) return; // gone back, or closed, meanwhile
     setLooking(false);
+    if (was) { if (now?.sold.length) setRefused(now.sold.map(s => s.line).join(" ")); else setStep(3); return; }
     if (now && couponOn && now.sizes === null) { setCouponStatus(null); setCouponCode(""); setSizes(null); setCouponOff(true); }
     else if (now && couponOn && now.sizes) setSizes(now.sizes);
     if (!now?.sold.length) setStep(3);
@@ -260,18 +270,19 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     total: cut.total,
     couponCode: couponStatus === "valid" ? couponCode.trim().toUpperCase() : "",
     items: items.map((i, n) => ({ title: i.title, amount: cut.amounts[n] })),
+    ...(heldWith.current.length ? { holdFor: heldWith.current } : {}), // its pieces held with these: still theirs
   });
 
   // The server saves the order (and gives it its number), marks the coupon used and sends both emails.
-  // Returns false if it could not be reached.
+  // Returns false if it could not be reached, or the server's own line when it won't take it (409).
   const saveOrder = async () => {
     try {
-      const { ref } = await storeCall("order", orderPayload());
+      const { ref } = await storeCall("order", orderPayload(), { signedIn: true });
       setOrderRef(ref || "");
       return true;
     } catch (e) {
       console.warn("Order:", e);
-      return false;
+      return e.status === 409 && e.message ? e.message : false;
     }
   };
 
@@ -294,8 +305,9 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     const was = savedNow.current;
     try {
       if (!was) {
-        if (await saveOrder()) finish();
-        else if (!mine.left) setCheckoutError(`We couldn't save your order just now. Please tap the button again in a moment, or email ${SHOP_EMAIL} and we'll finish it for you.`);
+        const done = await saveOrder();
+        if (done === true) finish();
+        else if (!mine.left) setCheckoutError(done || `We couldn't save your order just now. Please tap the button again in a moment, or email ${SHOP_EMAIL} and we'll finish it for you.`);
         return;
       }
       const out = await storeCall("cart-other", { ...cardOrderBody(keepTyped(), items), customer, method });
@@ -374,8 +386,8 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
       // Again: the details as they are on the screen now go with it, so the order's rows (and the
       // email on Stripe's page) follow a changed address or email; still the same order.
       const order = was
-        ? await storeCall("cart-again", { ...cardOrderBody(keepTyped(), items), customer, embedded: true, way: method })
-        : await storeCall("cart-card", { ...orderPayload(), embedded: true, way: method });
+        ? await storeCall("cart-again", { ...cardOrderBody(keepTyped(), items), customer, embedded: true, way: method }, { signedIn: true })
+        : await storeCall("cart-card", { ...orderPayload(), embedded: true, way: method }, { signedIn: true });
       if (over.current) return; // paid, as the server said meanwhile
       if (order.paid) { paidNow(order); return; }
       // Kept BEFORE the form opens, so the next attempt names this page. Kept even if the checkout
@@ -412,6 +424,10 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
       else if (e.status === 409 && e.message === CARD_FORM_DOWN) {
         // The server can't offer the card form here: nothing was saved or sent.
         setCalm(e.message);
+      } else if (e.status === 409 && isSpokenFor(e.message)) {
+        // Another collector holds a piece, or it is the Collectors Room's: said calmly on the ways to
+        // pay, nothing charged (src/lib/spokenFor.js).
+        refuseWay(e.message);
       } else if (e.status === 409 && method !== "card") {
         // Klarna or a bank payment, refused for the order already saved (cart-again answers a 409):
         // the same line, back on the ways to pay; nothing was saved again.

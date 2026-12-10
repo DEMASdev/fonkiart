@@ -27,6 +27,8 @@ import { joinNewArt } from "./newArtEmail.js";
 import { opCovers } from "./collectionCovers.js";
 import { opPins } from "./collectionPins.js";
 import { opSeasons } from "./seasons.js";
+import { holdQuietly, roomOnly, heldFor } from "./pieceHold.js";
+import { foundLine, roomLine } from "../../src/lib/spokenFor.js";
 
 // Every public action the shop needs, run on the server with the service key, so the
 // database itself can stay locked to the public key. Each one does exactly what the
@@ -247,15 +249,32 @@ async function orderCoupon(db, typed, email) {
 
 // These pieces as the shop has them right now (titles, as the cart names them): each one's price from
 // the Artworks table, and which of them are sold. prices: null when a piece has no price there, or two
-// pieces share its title, or the table can't be read: then nothing can be checked.
+// pieces share its title, or the table can't be read: then nothing can be checked. arts: the Artworks
+// rows, piece for piece (null for one the shop can't find), or null when the table can't be read.
 async function shopNow(db, titles) {
   try {
     const arts = await Promise.all(titles.map(t => findPricedArtwork(db, t)));
     const prices = arts.map(artPrice);
-    return { prices: prices.every(p => p !== null) ? prices : null, sold: titles.filter((t, n) => arts[n]?.isSold === true) };
+    return { prices: prices.every(p => p !== null) ? prices : null, sold: titles.filter((t, n) => arts[n]?.isSold === true), arts };
   } catch (e) {
     console.warn("store: couldn't read the pieces' prices:", e?.message || e);
-    return { prices: null, sold: [] };
+    return { prices: null, sold: [], arts: null };
+  }
+}
+
+// Is whoever sent this signed in as one of the collectors, with their email confirmed? A collector is
+// any signed-in account that isn't a buyer's (src/lib/landing.js: they land in the Collectors Room). Only
+// asked when an order holds a Private Collectors Room piece. Never throws: unsure is no.
+export async function signedInCollector(db, req) {
+  const token = bearer(req || {});
+  if (!token) return false;
+  try {
+    const { data, error } = await db.auth.getUser(token);
+    const user = data?.user;
+    return !error && !!user?.email && !!(user.email_confirmed_at || user.confirmed_at) && user.user_metadata?.role !== "buyer";
+  } catch (e) {
+    console.warn("store: couldn't check who is signed in:", e?.message || e);
+    return false;
   }
 }
 
@@ -263,13 +282,27 @@ async function shopNow(db, titles) {
 // how much to send with Zelle, Venmo or Cash App, so the amount is the shop's own (a cart keeps a piece
 // as it was when it went in, for weeks), and a piece sold since is said BEFORE any money moves. Nothing
 // is saved or sent. sizes: what their coupon gives, when a code came with it and it still counts.
-export async function opCartCheck(db, body) {
+// One piece, one collector (pieceHold.js): with holdFor (the collector's email, and the one their saved
+// order was made with, if another), asked just before the steps to send money show, each original is
+// HELD for them; one another collector holds is said instead (spokenFor.js), before any money moves. A
+// Private Collectors Room piece is said too, unless they are signed in as a collector (req). Both go in
+// `sold`: the lines the checkout already shows, and won't pass.
+export async function opCartCheck(db, body, req = {}) {
   const list = Array.isArray(body.items) ? body.items : [];
   if (!list.length || list.length > 25) throw new InputError("Bad items");
   const titles = list.map(i => text(i?.title, 300, "item", { required: true }));
   const { lead, sizes } = await orderCoupon(db, body.couponCode, text(body.email, 254, "email"));
-  const { prices, sold } = await shopNow(db, titles);
-  return { prices, sold: sold.map(title => ({ title, line: soldLine(title) })), ...(body.couponCode ? { sizes: lead ? sizes : null } : {}) };
+  const { prices, sold, arts } = await shopNow(db, titles);
+  const said = sold.map(title => ({ title, line: soldLine(title) }));
+  const pieces = titles.map((title, n) => ({ title, art: arts?.[n] })).filter(p => p.art?.isSold !== true);
+  const room = roomOnly(pieces);
+  if (room.length && !(await signedInCollector(db, req))) said.push(...room.map(title => ({ title, line: roomLine(title) })));
+  const emails = heldFor(body.holdFor);
+  if (emails.length && !said.length) {
+    const { taken } = await holdQuietly(db, pieces, { emails, why: "look" }, "cart-check");
+    said.push(...taken.map(title => ({ title, line: foundLine(title, titles.length === 1) })));
+  }
+  return { prices, sold: said, ...(body.couponCode ? { sizes: lead ? sizes : null } : {}) };
 }
 
 // The two "order received" emails, to the buyer and to the shop, about exactly these pieces (each
@@ -336,7 +369,12 @@ export async function clientOnce(db, d) {
 // The order's number is its own: FA- and its first row's id (opNextRef's sum). The browser's, or the
 // next one counted here, is only a guess until the rows are in: two people ordering at the same moment
 // used to get the same one.
-export async function opOrder(db, body, mail, { price } = {}) {
+// Zelle, Venmo, Cash App: a Private Collectors Room piece is refused (409) unless a signed-in collector
+// orders it (collector(), from the router); the checkout said so before its steps to send money. Then
+// each original stays HELD for this collector while the shop looks for the money (pieceHold.js "sent").
+// Held by another collector by now (theirs began after this one's hold lapsed): never refused, the money
+// may have moved; it goes in the flags, for the shop to check before taking either payment.
+export async function opOrder(db, body, mail, { price, collector } = {}) {
   const d = checkoutDetails(body.customer || {});
   const { firstName, email, phone, fullName, addr, ship } = d;
   const list = Array.isArray(body.items) ? body.items : [];
@@ -352,7 +390,12 @@ export async function opOrder(db, body, mail, { price } = {}) {
   let cut = { size: sizes.at(-1) }; // with no prices to go by, the code's newest size speaks for itself
   if (price) { cut = await price(items, sizes); ({ items, total } = cut); }
   else {
-    const { prices, sold } = await shopNow(db, items.map(i => i.title));
+    const { prices, sold, arts } = await shopNow(db, items.map(i => i.title));
+    const pieces = items.map(({ title }, n) => ({ title, art: arts?.[n] })).filter(p => p.art?.isSold !== true);
+    const room = roomOnly(pieces);
+    if (room.length && !(await collector?.())) throw new InputError(room.map(roomLine).join(" "), 409);
+    const { taken } = await holdQuietly(db, pieces, { emails: [email, ...heldFor(body.holdFor)], why: "sent" }, "order");
+    for (const title of taken) flags.push(`“${title}” is held for another collector's order: check both before taking the money`);
     if (prices) {
       cut = couponPrices(prices, sizes);
       if (Math.round(total * 100) !== Math.round(cut.total * 100)) flags.push(`Their screen said ${moneyWords(total)}`);
@@ -827,9 +870,9 @@ export const STORE_OPS = {
   "first-look": (db, req) => opCollectors(db, req.body || {}, "first-look"),
   "request": (db, req, mail) => opRequest(db, req.body || {}, mail),
   "next-ref": (db) => opNextRef(db),
-  "cart-check": (db, req) => opCartCheck(db, req.body || {}),
+  "cart-check": (db, req) => opCartCheck(db, req.body || {}, req),
   "coupon": (db, req) => opCoupon(db, req.body || {}),
-  "order": (db, req, mail) => opOrder(db, req.body || {}, mail),
+  "order": (db, req, mail) => opOrder(db, req.body || {}, mail, { collector: () => signedInCollector(db, req) }),
   "invoice": (db, req) => opInvoice(db, req.body || {}),
   "invoice-approve": (db, req, mail) => opInvoiceApprove(db, req.body || {}, mail),
   "card-checkout": (db, req, mail) => opCardCheckout(db, req.body || {}, mail),
@@ -837,12 +880,12 @@ export const STORE_OPS = {
   "stripe-event": (db, req, mail) => opStripeEvent(db, req.body || {}, mail),
   // The Cart's card payment (cartCheckout.js). It saves the order with opOrder, handed in here
   // so that file needs nothing from this one.
-  "cart-card": (db, req, mail) => opCartCard(db, req.body || {}, mail, opOrder),
+  "cart-card": (db, req, mail) => opCartCard(db, req.body || {}, mail, opOrder, { collector: () => signedInCollector(db, req) }),
   "cart-paid": (db, req, mail) => opCartPaid(db, req.body || {}, mail),
   // Paying that same saved order again, and asking whether it is paid: never a second order.
   // The buyer's details, filled in again and maybe changed, go on its rows (checkoutDetails and
   // clientOnce, handed in like opOrder above).
-  "cart-again": (db, req, mail) => opCartAgain(db, req.body || {}, mail, { checkoutDetails, clientOnce }),
+  "cart-again": (db, req, mail) => opCartAgain(db, req.body || {}, mail, { checkoutDetails, clientOnce, collector: () => signedInCollector(db, req) }),
   "cart-order": (db, req, mail) => opCartOrder(db, req.body || {}, mail),
   // ...and paying it another way after all (Zelle, Venmo, Cash App): its card page closed, and
   // its "order received" emails then, once (orderReceived, handed in like opOrder above).

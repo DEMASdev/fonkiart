@@ -76,6 +76,7 @@ export const NOTES = {
   "collection-covers.json": "holds nobody: the cover photo chosen for each collection",
   "collection-pins.json": "holds nobody: the collections pinned to the top of the shop, in their order",
   "seasons.json": "holds nobody: the seasons switched on or off for the shop",
+  "holds/": "a piece held for one collector while they pay (pieceHold.js): a fingerprint of their email made with the piece's id, never the email; it lets go by itself within 48 hours",
 };
 const COUPONS_NOTE = "coupons-sent.json";
 const REMINDERS_NOTE = "reminders.json";

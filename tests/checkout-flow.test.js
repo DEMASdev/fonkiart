@@ -442,6 +442,7 @@ const CheckoutModal = await load("components/CheckoutModal.jsx", {
   "./OwnArt": { default: OwnArt }, "./Shine": { default: Shine },
   "./PayRows": { default: PayRows }, "../lib/payWays": payWays,
   "./WayBack": { default: WayBack }, "../lib/payTries": payTries, "../lib/backInside": backInside,
+  "../lib/spokenFor": await import("../src/lib/spokenFor.js"),
 });
 const CartPage = await load("pages/CartPage.jsx", {
   react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
@@ -2486,7 +2487,8 @@ test("COUPON SIZE, one piece: $300 off shows on it, on step 1 and for Zelle, and
   assert.match(textOf(steps(root)), /Send via Zelle\$811✓ \$300 coupon applied/);
   click(button(root, "✓ I've Sent the Payment")); await settle();
   assert.deepEqual(sentOrder(), { total: 811, amounts: [811], couponCode: "FK-TEST-0300" });
-  assert.deepEqual(Object.keys(server.orders()[0]).sort(), ["couponCode", "customer", "items", "total"], "only the code goes to the server, never how much it gives");
+  // holdFor: the email(s) the piece is held under while she pays (api/_lib/pieceHold.js), never an amount.
+  assert.deepEqual(Object.keys(server.orders()[0]).sort(), ["couponCode", "customer", "holdFor", "items", "total"], "only the code goes to the server, never how much it gives");
 });
 
 test("COUPON SIZE, several pieces: $300 comes off the ORDER, said once under the total; the prices shown add up to it, and are what is sent", async () => {
@@ -2696,7 +2698,7 @@ test("CART CHECK: a coupon that no longer counts is taken off before the buyer i
   assert.match(screen(root), /Test Print Z\$811/);
   server.world.check = { sizes: null };
   await choose(root, "Zelle");
-  assert.deepEqual(asksShop().at(-1), { items: [{ title: "Test Print Z" }], couponCode: "FK-TEST-0300", email: "jane@example.com" });
+  assert.deepEqual(asksShop().at(-1), { items: [{ title: "Test Print Z" }], couponCode: "FK-TEST-0300", email: "jane@example.com", holdFor: ["jane@example.com"] });
   assert.match(textOf(steps(root)), /Send via Zelle\$1,111/, "the full price");
   assert.deepEqual(statuses(root), ["Your coupon can't be used for this order any more, so it's been taken off."]);
   click(button(root, "✓ I've Sent the Payment")); await settle();
