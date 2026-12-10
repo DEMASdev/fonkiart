@@ -59,7 +59,7 @@ test("every fixed picture box shows the whole piece: object-fit: contain, never 
 test("the plain ground around a tall or a wide piece: white, or the Collectors Room's own dark; Admin's on a neutral grey", () => {
   const ground = (sel) => rules(css, sel).map(b => (b.match(/background:([^;]+);/) || [])[1]).filter(Boolean);
   for (const sel of [".cart-page-item img", ".cart-drawer-item img", ".checkout-item-thumb", ".inv-strip-pic", ".modal-img", ".modal-thumb img"]) assert.deepEqual(ground(sel), ["#fff"], sel);
-  assert.deepEqual(ground(".cr-modal-img"), ["#0a0908", "#0a0908"], "the Collectors Room's window, on its dark");
+  assert.deepEqual(ground(".cr-modal-img"), ["#fff", "#fff"], "the Collectors Room's window, on white (no black since 2026-12-10)");
   assert.deepEqual(ground(".admin-item img"), ["#eeeeee"]);
   assert.deepEqual(ground(".img-prev"), ["#f4f4f4"]);
 });
@@ -118,7 +118,7 @@ test("in the code: the Collectors Room's grids, the Exclusive Collectors grid an
     assert.equal((code.match(/objectFit:\s*["']contain["']/g) || []).length, boxes, `${file}: ${boxes} picture box(es), each contain`);
   }
   const room = read("src/pages/CollectorsRoomPage.jsx");
-  assert.equal((room.match(/aspectRatio:"4\/3", overflow:"hidden", background:"#0a0908" \}\}>/g) || []).length, 2, "the room's tiles: on its own dark");
+  assert.equal((room.match(/aspectRatio:"4\/3", overflow:"hidden", background:"#ffffff" \}\}>/g) || []).length, 2, "the room's tiles: on white (no black since 2026-12-10)");
   assert.match(read("src/pages/ExclusiveCollectorsPage.jsx"), /aspectRatio:"1", overflow:"hidden", background:"#f4f4f4" \}\}>/, "the Exclusive tiles: on a neutral grey");
   assert.match(read("src/admin/ItemForm.jsx"), /objectFit:"contain",background:"#f4f4f4",border:"2px solid var\(--border\)"/, "Admin's photo tiles: on a neutral grey");
 });
@@ -135,7 +135,7 @@ test("no zoom on the art on hover: the shop's cards and the Collectors Room's ti
   for (const file of Object.keys(PAGES).concat(["src/pages/CatalogPage.jsx", "src/pages/NewCollectionsPage.jsx", "src/pages/SpecialsPage.jsx", "src/pages/SoldPage.jsx"])) {
     assert.doesNotMatch(read(file), /\bscale\(/, `${file}: no zoom`);
   }
-  assert.match(read("src/pages/CollectorsRoomPage.jsx"), /mouseHover\(\{ borderColor:CR\.gold, transform:"translateY\(-3px\)", boxShadow:"0 10px 26px rgba\(0,0,0,\.5\)" \}/, "the room's tile lifts");
+  assert.match(read("src/pages/CollectorsRoomPage.jsx"), /mouseHover\(\{ borderColor:CR\.gold, transform:"translateY\(-3px\)", boxShadow:"0 8px 32px rgba\(0,0,0,\.16\)" \}/, "the room's tile lifts, with the shop's own soft shadow");
 });
 
 test("controls: the checks see a cover", () => {

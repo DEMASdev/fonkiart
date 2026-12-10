@@ -43,10 +43,12 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
     }
   };
 
-  const CR = { bg:"#0f0e0c", card:"#1a1816", border:"#2e2a24", gold:"#c9a96e", muted:"#7a6f63", text:"#f2f2f2" };
+  // The room is white, like the shop (the owner, 2026-12-10: "We don't like tha black"): ink words, the deep gold of the
+  // prices (5.0:1), plum-grey for the quiet words (8.1:1), gold hairlines, and the shop's pink buttons with ink words (6.9:1).
+  const CR = { bg:"#ffffff", card:"#ffffff", border:"#b8923f", gold:"#8a6a20", muted:"#5b4a5c", text:"#1c1a18", pink:"var(--sidebar-bg)", field:"#8f8f8f" };
 
   return (
-    <div style={{ "--ring":CR.text, "--ring-glow":"none", minHeight:"100vh", background:CR.bg, color:CR.text, fontFamily:"'DM Sans',sans-serif" }}>
+    <div style={{ minHeight:"100vh", background:CR.bg, color:CR.text, fontFamily:"'DM Sans',sans-serif" }}>
       <div style={{ position:"sticky", top:0, zIndex:100, background:CR.bg, borderBottom:`1px solid ${CR.border}`, padding:"8px clamp(16px, 4vw, 40px)", minHeight:60, display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:"6px 16px" }}>
         <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:"clamp(15px, 4.6vw, 20px)", fontWeight:600, letterSpacing:".18em", textTransform:"uppercase", color:CR.gold, display:"flex", alignItems:"center", gap:10 }}>
           <div style={{ width:6, height:6, borderRadius:"50%", background:CR.gold }} />
@@ -57,7 +59,7 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
           {isAdmin && <button className="tap" onClick={onAdminEnter} style={{ background:"none", border:`1px solid ${CR.gold}`, color:CR.gold, padding:"6px 16px", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".08em", textTransform:"uppercase" }}>Admin Panel</button>}
           <span style={{ fontSize:16, color:CR.muted, overflowWrap:"anywhere" }}>{user?.email}</span>
           <button className="tap" onClick={onBack} style={{ background:"none", border:"none", cursor:"pointer", color:CR.muted, fontSize:16, letterSpacing:".08em" }}>← Back to Site</button>
-          <button className="tap" onClick={onLogout} style={{ background:"none", border:`1px solid ${CR.border}`, color:CR.muted, padding:"6px 14px", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".06em", textTransform:"uppercase" }}>Sign Out</button>
+          <button className="tap" onClick={onLogout} style={{ background:"none", border:`1px solid ${CR.gold}`, color:CR.muted, padding:"6px 14px", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".06em", textTransform:"uppercase" }}>Sign Out</button>
         </div>
       </div>
 
@@ -86,8 +88,8 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
               <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(min(260px,100%),1fr))", gap:24 }}>
                 {exclusiveWorks.map(item => (
                   <div key={item.id} onClick={() => setSelected(item)} style={{ background:CR.card, border:`1px solid ${CR.border}`, cursor:"pointer", transition:"border-color .2s, transform .2s, box-shadow .2s" }}
-                    {...mouseHover({ borderColor:CR.gold, transform:"translateY(-3px)", boxShadow:"0 10px 26px rgba(0,0,0,.5)" }, { borderColor:CR.border, transform:"none", boxShadow:"none" })}>
-                    <div style={{ aspectRatio:"4/3", overflow:"hidden", background:"#0a0908" }}>
+                    {...mouseHover({ borderColor:CR.gold, transform:"translateY(-3px)", boxShadow:"0 8px 32px rgba(0,0,0,.16)" }, { borderColor:CR.border, transform:"none", boxShadow:"none" })}>
+                    <div style={{ aspectRatio:"4/3", overflow:"hidden", background:"#ffffff" }}>
                       {item.image && <Pic src={item.image} w={640} alt={item.title} style={{ width:"100%", height:"100%", objectFit:"contain" }} />}
                     </div>
                     <div style={{ padding:"18px 20px" }}>
@@ -95,7 +97,7 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
                       <div style={{ fontSize:16, color:CR.muted, marginBottom:12 }}>{item.category}</div>
                       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                         <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:22, fontWeight:600, fontVariantNumeric:"lining-nums", color:CR.gold }}>{sellPrice(item) !== null ? `$${sellPrice(item).toLocaleString()}` : "Price on Request"}</div>
-                        <button className="tap" onClick={e=>{e.stopPropagation();setCheckout(item);}} style={{ background:CR.gold, color:"#fff", border:"none", padding:"8px 16px", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".08em", textTransform:"uppercase" }}>Acquire</button>
+                        <button className="tap" onClick={e=>{e.stopPropagation();setCheckout(item);}} style={{ background:CR.pink, color:CR.text, border:"none", padding:"8px 16px", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".08em", textTransform:"uppercase" }}>Acquire</button>
                       </div>
                     </div>
                   </div>
@@ -121,8 +123,8 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
               <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(min(260px,100%),1fr))", gap:24 }}>
                 {earlyAccess.map(item => (
                   <div key={item.id} style={{ background:CR.card, border:`1px solid ${CR.gold}`, cursor:"pointer" }} onClick={() => setCheckout(item)}>
-                    <div style={{ background:CR.gold, color:"#fff", padding:"6px 16px", fontSize:16, letterSpacing:".14em", textTransform:"uppercase", textAlign:"center" }}>Early Access · Collectors Only</div>
-                    <div style={{ aspectRatio:"4/3", overflow:"hidden", background:"#0a0908" }}>
+                    <div style={{ background:CR.pink, color:CR.text, padding:"6px 16px", fontSize:16, letterSpacing:".14em", textTransform:"uppercase", textAlign:"center" }}>Early Access · Collectors Only</div>
+                    <div style={{ aspectRatio:"4/3", overflow:"hidden", background:"#ffffff" }}>
                       {item.image && <Pic src={item.image} w={640} alt={item.title} style={{ width:"100%", height:"100%", objectFit:"contain" }} />}
                     </div>
                     <div style={{ padding:"18px 20px" }}>
@@ -152,18 +154,18 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
                   <div key={id}>
                     <label style={{ fontSize:16, letterSpacing:".08em", textTransform:"uppercase", color:CR.muted, display:"block", marginBottom:6 }}>{label}</label>
                     <input type={type} autoCapitalize={type === "email" ? "none" : undefined} value={val} onChange={e=>setCommForm(f=>({...f,[key]:e.target.value}))}
-                      style={{ width:"100%", background:CR.card, border:`1px solid ${CR.border}`, color:CR.text, padding:"12px 16px", fontFamily:"'DM Sans',sans-serif", fontSize:16, boxSizing:"border-box" }}
-                      onFocus={e=>e.target.style.borderColor=CR.gold} onBlur={e=>e.target.style.borderColor=CR.border} />
+                      style={{ width:"100%", background:CR.card, border:`1px solid ${CR.field}`, color:CR.text, padding:"12px 16px", fontFamily:"'DM Sans',sans-serif", fontSize:16, boxSizing:"border-box" }}
+                      onFocus={e=>e.target.style.borderColor=CR.gold} onBlur={e=>e.target.style.borderColor=CR.field} />
                   </div>
                 ))}
                 <div>
                   <label style={{ fontSize:16, letterSpacing:".08em", textTransform:"uppercase", color:CR.muted, display:"block", marginBottom:6 }}>Your Idea</label>
                   <textarea value={commForm.idea} onChange={e=>setCommForm(f=>({...f,idea:e.target.value}))} placeholder="Describe the piece you have in mind…"
-                    style={{ width:"100%", background:CR.card, border:`1px solid ${CR.border}`, color:CR.text, padding:"12px 16px", fontFamily:"'DM Sans',sans-serif", fontSize:16, minHeight:120, resize:"vertical", boxSizing:"border-box" }}
-                    onFocus={e=>e.target.style.borderColor=CR.gold} onBlur={e=>e.target.style.borderColor=CR.border} />
+                    style={{ width:"100%", background:CR.card, border:`1px solid ${CR.field}`, color:CR.text, padding:"12px 16px", fontFamily:"'DM Sans',sans-serif", fontSize:16, minHeight:120, resize:"vertical", boxSizing:"border-box" }}
+                    onFocus={e=>e.target.style.borderColor=CR.gold} onBlur={e=>e.target.style.borderColor=CR.field} />
                 </div>
-                {commErr && <p role="alert" style={{ fontSize:16, lineHeight:1.5, color:"#ff8fa3" }}>{commErr}</p>}
-                <button onClick={sendCommission} disabled={!commForm.name||!commForm.idea} style={{ background:CR.gold, color:"#fff", border:"none", padding:"15px", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".12em", textTransform:"uppercase", opacity:(!commForm.name||!commForm.idea)?0.5:1 }}>
+                {commErr && <p role="alert" style={{ fontSize:16, lineHeight:1.5, color:"#c0392b" }}>{commErr}</p>}
+                <button onClick={sendCommission} disabled={!commForm.name||!commForm.idea} style={{ background:CR.pink, color:CR.text, border:"none", padding:"15px", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".12em", textTransform:"uppercase", opacity:(!commForm.name||!commForm.idea)?0.5:1 }}>
                   Send Commission Request →
                 </button>
               </div>
@@ -191,7 +193,7 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
                       <div style={{ fontSize:16, color:CR.muted }}>{new Date(o.created_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"})}</div>
                     </div>
                     <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:20, fontWeight:600, fontVariantNumeric:"lining-nums", color:CR.gold }}>{o.amount?`$${Number(o.amount).toLocaleString()}`:"—"}</div>
-                    <div style={{ fontSize:16, letterSpacing:".08em", textTransform:"uppercase", color:o.status==="delivered"||o.status==="paid"?"var(--ok-light)":o.status==="shipped"?"#1e5a9c":CR.muted, border:`1px solid currentColor`, padding:"4px 10px" }}>{o.status}</div>
+                    <div style={{ fontSize:16, letterSpacing:".08em", textTransform:"uppercase", color:o.status==="delivered"||o.status==="paid"?"var(--ok)":o.status==="shipped"?"#1e5a9c":CR.muted, border:`1px solid currentColor`, padding:"4px 10px" }}>{o.status}</div>
                   </div>
                 ))}
               </div>
@@ -201,17 +203,17 @@ export default function CollectorsRoomPage({ user, artworks, settings, onLogout,
       </div>
 
       {selected && (
-        <div className="lock-scroll" style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.92)", zIndex:300, display:"flex", alignItems:"center", justifyContent:"center", padding:"clamp(12px, 4vw, 24px)", overflowY:"auto", overscrollBehavior:"contain" }} onClick={() => setSelected(null)}>
+        <div className="lock-scroll" style={{ position:"fixed", inset:0, background:"rgba(255,255,255,.94)", zIndex:300, display:"flex", alignItems:"center", justifyContent:"center", padding:"clamp(12px, 4vw, 24px)", overflowY:"auto", overscrollBehavior:"contain" }} onClick={() => setSelected(null)}>
           <div className="cr-modal" onClick={e=>e.stopPropagation()}>
             <Pic className="cr-modal-img" src={selected.image} w={1080} alt={selected.title} />
             <div className="cr-modal-info">
-              <button className="cr-close" aria-label="Close" onClick={() => setSelected(null)} style={{ alignSelf:"flex-end", background:"none", border:`1px solid ${CR.border}`, color:CR.muted, width:32, height:32, cursor:"pointer", borderRadius:"50%", fontSize:16, marginBottom:20 }}>✕</button>
+              <button className="cr-close" aria-label="Close" onClick={() => setSelected(null)} style={{ alignSelf:"flex-end", background:"none", border:`1px solid ${CR.gold}`, color:CR.text, width:32, height:32, cursor:"pointer", borderRadius:"50%", fontSize:16, marginBottom:20 }}>✕</button>
               <p style={{ fontSize:16, letterSpacing:".14em", textTransform:"uppercase", color:CR.gold, marginBottom:8 }}>{selected.category}</p>
               <h2 style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:32, fontWeight:300, marginBottom:8, color:CR.text }}>{selected.title}</h2>
               {selected.medium && <p style={{ fontSize:16, color:CR.muted, marginBottom:6 }}>{selected.medium}{selected.dimensions?` · ${selected.dimensions}`:""}</p>}
               {selected.description && <p style={{ fontSize:17, color:CR.muted, lineHeight:1.75, flex:1, marginBottom:20 }}>{selected.description}</p>}
               <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:28, fontWeight:600, fontVariantNumeric:"lining-nums", color:CR.gold, marginBottom:20 }}>{sellPrice(selected) !== null?`$${sellPrice(selected).toLocaleString()}`:"Price on Request"}</div>
-              <button onClick={() => { setCheckout(selected); setSelected(null); }} style={{ background:CR.gold, color:"#fff", border:"none", padding:15, cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".12em", textTransform:"uppercase" }}>Acquire This Work →</button>
+              <button onClick={() => { setCheckout(selected); setSelected(null); }} style={{ background:CR.pink, color:CR.text, border:"none", padding:15, cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".12em", textTransform:"uppercase" }}>Acquire This Work →</button>
             </div>
           </div>
         </div>

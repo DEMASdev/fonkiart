@@ -21,7 +21,7 @@
 .firstlook-row { display:flex;gap:8px;flex-wrap:wrap; }
 .firstlook-input { flex:1 1 200px;min-width:0;min-height:48px;padding:10px 12px;border:1px solid #c9b8d9;background:#fff;color:var(--ink);font-family:'DM Sans',sans-serif;font-size:16px;outline:none; }
 .firstlook-input:focus { border-color:var(--gold);box-shadow:0 0 0 2px rgba(184,146,63,.25); }
-.firstlook-btn { flex:0 0 auto;min-height:48px;padding:0 20px;background:var(--ink);color:#fff;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;transition:background .2s; }
+.firstlook-btn { flex:0 0 auto;min-height:48px;padding:0 20px;background:var(--sidebar-bg);color:var(--ink);border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;transition:background .2s; }
 .firstlook-btn:hover { background:var(--gold); }
 .firstlook-btn:disabled { opacity:.6;cursor:default; }
 .firstlook-consent { margin:10px 0 0;font-size:16px;line-height:1.5;color:#5b4a5c; }

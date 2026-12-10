@@ -143,7 +143,6 @@ test("the two choices for Andy: lilac or violet, never green or cream, every wor
     sum(o[""], "#ffffff", "the words on white");
     sum(o[""], o["-tint"], "the words on the pale fill (the paid banner, Mark paid, Copied)");
     sum(o["-light"], "#1c1a18", "ink words on Paid's chip");
-    sum(o["-light"], "#1a1816", "the light words on the Collectors Room's dark card");
     assert.ok(apart(o[""], "#c0392b") > 40, `${k}: "it worked" never looks like the error red`);
   }
 });

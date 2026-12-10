@@ -6,7 +6,7 @@
 // He chose the glowing gold outline over the dark ring after being told that gold measures 2.9:1 on the
 // white page and 2.1:1 on the pink Collectors section (the usual minimum is 3:1), and that it sits close
 // to the Contact boxes' thin gold border. It is his design call: these tests pin his choice, they do not
-// re-argue it. The dark Collectors Room keeps its light ring with no glow.
+// re-argue it. The Collectors Room, white since the owner's "no black" (2026-12-10), wears the same gold ring.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { read } from "./parts/screen.js";
@@ -103,12 +103,10 @@ test("the ring is Andy's glowing gold outline: #b8923f, 3px, a 2px gap, and the 
   assert.equal(contrast(GOLD, "#ffcdf4").toFixed(1), "2.1", "gold on the pink Collectors section");
 });
 
-test("the dark Collectors Room keeps its light ring, with no glow", () => {
+test("the Collectors Room, white like the shop, wears the shop's gold ring", () => {
   const src = read("src/pages/CollectorsRoomPage.jsx");
-  assert.match(src, /"--ring":CR\.text, "--ring-glow":"none"/, "light ring, glow off");
-  const cr = src.match(/text:"(#[0-9a-fA-F]{6})"/)[1];
-  const bg = src.match(/bg:"(#[0-9a-fA-F]{6})"/)[1];
-  assert.ok(contrast(cr, bg) >= 3, "the light ring stands out on the dark page");
+  assert.doesNotMatch(src, /"--ring(?:-glow)?":/, "no ring of its own: the gold ring and its glow, as everywhere");
+  assert.equal(src.match(/bg:"(#[0-9a-fA-F]{6})"/)[1].toLowerCase(), "#ffffff", "the room is white");
 });
 
 test("positive control: the checks fail on the old dark ring and on a ring switched off", () => {
@@ -125,5 +123,5 @@ test("positive control: the checks fail on the old dark ring and on a ring switc
     'style={{ width:"100%", border:"1px solid var(--border)", padding:"11px 14px", fontSize:16, outline:"none", marginBottom:8 }}',
   ];
   for (const l of oldLines) assert.ok(ringOff(l), "a line that switches the ring off is caught");
-  assert.ok(!/"--ring-glow":"none"/.test('<div style={{ "--ring":CR.text, minHeight:"100vh"'), "a Collectors Room without the glow switch is caught");
+  assert.match('<div style={{ "--ring":CR.text, "--ring-glow":"none", minHeight:"100vh"', /"--ring(?:-glow)?":/, "the old dark room's own ring switch is caught");
 });

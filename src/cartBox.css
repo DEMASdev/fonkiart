@@ -2,13 +2,14 @@
    cart is saved for (src/components/CartRemembered.jsx), and "Sign in and your cart is saved too."
    in the box and the welcome window (src/components/SignInLine.jsx). Andy's rules hold here too:
    nothing under 16px, no cream or sand, no green, and the art is never cut (object-fit: contain on
-   white). The buttons are ink: white on gold is too faint to read. Plum-grey #5b4a5c for the
+   white). The box sits on a white veil, and its main button is the shop's pink with ink words, 6.9:1 (no black,
+   the owner, 2026-12-10). Plum-grey #5b4a5c for the
    quieter words (8:1 on white), the deep rose #9c3a76 for the % (6:1). */
 html:has(.cart-box-bg) { overflow:hidden; }
-.cart-box-bg { position:fixed;inset:0;z-index:710;background:rgba(28,26,24,.55);display:flex;align-items:center;justify-content:center;padding:24px 16px;overflow-y:auto;overscroll-behavior:contain;animation:cart-box-fade .2s ease-out; }
+.cart-box-bg { position:fixed;inset:0;z-index:710;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;padding:24px 16px;overflow-y:auto;overscroll-behavior:contain;animation:cart-box-fade .2s ease-out; }
 .cart-box { position:relative;box-sizing:border-box;background:#fff;width:100%;max-width:460px;margin:auto;border-top:3px solid var(--gold);box-shadow:0 18px 50px rgba(0,0,0,.28);padding:26px 28px 18px;font-family:'DM Sans',sans-serif;color:var(--ink);outline:none;animation:cart-box-up .28s cubic-bezier(.25,.46,.45,.94); }
 .cart-box-x { position:absolute;top:8px;right:8px;width:44px;height:44px;padding:0;border-radius:50%;background:#fff;border:1px solid #d6d6d6;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s,color .2s,border-color .2s; }
-.cart-box-x:hover { background:var(--ink);color:#fff;border-color:var(--ink); }
+.cart-box-x:hover { background:var(--sidebar-bg);color:var(--ink);border-color:var(--sidebar-bg); }
 .cart-box-x:focus-visible, .cart-box-send:focus-visible, .cart-box-later:focus-visible, .cart-box-copy:focus-visible, .cart-kept-not:focus-visible, .cart-signin-go:focus-visible { outline:3px solid rgba(184,146,63,.6);outline-offset:2px; }
 .cart-box-title { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:400;line-height:1.2;margin:0 40px 16px 0;color:var(--ink); }
 .cart-box-pct { color:#9c3a76;font-weight:600;font-variant-numeric:lining-nums;white-space:nowrap; }
@@ -21,8 +22,8 @@ html:has(.cart-box-bg) { overflow:hidden; }
 .cart-box-input::placeholder { color:#776877; }
 .cart-box-input:focus { border-color:var(--ink);box-shadow:0 0 0 3px rgba(184,146,63,.35); }
 .cart-box-err { font-size:16px;line-height:1.5;color:#c0392b;margin:0 0 10px; }
-.cart-box-send { width:100%;background:var(--ink);color:#fff;border:none;padding:15px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;transition:background .2s; }
-.cart-box-send:hover:not(:disabled) { background:#3b3633; }
+.cart-box-send { width:100%;background:var(--sidebar-bg);color:var(--ink);border:none;padding:15px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;transition:background .2s; }
+.cart-box-send:hover:not(:disabled) { background:var(--gold); }
 .cart-box-send:disabled { opacity:.75;cursor:default; }
 .cart-box-later { display:block;margin:6px auto 0;min-height:44px;padding:0 14px;background:none;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;color:#5b4a5c;text-decoration:underline;text-underline-offset:3px; }
 .cart-box-later:hover { color:var(--ink); }
@@ -54,4 +55,4 @@ html:has(.cart-box-bg) { overflow:hidden; }
 .welcome-body .cart-signin { margin:14px 0 0; }
 .cart-signin .cart-signin-text { font-size:16px;line-height:1.5;color:#5b4a5c;margin:0; }
 .cart-signin-go { min-height:44px;padding:0 20px;background:#fff;border:1px solid var(--ink);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;color:var(--ink);transition:background .2s,color .2s; }
-.cart-signin-go:hover { background:var(--ink);color:#fff; }
+.cart-signin-go:hover { background:var(--sidebar-bg);color:var(--ink);border-color:var(--sidebar-bg); }

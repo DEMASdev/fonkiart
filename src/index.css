@@ -200,7 +200,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .modal-zoom-img.is-from-left { animation:zoomFromLeft .34s cubic-bezier(.25,.46,.45,.94); }
 @keyframes zoomFromRight { from { opacity:0;transform:translateX(56px); } to { opacity:1;transform:none; } }
 @keyframes zoomFromLeft { from { opacity:0;transform:translateX(-56px); } to { opacity:1;transform:none; } }
-.modal-zoom-count { position:fixed;left:0;right:0;bottom:max(12px, env(safe-area-inset-bottom, 0px));margin:0;text-align:center;font-size:16px;letter-spacing:.2em;color:rgba(255,255,255,.82);pointer-events:none; }
+.modal-zoom-count { position:fixed;left:0;right:0;bottom:max(12px, env(safe-area-inset-bottom, 0px));margin:0;text-align:center;font-size:16px;letter-spacing:.2em;color:#5b4a5c;pointer-events:none; }
 @media (prefers-reduced-motion:reduce) { .modal-zoom-img.is-from-right, .modal-zoom-img.is-from-left { animation:none; } }
 
 /* ── SECTION PAGE ── */
@@ -256,7 +256,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 /* ── PAGINATION ── */
 .pagination { display:flex;align-items:center;justify-content:center;gap:6px;padding:32px 48px; }
 .page-btn { background:none;border:1px solid var(--border);padding:8px 16px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.06em;color:var(--muted);transition:all .2s; }
-.page-btn:hover:not(:disabled) { background:var(--ink);color:#fff;border-color:var(--ink); }
+.page-btn:hover:not(:disabled) { background:var(--sidebar-bg);color:var(--ink);border-color:var(--sidebar-bg); }
 .page-btn.active { background:var(--gold);color:#fff;border-color:var(--gold); }
 .page-btn:disabled { opacity:.35;cursor:not-allowed; }
 
@@ -309,24 +309,27 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .card-badge-sold::before { content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#df88b7; }
 
 /* ── MODALS ── */
-.modal-bg { position:fixed;inset:0;z-index:700;background:rgba(10,8,6,.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;animation:fi .2s ease; }
+/* No black behind a window (the owner, 2026-12-10: "We don't like tha black"): a white veil over the shop, and each
+   window stands on it on a fine gold line and a soft shadow, the way a piece hangs on a gallery wall. */
+.modal-bg { position:fixed;inset:0;z-index:700;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;animation:fi .2s ease; }
 @keyframes fi { from{opacity:0}to{opacity:1} }
 .modal { background:var(--cream);max-width:900px;width:100%;display:grid;grid-template-columns:1.1fr 1fr;max-height:92vh;overflow:hidden;animation:su .3s cubic-bezier(.25,.46,.45,.94); }
 @keyframes su { from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1} }
+.modal-bg > :is(.modal, .checkout, .welcome-modal, .pay-thanks-modal) { box-shadow:0 0 0 1px #b8923f, 0 24px 64px rgba(28,26,24,.16); }
 .modal-img { max-width:100%;max-height:75vh;object-fit:contain;background:#fff;border:1.5px solid var(--gold);padding:10px;display:block; }
-.modal-zoom-bg { position:fixed;inset:0;z-index:800;background:rgba(10,8,6,.96);display:flex;align-items:center;justify-content:center;padding:40px;cursor:zoom-out;animation:fi .2s ease; }
-.modal-zoom-img { max-width:100%;max-height:100%;object-fit:contain;cursor:default; }
-.modal-zoom-close { position:fixed;top:20px;right:24px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.35);cursor:pointer;color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;transition:all .2s; }
-.modal-zoom-close:hover { background:#fff;color:var(--ink); }
+.modal-zoom-bg { position:fixed;inset:0;z-index:800;background:rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center;padding:40px;cursor:zoom-out;animation:fi .2s ease; }
+.modal-zoom-img { max-width:100%;max-height:100%;object-fit:contain;cursor:default;box-shadow:0 10px 40px rgba(28,26,24,.18); } /* a white piece keeps its edge on the white veil */
+.modal-zoom-close { position:fixed;top:20px;right:24px;width:40px;height:40px;border-radius:50%;background:#fff;border:1.5px solid #8a6a20;box-shadow:0 2px 10px rgba(28,26,24,.12);cursor:pointer;color:var(--ink);font-size:20px;display:flex;align-items:center;justify-content:center;transition:all .2s; }
+.modal-zoom-close:hover { background:var(--sidebar-bg);color:var(--ink); }
 .modal-info { padding:40px 36px;overflow-y:auto;display:flex;flex-direction:column; }
-.modal-close { align-self:flex-end;width:32px;height:32px;border-radius:50%;background:var(--cream);border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:18px;display:flex;align-items:center;justify-content:center;margin-bottom:20px;transition:all .2s;flex-shrink:0; }
-.modal-close:hover { background:var(--ink);color:#fff;border-color:var(--ink); }
+.modal-close { align-self:flex-end;width:32px;height:32px;border-radius:50%;background:var(--cream);border:1px solid #8a6a20;cursor:pointer;color:var(--ink);font-size:18px;display:flex;align-items:center;justify-content:center;margin-bottom:20px;transition:all .2s;flex-shrink:0; }
+.modal-close:hover { background:var(--sidebar-bg);color:var(--ink);border-color:#8a6a20; }
 .modal-cat { font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:10px; }
 .modal-title { font-family:'Cormorant Garamond',serif;font-size:37px;font-weight:300;line-height:1.15;margin-bottom:18px; }
 .modal-desc { font-size:17px;line-height:1.75;color:var(--muted);flex:1;margin-bottom:24px; }
 .modal-meta { font-size:16px;color:var(--muted);margin-bottom:18px;line-height:1.8; } /* "Acrylic · 6 × 6": the medium and the size on one line */
 .modal-price { font-family:'Cormorant Garamond',serif;font-size:33px;font-weight:600;color:var(--ink);margin-bottom:20px;font-variant-numeric:lining-nums; } /* money: Cormorant 600, lining figures (Andy, 11-17) */
-.buy-btn { background:var(--ink);color:#fff;border:none;padding:15px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.14em;text-transform:uppercase;width:100%;transition:background .2s;margin-bottom:8px; }
+.buy-btn { background:var(--sidebar-bg);color:var(--ink);border:none;padding:15px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.14em;text-transform:uppercase;width:100%;transition:background .2s;margin-bottom:8px; }
 .buy-btn:hover { background:var(--gold); }
 .buy-note { font-size:16px;color:var(--muted);text-align:center; }
 
@@ -344,11 +347,11 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .pay-opts { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px; }
 .pay-opt { border:2px solid var(--border);padding:18px 14px;cursor:pointer;text-align:center;transition:all .2s;background:none;width:100%; }
 .pay-opt:hover { border-color:var(--accent); }
-.pay-opt.sel { border-color:var(--ink);background:var(--ink);color:#fff; }
+.pay-opt.sel { border-color:#b0528a;background:#fff;color:var(--ink); }
 .pay-opt-icon { font-size:24px;margin-bottom:7px;display:block; }
 .pay-opt-label { font-size:13px;font-weight:500;letter-spacing:.05em; }
 .pay-opt-sub { font-size:11px;color:var(--muted);margin-top:2px; }
-.pay-opt.sel .pay-opt-sub { color:rgba(255,255,255,.55); }
+.pay-opt.sel .pay-opt-sub { color:#5b4a5c; }
 .pay-detail { background:var(--cream);padding:20px;margin-bottom:20px;border:1px solid var(--border); }
 .pay-detail h4 { font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:14px; }
 .zelle-amount { font-family:'Cormorant Garamond',serif;font-size:30px;color:var(--gold);margin-bottom:6px; }
@@ -392,8 +395,9 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .img-drop { width:100%;height:170px;border:2px dashed var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;margin-bottom:14px;transition:border-color .2s;color:var(--muted);font-size:16px; }
 .img-drop:hover { border-color:var(--accent); }
 .img-prev { width:100%;height:170px;object-fit:contain;background:#f4f4f4;margin-bottom:14px;display:block;border:1px solid var(--border);cursor:pointer; }
-.btn-p { background:var(--ink);color:#fff;border:none;padding:11px 24px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:14px;letter-spacing:.1em;text-transform:uppercase;transition:background .2s; }
-.btn-p:hover { background:#333; }
+/* The shop's main button: its pink with ink words, 6.9:1 (no black, the owner, 2026-12-10); gold on hover, 5.9:1. */
+.btn-p { background:var(--sidebar-bg);color:var(--ink);border:none;padding:11px 24px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.1em;text-transform:uppercase;transition:background .2s; }
+.btn-p:hover { background:var(--gold); }
 .btn-s { background:transparent;color:var(--muted);border:1px solid var(--border);padding:9px 18px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:14px;letter-spacing:.1em;text-transform:uppercase;transition:all .2s; }
 .btn-s:hover { border-color:var(--ink);color:var(--ink); }
 .btn-d { background:transparent;color:#c0392b;border:1px solid #e8c0bd;padding:6px 12px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;transition:all .2s; }
@@ -459,6 +463,9 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .admin-wrap .fld label, .login-wrap .fld label { font-size:16px; }
 .admin-wrap .fld input, .admin-wrap .fld textarea, .admin-wrap .fld select, .login-wrap .fld input { font-size:16px; }
 .admin-wrap .btn-p, .admin-wrap .btn-s, .admin-wrap .btn-d, .login-wrap .btn-p { font-size:16px; }
+/* Admin's sign-in page keeps its ink button: the shop's buttons went pink on 2026-12-10, and Admin stays as it is. */
+.login-wrap .btn-p { background:var(--ink);color:#fff; }
+.login-wrap .btn-p:hover { background:#333; }
 .admin-wrap .warn-msg, .admin-wrap .err, .login-wrap .err { font-size:16px; }
 /* Every Admin pink button: a deeper rose under the white words (contrast 4.75; it was 2.52), deeper still on hover. */
 .admin-wrap .btn-p,
@@ -574,9 +581,10 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .marquee-social-icon:hover { background:rgba(255,255,255,.18);border-color:#fff; }
 
 /* ── MOBILE ── */
-.sidebar-overlay { display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:190; }
+.sidebar-overlay { display:none;position:fixed;inset:0;background:rgba(255,255,255,.8);z-index:190; }
 @media(max-width:900px){
   .sidebar-overlay.open { display:block; }
+  .sidebar.open { box-shadow:12px 0 40px rgba(28,26,24,.14); }
   .topbar { padding:0 16px; }
   .topbar-right a { display:none; }
   .topbar-right { gap:10px; }
@@ -788,8 +796,8 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .cart-fab-badge { position:absolute;top:-3px;right:-3px;background:#c0392b;color:#fff;min-width:24px;height:24px;padding:0 4px;border-radius:12px;font-size:16px;line-height:1;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff; }
 .cart-icon-pulse { animation:cartIconPulse .55s ease; }
 @keyframes cartIconPulse { 0%{transform:scale(1)} 35%{transform:scale(1.35);color:var(--gold)!important} 100%{transform:scale(1)} }
-.cart-overlay { position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:599;animation:fi .2s ease; }
-.cart-drawer { position:fixed;right:0;top:0;bottom:0;width:420px;max-width:100vw;background:#fff;z-index:600;display:flex;flex-direction:column;animation:slideInRight .3s cubic-bezier(.25,.46,.45,.94); }
+.cart-overlay { position:fixed;inset:0;background:rgba(255,255,255,.8);z-index:599;animation:fi .2s ease; }
+.cart-drawer { position:fixed;right:0;top:0;bottom:0;width:420px;max-width:100vw;background:#fff;box-shadow:-1px 0 0 #b8923f, -16px 0 48px rgba(28,26,24,.14);z-index:600;display:flex;flex-direction:column;animation:slideInRight .3s cubic-bezier(.25,.46,.45,.94); }
 @keyframes slideInRight { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
 .cart-drawer-head { display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--border);font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:300; }
 .cart-drawer-body { flex:1;overflow-y:auto;padding:8px 0; }
@@ -801,7 +809,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .cart-drawer-price { font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:600;color:var(--gold);font-variant-numeric:lining-nums; }
 .cart-drawer-foot { padding:20px 24px;border-top:1px solid var(--border);background:var(--cream); }
 .cart-drawer-view-btn { width:100%;background:none;border:1.5px solid var(--ink);color:var(--ink);padding:12px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.1em;text-transform:uppercase;transition:all .2s;margin-bottom:10px; }
-.cart-drawer-view-btn:hover { background:var(--ink);color:#fff; }
+.cart-drawer-view-btn:hover { background:var(--sidebar-bg);color:var(--ink);border-color:var(--sidebar-bg); }
 
 /* ── CART PAGE ── */
 .cart-page { max-width:1100px;margin:0 auto;padding:32px 24px 64px; }
@@ -1001,7 +1009,7 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 .modal-img { max-height:75dvh; }
 .checkout { max-height:90dvh; }
 
-/* Modals: when the box is taller than the phone the dark backdrop scrolls instead of
+/* Modals: when the box is taller than the phone the backdrop scrolls instead of
    cutting the bottom off; margin:auto still centres a short box. */
 .modal-bg { overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
 .modal-bg > .modal, .modal-bg > .checkout, .modal-bg > .welcome-modal { margin:auto; flex-shrink:0; }
@@ -1075,7 +1083,7 @@ html:has(.modal-bg), html:has(.cart-drawer), html:has(.lock-scroll) { overflow:h
   /* Artwork window: it grows and the backdrop scrolls, so "Add to Cart" is always
      reachable; the close button stays pinned to the corner of the screen. */
   .modal { max-height:none;overflow:visible; }
-  /* A blur on the backdrop would make the pinned ✕ scroll away with the artwork (it becomes the ✕'s frame), so phones skip the blur; the backdrop is 88% dark anyway. */
+  /* A blur on the backdrop would make the pinned ✕ scroll away with the artwork (it becomes the ✕'s frame), so phones skip the blur; the white veil is 94% anyway. */
   .modal-bg { backdrop-filter:none;-webkit-backdrop-filter:none; }
   .modal .modal-close { position:fixed;top:max(20px, env(safe-area-inset-top, 0px));right:20px;z-index:5;margin:0;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25); }
 
@@ -1167,13 +1175,13 @@ html:has(.modal-bg), html:has(.cart-drawer), html:has(.lock-scroll) { overflow:h
   input[type=checkbox] { width:20px !important;height:20px;flex-shrink:0; }
 }
 
-/* Private Collectors Room: the artwork window stacks on a phone. */
-.cr-modal { background:#1a1816;max-width:800px;width:100%;display:grid;grid-template-columns:1fr 1fr;max-height:90vh;max-height:90dvh;overflow:hidden; }
-.cr-modal-img { width:100%;height:100%;object-fit:contain;background:#0a0908; }
+/* Private Collectors Room: the artwork window stacks on a phone. White, like the shop (no black, 2026-12-10). */
+.cr-modal { background:#fff;box-shadow:0 0 0 1px #b8923f, 0 24px 64px rgba(28,26,24,.16);max-width:800px;width:100%;display:grid;grid-template-columns:1fr 1fr;max-height:90vh;max-height:90dvh;overflow:hidden; }
+.cr-modal-img { width:100%;height:100%;object-fit:contain;background:#fff; }
 .cr-modal-info { padding:36px;display:flex;flex-direction:column;overflow-y:auto; }
 @media(max-width:700px){
   .cr-modal { grid-template-columns:1fr;max-height:none;overflow:visible;margin:auto; }
-  .cr-modal-img { height:auto;max-height:50vh;max-height:50dvh;object-fit:contain;background:#0a0908; }
+  .cr-modal-img { height:auto;max-height:50vh;max-height:50dvh;object-fit:contain;background:#fff; }
   .cr-modal-info { padding:20px 18px; }
 }
 

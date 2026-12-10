@@ -6,10 +6,10 @@ export default function ExclusiveCollectorsPage({ client, onLogout, artworks }) 
     <div style={{ minHeight:"100vh", background:"var(--cream)", fontFamily:"'DM Sans',sans-serif" }}>
       <div style={{ background:"var(--sidebar-bg)", padding:"clamp(18px, 5vw, 28px) clamp(16px, 5vw, 48px)", display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:12 }}>
         <div>
-          <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:16, letterSpacing:".16em", textTransform:"uppercase", color:"rgba(255,255,255,.55)", marginBottom:4 }}>Private Collectors Circle</div>
-          <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:26, fontWeight:300, color:"#fff" }}>Welcome{firstName ? `, ${firstName}` : ""} — Fonkiart</div>
+          <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:16, letterSpacing:".16em", textTransform:"uppercase", color:"var(--ink)", marginBottom:4 }}>Private Collectors Circle</div>
+          <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:26, fontWeight:300, color:"var(--ink)" }}>Welcome{firstName ? `, ${firstName}` : ""} — Fonkiart</div>
         </div>
-        <button className="tap" onClick={onLogout} style={{ background:"rgba(255,255,255,.12)", border:"1px solid rgba(255,255,255,.3)", padding:"10px 20px", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".08em", textTransform:"uppercase", color:"#fff" }}>
+        <button className="tap" onClick={onLogout} style={{ background:"#fff", border:"1px solid #8a6a20", padding:"10px 20px", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".08em", textTransform:"uppercase", color:"var(--ink)" }}>
           Sign Out
         </button>
       </div>
@@ -19,13 +19,16 @@ export default function ExclusiveCollectorsPage({ client, onLogout, artworks }) 
           <p style={{ fontSize:17, color:"var(--muted)", lineHeight:1.7 }}>As an exclusive collector you have first access to every available piece — including works not yet listed publicly.</p>
         </div>
         {available.length > 0 ? (
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(min(240px,100%),1fr))", gap:3 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(min(240px,100%),1fr))", gap:24 }}>
             {available.map(a => (
-              <div key={a.id} style={{ position:"relative", aspectRatio:"1", overflow:"hidden", background:"#f4f4f4" }}>
-                {a.image && <Pic src={a.image} w={640} alt={a.title} style={{ width:"100%", height:"100%", objectFit:"contain", display:"block" }} />}
-                <div style={{ position:"absolute", bottom:0, left:0, right:0, background:"linear-gradient(to top,rgba(10,8,6,.88) 0%,transparent 65%)", padding:"20px 14px 14px" }}>
-                  <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:16, color:"#fff", marginBottom:3 }}>{a.title}</div>
-                  {a.price && <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:19, fontWeight:600, fontVariantNumeric:"lining-nums", color:"var(--gold)", letterSpacing:".02em" }}>${Number(a.price).toLocaleString()}</div>}
+              // The piece whole on its own ground, and under it a white label (no black over the art, 2026-12-10).
+              <div key={a.id} style={{ background:"#ffffff", border:"1px solid #b8923f" }}>
+                <div style={{ aspectRatio:"1", overflow:"hidden", background:"#f4f4f4" }}>
+                  {a.image && <Pic src={a.image} w={640} alt={a.title} style={{ width:"100%", height:"100%", objectFit:"contain", display:"block" }} />}
+                </div>
+                <div style={{ padding:"14px 16px 16px" }}>
+                  <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:21, color:"var(--ink)", marginBottom:3 }}>{a.title}</div>
+                  {a.price && <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:19, fontWeight:600, fontVariantNumeric:"lining-nums", color:"#8a6a20", letterSpacing:".02em" }}>${Number(a.price).toLocaleString()}</div>}
                 </div>
               </div>
             ))}

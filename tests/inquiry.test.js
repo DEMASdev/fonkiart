@@ -182,5 +182,5 @@ test("the problem words can be read on their own background", () => {
   const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
   const said = (file) => read(file).match(/role="alert"[^>]*color:"(#[0-9a-f]{6})"/)[1];
   assert.ok(contrast(said("src/components/CollectorsSection.jsx"), "#ffcdf4") >= 4.5, "the Collectors Club's pink");
-  assert.ok(contrast(said("src/pages/CollectorsRoomPage.jsx"), "#0f0e0c") >= 4.5, "the Collectors Room's dark");
+  assert.ok(contrast(said("src/pages/CollectorsRoomPage.jsx"), "#ffffff") >= 4.5, "the Collectors Room's white (no black since 2026-12-10)");
 });
