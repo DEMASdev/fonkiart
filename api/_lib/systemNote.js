@@ -5,7 +5,8 @@
 // Also each piece the collectors were told about, and who joined them by a door their Leads row
 // doesn't show (newArtEmail.js). And the cover photo chosen for each collection (collectionCovers.js): the
 // note stays private, and the shop is handed only its cleaned list of collection -> photo address. Likewise the
-// collections pinned to the top of the shop (collectionPins.js): the shop is handed only their names.
+// collections pinned to the top of the shop (collectionPins.js): the shop is handed only their names. And the seasons
+// switched on or off (seasons.js): the shop is handed only those switches.
 const BUCKET = "system";
 
 // Storage's answer for a note (or its bucket) that isn't there yet: statusCode "404", "... not found".

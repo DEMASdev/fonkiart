@@ -182,7 +182,7 @@ test("the store door: GET is let in for the reminder, the Collections page's cov
   assert.notEqual(c.code, 405, "the covers read (public pictures, changes nothing) gets past the method check");
   const d = res(); await storeHandler({ method: "GET", query: { op: "pins" }, headers: {} }, d);
   assert.notEqual(d.code, 405, "the pins read (collection names only, changes nothing) gets past the method check");
-  assert.deepEqual([...GET_OPS], ["reminders", "covers", "pins"]);
+  assert.deepEqual([...GET_OPS], ["reminders", "covers", "pins", "seasons"]);
   assert.equal(typeof STORE_OPS.reminders, "function");
 });
 

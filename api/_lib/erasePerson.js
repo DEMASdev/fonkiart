@@ -75,6 +75,7 @@ export const NOTES = {
   "newart-sent/": "holds nobody: each piece the collectors were told about, when, how many and the groups picked",
   "collection-covers.json": "holds nobody: the cover photo chosen for each collection",
   "collection-pins.json": "holds nobody: the collections pinned to the top of the shop, in their order",
+  "seasons.json": "holds nobody: the seasons switched on or off for the shop",
 };
 const COUPONS_NOTE = "coupons-sent.json";
 const REMINDERS_NOTE = "reminders.json";

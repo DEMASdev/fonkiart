@@ -64,6 +64,8 @@ export const component = async (file, given, name = "default") => (await part(fi
 
 // Drawn, with its state kept between draws. A component of its own inside it keeps its own state (by its
 // place on the screen, and its key).
+// An effect's clean-up, run when a screen goes. Only an effect's own: a state value may well hold an "off" of its own.
+const stop = (h) => { if (h && typeof h === "object" && "deps" in h && typeof h.off === "function") h.off(); };
 export function draw(Component, props = {}) {
   const inner = new Map();
   let seen = null;
@@ -84,7 +86,7 @@ export function draw(Component, props = {}) {
     const outer = drawing; drawing = d; d.at = 0; d.drawn += 1;
     seen = new Set();
     try { d.tree = { type: "#", props: {}, children: flat(Component(d.props)) }; } finally { drawing = outer; }
-    for (const [key, kid] of inner) if (!seen.has(key)) { kid.hooks.forEach(h => h?.off?.()); inner.delete(key); }
+    for (const [key, kid] of inner) if (!seen.has(key)) { kid.hooks.forEach(stop); inner.delete(key); }
     for (const run of [...d.effects.splice(0), ...[...inner.values()].flatMap(k => k.effects.splice(0))]) run();
   };
   d.props = props;
@@ -100,7 +102,7 @@ export function draw(Component, props = {}) {
     type: (n, value) => n.props.onChange({ target: { value } }),
     alerts: () => find((n) => n.props.role === "alert").map(words),
     give: (more) => { d.props = { ...d.props, ...more }; d.draw(); },
-    close: () => { d.closed = true; for (const kid of [d, ...inner.values()]) kid.hooks.forEach(h => h?.off?.()); },
+    close: () => { d.closed = true; for (const kid of [d, ...inner.values()]) kid.hooks.forEach(stop); },
   };
 }
 export const settle = async () => { for (let k = 0; k < 8; k++) await new Promise((r) => setImmediate(r)); };

@@ -13,6 +13,7 @@ import { shopSettings } from "./lib/shopSettings";
 import { isSignInLink, landing } from "./lib/landing";
 import { NAV_ITEMS, DEFAULT_CATEGORIES, DEFAULT_STATE } from "./constants";
 import { NEWS_ID } from "./lib/a11y";
+import { readPreview } from "./lib/seasons";
 
 import CookieBanner from "./components/CookieBanner";
 import Footer from "./components/Footer";
@@ -20,6 +21,7 @@ import MarqueeStrip from "./components/MarqueeStrip";
 import SocialIcons from "./components/SocialIcons";
 import FloatingCart from "./components/FloatingCart";
 import CartJoy from "./components/CartJoy";
+import SeasonalLayer from "./components/SeasonalLayer";
 import MobileBottomNav from "./components/MobileBottomNav";
 import WelcomeModal from "./components/WelcomeModal";
 import CartMemory from "./components/CartMemory";
@@ -105,7 +107,7 @@ export default function App() {
   // site not a chat site").
   // The invoice link (?invoice=<token>) does the same (Andy, 2026-11-17: "should go to
   // the site ... not to some lost page somewhere").
-  const [page, setPage] = useState(() => (threadToken ? "conversation" : invoiceToken ? "invoice" : cardReturn ? "card-return" : unsubToken ? "unsubscribe" : resetLink ? "home" : adminLink ? "admin" : keep.get("fonkiart-page") || "home"));
+  const [page, setPage] = useState(() => (threadToken ? "conversation" : invoiceToken ? "invoice" : cardReturn ? "card-return" : unsubToken ? "unsubscribe" : resetLink ? "home" : adminLink ? "admin" : readPreview(window.location.search) ? "home" : keep.get("fonkiart-page") || "home"));
   const pageRef = useRef(page);
   useEffect(() => { pageRef.current = page; }, [page]);
   useEffect(() => {
@@ -525,6 +527,8 @@ export default function App() {
           <PriceInquiryModal item={deepPriceInquiry} onClose={() => setDeepPriceInquiry(null)} />
         )}
         {joy && <CartJoy key={joy.n} item={joy.item} onDone={() => setJoy(null)} />}
+        {/* The season falling across the shop (src/lib/seasons.js): never over a piece's window, the cart or a payment. */}
+        <SeasonalLayer page={page} cartOpen={cartOpen} />
       </div>
     </div>
   );
