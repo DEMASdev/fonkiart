@@ -466,7 +466,7 @@ export default function App() {
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               {user && <span style={{ position:"absolute", bottom:"calc(50% - 11px)", right:"calc(50% - 11px)", width:8, height:8, borderRadius:"50%", background:"var(--ok)", border:"1px solid #fff" }} />}
             </button>
-            {page !== "home" && <button className="topbar-home-btn" onClick={() => setPage("home")} style={{ background:"none", border:"none", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".1em", color:"var(--gold)", display:"flex", alignItems:"center", gap:5, padding:0 }}>← Home</button>}
+            {page !== "home" && <button className="topbar-home-btn" onClick={() => setPage("home")} style={{ background:"none", border:"none", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".1em", color:"#8a6a20", display:"flex", alignItems:"center", gap:5, padding:0 }}>← Home</button>}
             {page === "home" && <button className="topbar-tag" onClick={() => goToPage("catalog")} style={{ cursor:"pointer", border:"none" }}>Shop Now</button>}
           </div>
         </div>

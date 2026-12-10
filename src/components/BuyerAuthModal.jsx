@@ -13,7 +13,7 @@ const ADMIN_EMAIL = "fonkiart@gmail.com";
 const CANT_CHECK = "We couldn't check that just now. Please check your internet and try again.";
 // Asked, and the password is not the one: said gently, with the way back in.
 const WRONG_PASSWORD = "That email and password don't match. Please try again, or choose “Forgot password?”.";
-const linkBtn = { background:"none", border:"none", cursor:"pointer", color:"var(--gold)", fontSize:16, fontFamily:"'DM Sans',sans-serif", textDecoration:"underline", textUnderlineOffset:3, padding:0 };
+const linkBtn = { background:"none", border:"none", cursor:"pointer", color:"#8a6a20", fontSize:16, fontFamily:"'DM Sans',sans-serif", textDecoration:"underline", textUnderlineOffset:3, padding:0 };
 
 const TabBtn = ({ label, active, onClick }) => (
   <button onClick={onClick} aria-pressed={active}
@@ -313,7 +313,7 @@ export default function BuyerAuthModal({ onClose, onAdminLogin, onClientLogin, i
             <p style={{ fontSize:17, color:"var(--muted)", lineHeight:1.6, marginBottom:8 }}>
               Congratulations on your new account.
             </p>
-            <p style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:22, color:"var(--gold)", lineHeight:1.4 }}>
+            <p style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:22, color:"#8a6a20", lineHeight:1.4 }}>
               Welcome to Fonkiart —<br />
               Original Art & Fine Art Prints
             </p>

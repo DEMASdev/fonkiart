@@ -123,7 +123,7 @@ export default function BuyerDashboard({ user, onLogout, onBack }) {
                       </div>
                       <div style={{ display:"flex", alignItems:"center", gap:16, flexShrink:0 }}>
                         {o.amount && (
-                          <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:22, fontWeight:600, fontVariantNumeric:"lining-nums", color:"var(--gold)" }}>
+                          <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:22, fontWeight:600, fontVariantNumeric:"lining-nums", color:"#8a6a20" }}>
                             ${Number(o.amount).toLocaleString()}
                           </div>
                         )}
@@ -162,7 +162,7 @@ export default function BuyerDashboard({ user, onLogout, onBack }) {
               ))}
               <p style={{ fontSize:16, color:"var(--muted)", marginTop:20, lineHeight:1.6 }}>
                 To update your shipping address or phone number, contact us at{" "}
-                <a href={`mailto:${SHOP_EMAIL}`} style={{ color:"var(--gold)" }}>{SHOP_EMAIL}</a> and we'll update it for you.
+                <a href={`mailto:${SHOP_EMAIL}`} style={{ color:"#8a6a20" }}>{SHOP_EMAIL}</a> and we'll update it for you.
               </p>
             </div>
 

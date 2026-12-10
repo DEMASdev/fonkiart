@@ -97,7 +97,7 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
           {(item.medium || item.dimensions) && <p className="modal-meta">{[item.medium, item.dimensions && sizeOf(item.dimensions)].filter(Boolean).join(" · ")}</p>}
           {saleOf(item) !== null
             ? <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
-                <div className="modal-price" style={{color:"var(--gold)",marginBottom:0}}>${saleOf(item).toLocaleString()}</div>
+                <div className="modal-price" style={{color:"#8a6a20",marginBottom:0}}>${saleOf(item).toLocaleString()}</div>
                 {item.price && <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:23,fontWeight:600,fontVariantNumeric:"lining-nums",color:"var(--muted)",textDecoration:"line-through"}}><span className="sr-only">Was </span>${Number(item.price).toLocaleString()}</div>}
               </div>
             : item.price

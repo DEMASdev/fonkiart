@@ -708,7 +708,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
                 {couponStatus==="need-email"  && <p role="alert" style={{fontSize:16,color:"#c0392b",marginTop:6}}>Enter your email address first, then apply the coupon.</p>}
                 {couponStatus==="wrong-email" && <p role="alert" style={{fontSize:16,color:"#c0392b",marginTop:6}}>This coupon is not linked to this email address.</p>}
               </div>
-              <button className="confirm-btn checkout-go" style={{ background:detailsOk?"var(--gold)":"var(--border)" }} onClick={continueDetails}>Continue →</button>
+              <button className={`confirm-btn checkout-go${detailsOk ? "" : " is-not-ready"}`} onClick={continueDetails}>Continue →</button>
               {checkoutError && <p role="alert" style={{ fontSize:16, color:"#c0392b", marginTop:8, textAlign:"center" }}>{checkoutError}</p>}
             </>
           )}
@@ -719,7 +719,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
               <h2 className="checkout-q">How would you like to pay?</h2>
               {refused && <p className="pay-calm" role="status">{refused}</p>}
               <PayRows rows={rows} value={method} onChoose={(id) => { stopLooking(); setMethod(id); if (isStripe(id)) stripeJsReady(); }} />
-              <button className="confirm-btn checkout-go" style={{ background:canNext?"var(--gold)":"var(--border)" }} onClick={handleContinue} disabled={looking}>{looking ? "One moment…" : "Continue →"}</button>
+              <button className={`confirm-btn checkout-go${canNext ? "" : " is-not-ready"}`} onClick={handleContinue} disabled={looking}>{looking ? "One moment…" : "Continue →"}</button>
               {checkoutError && <p role="alert" style={{ fontSize:16, color:"#c0392b", marginTop:8, textAlign:"center" }}>{checkoutError}</p>}
             </>
           )}

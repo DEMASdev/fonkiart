@@ -209,7 +209,10 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
   padding:52px 48px 44px;background:#fff;
   margin-bottom:0;border-bottom:3px solid var(--gold);
 }
-.page-hero-eyebrow { font-size:16px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:14px; }
+/* GOLD WORDS (2026-12-10): words in the gold are #8a6a20, the shop's gold deep enough to read (5.04:1 on white).
+   The bright gold #b8923f (2.91:1 on white) stays on the lines, hairlines, borders, stars and icons. On the pink (the welcome
+   window's 15% OFF) the deep gold still reads only 2:1, so there the words are ink. */
+.page-hero-eyebrow { font-size:16px;letter-spacing:.18em;text-transform:uppercase;color:#8a6a20;margin-bottom:14px; }
 .page-hero-title { font-family:'Cormorant Garamond',serif;font-size:clamp(36px,4vw,56px);font-weight:300;color:var(--ink);line-height:1.1; }
 .page-hero-sub { font-size:17px;color:var(--muted);margin-top:14px;max-width:520px;line-height:1.6; }
 
@@ -324,7 +327,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .modal-info { padding:40px 36px;overflow-y:auto;display:flex;flex-direction:column; }
 .modal-close { align-self:flex-end;width:32px;height:32px;border-radius:50%;background:var(--cream);border:1px solid #8a6a20;cursor:pointer;color:var(--ink);font-size:18px;display:flex;align-items:center;justify-content:center;margin-bottom:20px;transition:all .2s;flex-shrink:0; }
 .modal-close:hover { background:var(--sidebar-bg);color:var(--ink);border-color:#8a6a20; }
-.modal-cat { font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:10px; }
+.modal-cat { font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:#8a6a20;margin-bottom:10px; }
 .modal-title { font-family:'Cormorant Garamond',serif;font-size:37px;font-weight:300;line-height:1.15;margin-bottom:18px; }
 .modal-desc { font-size:17px;line-height:1.75;color:var(--muted);flex:1;margin-bottom:24px; }
 .modal-meta { font-size:16px;color:var(--muted);margin-bottom:18px;line-height:1.8; } /* "Acrylic · 6 × 6": the medium and the size on one line */
@@ -354,11 +357,17 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .pay-opt.sel .pay-opt-sub { color:#5b4a5c; }
 .pay-detail { background:var(--cream);padding:20px;margin-bottom:20px;border:1px solid var(--border); }
 .pay-detail h4 { font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:14px; }
-.zelle-amount { font-family:'Cormorant Garamond',serif;font-size:30px;color:var(--gold);margin-bottom:6px; }
+.zelle-amount { font-family:'Cormorant Garamond',serif;font-size:30px;color:#8a6a20;margin-bottom:6px; }
 .zelle-contact { font-size:17px;font-weight:500;color:var(--ink);margin-bottom:12px; }
 .zelle-steps { font-size:13px;color:var(--muted);line-height:1.85; }
-.confirm-btn { background:var(--gold);color:#fff;border:none;padding:14px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.14em;text-transform:uppercase;width:100%;transition:background .2s; }
-.confirm-btn:hover { background:#a07a3a; }
+/* THE MAIN ACTION OF A STEP (Continue, Checkout, Continue Shopping, I've Sent the Payment, Unsubscribe): pink with
+   ink words (6.89:1), gold with ink words under the pointer (5.97:1), the same as .btn-p and .buy-btn (2026-12-10:
+   white on gold read 2.9:1). Not ready yet, or busy: lilac grey with plum words, the shop's disabled look. It
+   keeps the browser's own keyboard ring. */
+.confirm-btn { background:var(--sidebar-bg);color:var(--ink);border:none;padding:14px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.14em;text-transform:uppercase;width:100%;transition:background .2s; }
+.confirm-btn:hover { background:var(--gold);color:var(--ink); }
+.confirm-btn.is-not-ready, .confirm-btn.is-not-ready:hover, .confirm-btn:disabled, .confirm-btn:disabled:hover { background:#ece7ee;color:#5b4a5c; }
+.confirm-btn:disabled { cursor:default; }
 .stripe-btn { background:#635bff;color:#fff;border:none;padding:14px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;letter-spacing:.08em;width:100%;transition:background .2s; }
 .stripe-btn:hover { background:#4b44cc; }
 
@@ -526,7 +535,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .welcome-top { background:var(--sidebar-bg);padding:22px 24px 18px;display:flex;align-items:center;gap:16px; }
 .welcome-pct-wrap { flex-shrink:0; }
 .welcome-pct { font-family:'Cormorant Garamond',serif;font-size:60px;font-weight:300;color:#fff;line-height:1;font-variant-numeric:lining-nums; } /* a 5 that hangs below its line ran into OFF */
-.welcome-pct-off { font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-weight:500; }
+.welcome-pct-off { font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);font-weight:500; }
 .welcome-top-title { font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:300;color:#fff;line-height:1.2;margin-bottom:6px; }
 .welcome-top-sub { font-size:17px;color:rgba(255,255,255,.55);line-height:1.45; }
 .welcome-body { padding:22px 26px 26px;flex:1; }
@@ -754,7 +763,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .own-art .pay-art-pic { width:auto;height:auto;max-width:100%;max-height:min(56vh, 520px); }
 .own-art .pay-art-info { margin-top:20px;max-width:100%; }
 .own-art .pay-art-title { font-size:29px; }
-.own-art .pay-art-price { font-size:26px;color:var(--gold); }
+.own-art .pay-art-price { font-size:26px;color:#8a6a20; }
 .own-art.is-many .pay-art-pic { max-height:min(44vh, 380px); }
 .own-art .pay-art-info:first-child { margin-top:0; }
 .pay-art > .own-art + .pay-art-total { margin-top:14px; }
@@ -806,21 +815,21 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .cart-drawer-art .shine { --edge:3px;--mat:5px;--star:18px; }
 .cart-drawer-item img { display:block;width:auto;height:auto;max-width:100%;max-height:180px;object-fit:contain;background:#fff; }
 .cart-drawer-title { font-size:17px;font-weight:500;margin-bottom:3px;line-height:1.3; }
-.cart-drawer-price { font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:600;color:var(--gold);font-variant-numeric:lining-nums; }
+.cart-drawer-price { font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:600;color:#8a6a20;font-variant-numeric:lining-nums; }
 .cart-drawer-foot { padding:20px 24px;border-top:1px solid var(--border);background:var(--cream); }
 .cart-drawer-view-btn { width:100%;background:none;border:1.5px solid var(--ink);color:var(--ink);padding:12px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.1em;text-transform:uppercase;transition:all .2s;margin-bottom:10px; }
 .cart-drawer-view-btn:hover { background:var(--sidebar-bg);color:var(--ink);border-color:var(--sidebar-bg); }
 
 /* ── CART PAGE ── */
 .cart-page { max-width:1100px;margin:0 auto;padding:32px 24px 64px; }
-.cart-page-return { background:none;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.08em;color:var(--gold);padding:0;margin-bottom:20px; }
+.cart-page-return { background:none;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.08em;color:#8a6a20;padding:0;margin-bottom:20px; }
 .cart-page-title { font-family:'Cormorant Garamond',serif;font-size:34px;font-weight:300;margin-bottom:28px;font-variant-numeric:lining-nums; } /* the (1) in lining figures */
 .cart-page-layout { display:grid;grid-template-columns:1fr 320px;gap:40px;align-items:start; }
 .cart-page-items { display:flex;flex-direction:column; }
 .cart-page-item { display:grid;grid-template-columns:280px minmax(0,1fr) auto;gap:28px;align-items:center;padding:30px 0;border-bottom:1px solid var(--border); }
 .cart-page-art { display:grid;place-items:center;min-height:160px; }
 .cart-page-item img { display:block;width:auto;height:auto;max-width:100%;max-height:300px;object-fit:contain;background:#fff;cursor:pointer; }
-.cart-page-item-cat { font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:4px; }
+.cart-page-item-cat { font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:#8a6a20;margin-bottom:4px; }
 .cart-page-item-title { font-size:20px;font-weight:500;margin-bottom:6px;cursor:pointer; }
 .cart-page-item-price { font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;letter-spacing:.02em;color:var(--ink);font-variant-numeric:lining-nums; }
 .cart-page-item-remove { background:none;border:none;cursor:pointer;color:var(--muted);font-size:18px;padding:0;transition:color .2s; }
@@ -876,7 +885,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .quicklink-item { padding:22px 28px;cursor:pointer;transition:background .18s; }
 .quicklink-label { font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:500;color:var(--ink);margin-bottom:6px;line-height:1.1; }
 .quicklink-desc { font-size:17px;color:var(--muted);margin-bottom:12px;line-height:1.45; }
-.quicklink-cta { font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-weight:500; }
+.quicklink-cta { font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:#8a6a20;font-weight:500; }
 
 /* ── COLLECTORS MOBILE ── */
 @media(max-width:900px){
@@ -919,7 +928,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .inv-congrats-rule { display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px; }
 .inv-congrats-rule::before, .inv-congrats-rule::after { content:"";width:40px;height:1px;background:var(--border); }
 .inv-congrats-title { font-family:'Cormorant Garamond',serif;font-style:italic;font-weight:400;font-size:clamp(20px,5.6vw,24px);line-height:1.25;color:var(--ink);text-wrap:balance; }
-.inv-congrats-sub { font-family:'Cormorant Garamond',serif;font-weight:600;font-size:calc(var(--inv-small) + 1px);letter-spacing:.24em;padding-left:.24em;text-transform:uppercase;color:var(--gold);margin-top:6px; }
+.inv-congrats-sub { font-family:'Cormorant Garamond',serif;font-weight:600;font-size:calc(var(--inv-small) + 1px);letter-spacing:.24em;padding-left:.24em;text-transform:uppercase;color:#8a6a20;margin-top:6px; }
 .invoice-row { display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--border); }
 .invoice-label { font-size:var(--inv-small);letter-spacing:.1em;text-transform:uppercase;color:var(--muted); }
 .invoice-value { font-size:calc(var(--inv-text) + 1px);color:var(--ink);font-weight:500; }
@@ -928,7 +937,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 /* The total keeps the Fonkiart serif, with LINING figures, so a 1 is a real 1 and not a Roman I
    (Andy, 2026-11-17, on "TOTAL PAID $1": "the number 1 can't be read well in that font"). He saw it
    next to the plain-font version and chose this one ("9" on his sheet). */
-.invoice-total .invoice-value { font-family:'Cormorant Garamond',serif;font-size:var(--inv-num);color:var(--gold);font-weight:600;letter-spacing:.02em;font-variant-numeric:lining-nums; }
+.invoice-total .invoice-value { font-family:'Cormorant Garamond',serif;font-size:var(--inv-num);color:#8a6a20;font-weight:600;letter-spacing:.02em;font-variant-numeric:lining-nums; }
 .invoice-pay-section { margin-top:32px;padding-top:24px;border-top:1px solid var(--border); }
 .invoice-pay-option { background:var(--cream);border:1px solid var(--border);padding:20px 24px;margin-bottom:12px; }
 .invoice-pay-title { font-size:var(--inv-small);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:8px; }
@@ -970,8 +979,8 @@ div.inv-strip { grid-template-columns:minmax(0,1fr);grid-template-areas:none;pad
 div.inv-strip .inv-strip-text { display:flex;flex-direction:column;gap:1px;min-width:0; }
 .inv-strip-title { grid-area:title;font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:500;line-height:1.2;color:var(--ink);overflow-wrap:anywhere; }
 .inv-strip-total { grid-area:total;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px; }
-.inv-strip-money { font-family:'Cormorant Garamond',serif;font-size:25px;font-weight:600;line-height:1.15;letter-spacing:.02em;color:var(--gold);font-variant-numeric:lining-nums; }
-.inv-strip-hint { grid-area:hint;font-size:var(--inv-small);letter-spacing:.06em;color:var(--gold);white-space:nowrap; }
+.inv-strip-money { font-family:'Cormorant Garamond',serif;font-size:25px;font-weight:600;line-height:1.15;letter-spacing:.02em;color:#8a6a20;font-variant-numeric:lining-nums; }
+.inv-strip-hint { grid-area:hint;font-size:var(--inv-small);letter-spacing:.06em;color:#8a6a20;white-space:nowrap; }
 .inv-side-pic { display:none;margin:10px 0 0;padding:16px;background:#fff;text-align:center; }
 .inv-side-pic .shine { --mat:10px; }
 .inv-side-art.is-open .inv-side-pic { display:block; }
@@ -1706,7 +1715,7 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .care a { color:var(--ink);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere; }
 .care .care-lead { font-family:'Cormorant Garamond',serif;font-style:italic;font-size:30px;font-weight:400;line-height:1.4;color:var(--ink);max-width:34ch;margin-bottom:44px; }
 .care-part { display:grid;grid-template-columns:72px minmax(0,1fr);gap:0 20px;padding:36px 0;border-top:1px solid var(--border); }
-.care-num { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:300;line-height:1.25;letter-spacing:.08em;color:var(--gold); }
+.care-num { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:300;line-height:1.25;letter-spacing:.08em;color:#8a6a20; }
 .care-part p { max-width:64ch; }
 .care-promise { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:8px; }
 .care-promise > div { padding:28px 28px 26px;border-radius:16px;border:1px solid var(--border);background:#fff;box-shadow:0 1px 4px rgba(28,26,24,.05); }
@@ -1764,14 +1773,14 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .checkout-piece-label::before { content:"";display:block;width:40px;height:1px;background:var(--gold);margin:0 auto 14px; }
 .checkout-piece-title { font-family:'Cormorant Garamond',serif;font-size:27px;font-weight:500;line-height:1.2;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance; }
 .checkout-piece-meta { font-size:16px;line-height:1.5;color:var(--quiet);margin-top:4px; }
-.checkout-piece-price { font-family:'Cormorant Garamond',serif;font-size:27px;font-weight:600;line-height:1.2;letter-spacing:.02em;color:var(--gold);font-variant-numeric:lining-nums;margin-top:6px; }
+.checkout-piece-price { font-family:'Cormorant Garamond',serif;font-size:27px;font-weight:600;line-height:1.2;letter-spacing:.02em;color:#8a6a20;font-variant-numeric:lining-nums;margin-top:6px; }
 .checkout-off { font-size:16px;color:var(--ok);margin-top:2px; }
 .checkout-wall-total { display:flex;justify-content:center;align-items:baseline;gap:14px;margin-top:24px;padding-top:16px;border-top:1px solid var(--line); }
 .checkout-wall-total-label { font-size:16px;letter-spacing:.14em;text-transform:uppercase;color:var(--quiet); }
-.checkout-wall-total-sum { font-family:'Cormorant Garamond',serif;font-size:31px;font-weight:600;letter-spacing:.02em;color:var(--gold);font-variant-numeric:lining-nums; }
+.checkout-wall-total-sum { font-family:'Cormorant Garamond',serif;font-size:31px;font-weight:600;letter-spacing:.02em;color:#8a6a20;font-variant-numeric:lining-nums; }
 .checkout-wall-total-off { text-align:center; }
 .checkout-steps { padding:28px 20px 36px;border-top:1px solid var(--line); }
-.checkout-eyebrow { font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:0 0 6px; }
+.checkout-eyebrow { font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:#8a6a20;margin:0 0 6px; }
 .checkout-gallery .checkout-q { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:400;line-height:1.15;color:var(--ink);margin:0 0 22px;text-wrap:balance; }
 .checkout-back { display:inline-flex;align-items:center;min-height:44px;margin:-8px 0 4px;padding:0;background:none;border:0;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--quiet); }
 .checkout-back:hover { color:var(--ink); }
