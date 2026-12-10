@@ -1,7 +1,7 @@
 import { InputError } from "./errors.js";
 import { EMAIL_RE, canChoose, couponsOf, lower, sendCoupon, sentCoupons } from "./couponMail.js";
 import { couponDiscount } from "./storeOps.js";
-import { artPrice, findPricedArtwork } from "./artworks.js";
+import { artPrice, pricedForOrder } from "./artworks.js";
 // The same rule as Admin -> Orders "Didn't finish paying", imported, never copied.
 import { cartRef, unfinishedCard } from "../../src/lib/orderRow.js";
 
@@ -18,10 +18,13 @@ const checkoutOf = (row) => cartRef(row) || `#${row.id}`;
 
 // A checkout's pieces, and which of them can still be bought: one per row (two copies of a print are
 // two), with the shop's own price, null when it has none or the piece wasn't found.
+// Each row's own piece (artworks.js pricedForOrder: the one its order noted by id, else by its title),
+// by row id: two pieces may share a title.
 const named = (row) => typeof row.item_title === "string" && row.item_title.trim() !== "";
-const titlesOf = (rows) => [...new Set(rows.filter(named).map(r => r.item_title))];
-const forSale = (rows, arts) => rows.filter(r => named(r) && arts.get(r.item_title)?.isSold !== true)
-  .map(r => ({ title: r.item_title, price: artPrice(arts.get(r.item_title)) }));
+const uniqueRows = (rows) => [...new Map(rows.filter(named).map(r => [r.id, r])).values()];
+const artsOf = (db, rows, quiet = false) => Promise.all(uniqueRows(rows).map(async r => [r.id, await (quiet ? pricedForOrder(db, r).catch(() => null) : pricedForOrder(db, r))]));
+const forSale = (rows, arts) => rows.filter(r => named(r) && arts.get(r.id)?.isSold !== true)
+  .map(r => ({ title: r.item_title, price: artPrice(arts.get(r.id)) }));
 
 // Every row of the checkout `row` belongs to (the same reference and email), still unfinished, out
 // of these rows.
@@ -38,7 +41,7 @@ async function piecesFor(db, rows) {
   const { data } = emails.length ? await db.from("Orders").select("id,client_email,item_title,notes,status").in("client_email", emails) : {};
   const checkouts = new Map(rows.map(r => [r.id, sameCheckout(r, data || rows)]));
   try {
-    const arts = new Map(await Promise.all(titlesOf([...checkouts.values()].flat()).map(async t => [t, await findPricedArtwork(db, t)])));
+    const arts = new Map(await artsOf(db, [...checkouts.values()].flat()));
     return new Map([...checkouts].map(([id, list]) => [id, forSale(list, arts)]));
   } catch (e) {
     console.warn("coupon status: the pieces couldn't be read:", e?.message || e);
@@ -103,7 +106,7 @@ export async function couponSend(db, body, mail, now = new Date()) {
   if (before?.at) return { sent: false, why: "sent", ref, sentAt: before.at, ...(before.said ? { said: before.said } : {}) };
 
   const rows = await checkoutRows(db, row);
-  const arts = new Map(await Promise.all(titlesOf(rows).map(async t => [t, await findPricedArtwork(db, t).catch(() => null)])));
+  const arts = new Map(await artsOf(db, rows, true));
   const pieces = forSale(rows, arts);
   if (!pieces.length) return { sent: false, why: "sold" };
   const out = await sendCoupon(db, mail, { email, name: row.ship_name || row.client_name, pieces, amount: body, key: ref, source: "unfinished-checkout", now });

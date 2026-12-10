@@ -7,7 +7,7 @@ import { checkCollectorPassword, isScrambled, scrambleCollectorPassword } from "
 import { opCustomerResetRequest, opCustomerResetSet } from "./customerReset.js";
 import { siteUrl } from "./site.js";
 import { clientKey, tryTwice, tellShop } from "./shopTrouble.js";
-import { artPrice, cardPicture, findPricedArtwork, heldStuck, holdArtForOrder, markSoldForOrder, otherPageClearing, releaseArtForOrder } from "./artworks.js";
+import { artId, artPrice, cardPicture, findPricedArtworkById, heldStuck, holdArtForOrder, markSoldForOrder, noteOrderArts, otherPageClearing, releaseArtForOrder } from "./artworks.js";
 import { opThread, opThreadReply, opInbound } from "./threads.js";
 import { opReminders } from "./reminders.js";
 import { invoiceNumber } from "./invoiceNumber.js";
@@ -253,9 +253,11 @@ async function orderCoupon(db, typed, email) {
 // the Artworks table, and which of them are sold. prices: null when a piece has no price there, or two
 // pieces share its title, or the table can't be read: then nothing can be checked. arts: the Artworks
 // rows, piece for piece (null for one the shop can't find), or null when the table can't be read.
-async function shopNow(db, titles) {
+// ids: each piece's artwork id, when the cart sent one: then that exact piece, if its title is the
+// line's own (artworks.js findPricedArtworkById); none: by its title, as before.
+async function shopNow(db, titles, ids = []) {
   try {
-    const arts = await Promise.all(titles.map(t => findPricedArtwork(db, t)));
+    const arts = await Promise.all(titles.map((t, n) => findPricedArtworkById(db, ids[n], t)));
     const prices = arts.map(artPrice);
     return { prices: prices.every(p => p !== null) ? prices : null, sold: titles.filter((t, n) => arts[n]?.isSold === true), arts };
   } catch (e) {
@@ -294,7 +296,7 @@ export async function opCartCheck(db, body, req = {}) {
   if (!list.length || list.length > 25) throw new InputError("Bad items");
   const titles = list.map(i => text(i?.title, 300, "item", { required: true }));
   const { lead, sizes } = await orderCoupon(db, body.couponCode, text(body.email, 254, "email"));
-  const { prices, sold, arts } = await shopNow(db, titles);
+  const { prices, sold, arts } = await shopNow(db, titles, list.map(i => artId(i?.id)));
   const said = sold.map(title => ({ title, line: soldLine(title) }));
   const pieces = titles.map((title, n) => ({ title, art: arts?.[n] })).filter(p => p.art?.isSold !== true);
   const room = roomOnly(pieces);
@@ -384,7 +386,8 @@ export async function opOrder(db, body, mail, { price, collector } = {}) {
   const { firstName, email, phone, fullName, addr, ship } = d;
   const list = Array.isArray(body.items) ? body.items : [];
   if (!list.length || list.length > 25) throw new InputError("Bad items");
-  let items = list.map(i => ({ title: text(i?.title, 300, "item", { required: true }), amount: amountField(i?.amount) }));
+  let items = list.map(i => ({ title: text(i?.title, 300, "item", { required: true }), amount: amountField(i?.amount), id: artId(i?.id) }));
+  const named = items.map(i => !!i.id); // the lines whose piece the cart named by its artwork id
   let total = amountField(body.total);
   let orderRef = text(body.orderRef, 20, "order reference");
   if (orderRef && !/^FA-\d{1,9}$/.test(orderRef)) throw new InputError("Bad order reference");
@@ -393,9 +396,11 @@ export async function opOrder(db, body, mail, { price, collector } = {}) {
   const { code, lead: couponLead, sizes } = await orderCoupon(db, body.couponCode, email);
   const flags = [];
   let cut = { size: sizes.at(-1) }; // with no prices to go by, the code's newest size speaks for itself
-  if (price) { cut = await price(items, sizes); ({ items, total } = cut); }
+  let artIds = items.map(() => null); // the piece each line was priced as (artworks.js), kept with the order
+  if (price) { cut = await price(items, sizes); ({ items, total } = cut); artIds = items.map(i => i.id ?? null); }
   else {
-    const { prices, sold, arts } = await shopNow(db, items.map(i => i.title));
+    const { prices, sold, arts } = await shopNow(db, items.map(i => i.title), items.map(i => i.id));
+    artIds = items.map((_, n) => arts?.[n]?.id ?? null);
     const pieces = items.map(({ title }, n) => ({ title, art: arts?.[n] })).filter(p => p.art?.isSold !== true);
     const room = roomOnly(pieces);
     if (room.length && !(await collector?.())) throw new InputError(room.map(roomLine).join(" "), 409);
@@ -418,6 +423,12 @@ export async function opOrder(db, body, mail, { price, collector } = {}) {
   const ids = (savedRows || []).map(r => r.id).filter(id => Number.isSafeInteger(id));
   let numberUnsaved = false;
   if (ids.length) orderRef = await ownRef(db, ids, orderRef, notesFor, () => { numberUnsaved = true; });
+  // Which piece each row is, by its artwork id, for SOLD, the bank hold and their re-pricing later
+  // (artworks.js noteOrderArts): two pieces may share a title. Only lines the cart named by id. The
+  // rows were saved in the lines' order, so their ids rise with it. Not kept: the shop is told below.
+  const rowsUp = [...ids].sort((a, b) => a - b);
+  const arted = ids.length === items.length ? items.map((it, n) => ({ row: rowsUp[n], title: it.title, art: named[n] ? artIds[n] : null })) : [];
+  const artsKept = await noteOrderArts(db, orderRef, arted);
 
   // The emails start at once; the client card and the spent coupon are written beside them, each tried
   // twice. A buyer never waits on them or sees them fail, but the shop is emailed what was lost
@@ -437,6 +448,9 @@ export async function opOrder(db, body, mail, { price, collector } = {}) {
     cardSide.error && tellShop(mail, { what: `${fullName || email} is not under Clients`,
       lose: `The order ${orderRef} was saved, but the website could not make a client card for ${email}, so they will not show in Admin → Clients.`,
       fix: "In Admin → Clients, tap + Add Client and enter them by hand.", pieces: items.map(i => i.title), once: clientKey(email), db }),
+    !artsKept && tellShop(mail, { what: `Order ${orderRef} may not mark its pieces Sold by itself`,
+      lose: `The order ${orderRef} was saved, but the website could not note which exact pieces it is for. A piece that shares its title with another will not be marked Sold by itself once the order is paid.`,
+      fix: "Once this order is paid, open Admin → Artworks and tick “Mark as Sold” on its pieces by hand.", pieces: items.map(i => i.title) }),
     numberUnsaved && tellShop(mail, { what: `Order ${orderRef} may share its number`,
       lose: `The order was saved with the number ${orderRef}, which was a guess made before it was saved, and the website could not replace it with its own. Another order placed at the same moment may carry the same number.`,
       fix: "In Admin → Orders, look for two orders with this number. If you find them, tell the buyer the right one.", pieces: items.map(i => i.title) }),

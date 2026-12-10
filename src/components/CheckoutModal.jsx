@@ -36,6 +36,9 @@ const inTime = (answer) => {
 
 // What the server said about these pieces (op "cart-check"): { key, prices, sold, sizes }. Prices only
 // when each is a real one; an older server, which says none, changes nothing.
+// A cart piece's artwork id, as the server takes it ({} for a piece without one: it goes by its title).
+const artIdOf = (i) => (typeof i?.id === "number" || (typeof i?.id === "string" && i.id !== "") ? { id: i.id } : {});
+
 function shopSaid(r, key, count) {
   const prices = Array.isArray(r?.prices) && r.prices.length === count && r.prices.every(p => Number(p) > 0) ? r.prices.map(Number) : null;
   return { key, prices, sold: Array.isArray(r?.sold) ? r.sold.filter(s => s?.line) : [], sizes: r?.sizes };
@@ -132,7 +135,8 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const [looking, setLooking] = useState(false);     // asked again, as Continue was tapped
   const look = useRef(0);                            // only the latest of those may move the step
   const heldWith = useRef([]);                       // the emails its pieces were held with (pieceHold.js)
-  const pieces = JSON.stringify(items.map(i => ({ title: i.title })));
+  // Each piece by its title and its artwork id: two pieces may share a title (api/_lib/artworks.js).
+  const pieces = JSON.stringify(items.map(i => ({ title: i.title, ...artIdOf(i) })));
   // signedIn: a Private Collectors Room piece is a collector's to buy, signed in (api/_lib/storeOps.js).
   const askShop = async (coupon, hold) => {
     const said = shopSaid(await storeCall("cart-check", { items: JSON.parse(pieces), ...coupon, ...hold }, { signedIn: true }), pieces, items.length);
@@ -271,7 +275,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     customer,
     total: cut.total,
     couponCode: couponStatus === "valid" ? couponCode.trim().toUpperCase() : "",
-    items: items.map((i, n) => ({ title: i.title, amount: cut.amounts[n] })),
+    items: items.map((i, n) => ({ title: i.title, amount: cut.amounts[n], ...artIdOf(i) })),
     ...(heldWith.current.length ? { holdFor: heldWith.current } : {}), // its pieces held with these: still theirs
   });
 

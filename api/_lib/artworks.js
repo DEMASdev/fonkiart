@@ -3,6 +3,7 @@ import { sellPrice } from "../../src/lib/salePrice.js";
 import { tryTwice, tellShop } from "./shopTrouble.js";
 import { invoiceNumber } from "./invoiceNumber.js";
 import { cartRef } from "../../src/lib/orderRow.js";
+import { readNote, writeNote } from "./systemNote.js";
 
 // The artwork an order is for. An order keeps only the item's TITLE (item_title; there is no
 // artwork id on it), so the piece is found by its title. Used twice (Andy, 2026-11-17):
@@ -12,6 +13,11 @@ import { cartRef } from "../../src/lib/orderRow.js";
 // Only an EXACT title counts (same letters, same capitals, same spaces), and only when exactly
 // one artwork has it: two pieces with one title can't be told apart, so neither is used.
 // (The invoice page's picture matches more loosely: src/lib/invoiceView.js findArtwork.)
+// Since 2026-12-10 a Cart order also knows each piece by its ARTWORK ID (two pieces titled "Key lime
+// pie" were both for sale, and neither could be paid by card or marked Sold): the cart sends each
+// piece's id, the server prices that exact piece (findPricedArtworkById: its title must be the line's
+// own), and the order keeps which piece each of its rows is in a private note (noteOrderArts), which
+// SOLD, the bank hold and its release read (pieceOf). No id (an older cart or order): the title rule above.
 
 const SITE = "https://fonkiart.com";
 
@@ -40,11 +46,73 @@ export async function findArtworkByTitle(db, title) {
 // rule as above: exactly one artwork with exactly this title, or null. Its own read, so the
 // lookups above keep asking for no more than they need. isCollectorsOnly: a Private Collectors Room
 // piece, sold only to a signed-in collector (storeOps.js, cartCheckout.js).
+const PRICED = "id,title,image,isSold,category,price,salePrice,isCollectorsOnly";
 export async function findPricedArtwork(db, title) {
   if (!usable(title)) return null;
-  const { data, error } = await db.from("Artworks").select("id,title,image,isSold,category,price,salePrice,isCollectorsOnly").eq("title", title).limit(2);
+  const { data, error } = await db.from("Artworks").select(PRICED).eq("title", title).limit(2);
   if (error) throw new Error(`Artworks read: ${error.message}`);
   return Array.isArray(data) && data.length === 1 ? data[0] : null;
+}
+
+// ── the exact piece, by its id ──────────────────────────────────
+// An artwork id as the shop keeps them (digits), as a string; null for anything else.
+export const artId = (v) => ((typeof v === "number" && Number.isSafeInteger(v) && v > 0) || (typeof v === "string" && /^\d{1,20}$/.test(v)) ? String(v) : null);
+
+// The piece a cart line or an order row names: the artwork with this id, and ONLY if its title is
+// exactly the line's own, so an id sent by a browser can never price, hold or sell another piece
+// (null: refused). No id, or an id the shop has no artwork for: the title rule (findPricedArtwork).
+export async function findPricedArtworkById(db, id, title) {
+  const key = artId(id);
+  if (!key) return findPricedArtwork(db, title);
+  if (!usable(title)) return null;
+  const { data, error } = await db.from("Artworks").select(PRICED).eq("id", key).limit(1);
+  if (error) throw new Error(`Artworks read: ${error.message}`);
+  const art = Array.isArray(data) ? data[0] : null;
+  if (!art) return findPricedArtwork(db, title);
+  return art.title === title ? art : null;
+}
+
+// ── which piece each row of a Cart order is ─────────────────────
+// A private note per Cart order (systemNote.js), order-arts/<its FA- reference>.json:
+// { lines: [{ row: <Orders id>, title, art: <Artworks id> }] }. Ids and titles only, nobody's details.
+// Written once the order is saved (storeOps.js opOrder), for the lines whose piece the cart named by id.
+const ARTS_DIR = "order-arts";
+const artsNote = (ref) => `${ARTS_DIR}/${ref}.json`;
+
+// lines: [{ row, title, art }]. Answers true when kept (or nothing to keep), false when it couldn't be.
+export async function noteOrderArts(db, ref, lines) {
+  const keep = (lines || []).filter(l => Number.isSafeInteger(l?.row) && usable(l?.title) && artId(l?.art)).map(l => ({ row: l.row, title: l.title, art: artId(l.art) }));
+  if (!keep.length || !/^FA-\d{1,9}$/.test(String(ref))) return true;
+  const { error } = await tryTwice(() => writeNote(db, artsNote(ref), { lines: keep }, "order pieces note"));
+  if (error) console.error(`artworks: order ${ref}'s pieces could not be noted by id:`, error.message || error);
+  return !error;
+}
+
+// The artwork id an order row's note names for it, or null (no note, another title now, not a Cart order).
+async function notedArt(db, order) {
+  const ref = cartRef(order);
+  if (!ref || !usable(order?.item_title)) return null;
+  let note = {};
+  try { note = await readNote(db, artsNote(ref)); } catch (e) {
+    console.warn(`artworks: order ${ref}'s pieces note couldn't be read; by title instead:`, e?.message || e);
+  }
+  const line = (Array.isArray(note.lines) ? note.lines : []).find(l => Number(l?.row) === Number(order.id));
+  return line && line.title === order.item_title ? artId(line.art) : null;
+}
+
+// An order row's piece with its prices: the one its note names (findPricedArtworkById), else by title.
+export async function pricedForOrder(db, order) {
+  return findPricedArtworkById(db, await notedArt(db, order), order?.item_title);
+}
+
+// Like titled() for an order row: [its piece] when the note names one (and its title is still the
+// row's), else every artwork with exactly its title (up to two), as before.
+async function pieceOf(db, order) {
+  const title = order?.item_title;
+  const id = usable(title) ? await notedArt(db, order) : null;
+  if (!id) return usable(title) ? titled(db, title) : [];
+  const art = await findPricedArtworkById(db, id, title);
+  return art ? [art] : [];
 }
 
 // What the shop sells a piece for: its sale price when that counts (above zero AND lower than the
@@ -109,7 +177,7 @@ export async function markSoldForOrder(db, order) {
     return { marked: false, why: "no title" };
   }
   try {
-    const rows = await titled(db, title);
+    const rows = await pieceOf(db, order);
     if (rows.length !== 1) {
       console.warn(`artworks: ${ref} is paid, but ${rows.length ? "more than one artwork has" : "no artwork has"} the title "${title}"; nothing marked Sold`);
       return { marked: false, why: rows.length ? "more than one" : "none" };
@@ -150,7 +218,7 @@ export async function holdArtForOrder(db, order, { page, fresh = false, mail = n
   const ref = `order ${order?.id ?? "(new)"}`;
   let held = false;
   try {
-    const rows = usable(title) ? await titled(db, title) : [];
+    const rows = await pieceOf(db, order);
     const [art] = rows;
     if (rows.length !== 1) console.warn(`artworks: ${ref}'s bank payment is clearing, but ${rows.length ? "more than one artwork has" : "no artwork has"} the title "${title}"; nothing held`);
     else if (art.isSold !== true && !isPrint(art)) {
@@ -208,7 +276,7 @@ export async function releaseArtForOrder(db, order) {
         if (error) throw new Error(`Orders write: ${error.message}`);
       }
     } else {
-      const rows = usable(title) ? await titled(db, title) : [];
+      const rows = await pieceOf(db, order);
       if (!known) {
         if (rows.length !== 1 || rows[0].isSold !== true || isPrint(rows[0])) return "kept";
         console.warn(`artworks: ${ref}'s bank payment failed; whether "${title}" was held for it is unknown until ${HOLD_SQL} is run, so it stays Sold`);
@@ -257,7 +325,7 @@ export async function queryMarkingSold(db, table, chain) {
     } else if (first.m === "update" && PAID_STATUSES.has(change?.status)) {
       // Which orders this write is about, and whether they were paid already, BEFORE it runs.
       try {
-        let q = db.from("Orders").select("id,item_title,status");
+        let q = db.from("Orders").select("id,item_title,status,notes"); // notes: its reference, for the pieces note
         for (const { m, a = [] } of rest) if (FILTERS.has(m)) q = q[m](...a);
         const { data, error } = await q;
         if (error) throw new Error(error.message);

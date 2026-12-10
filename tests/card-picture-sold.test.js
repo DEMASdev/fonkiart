@@ -415,7 +415,7 @@ test("api/admin.js with the real database client: ✓ Mark paid saves the order,
     assert.deepEqual(seen.filter(s => s.table !== "admin_auth"), [
       // Which orders turn paid, for their payment date (api/_lib/paidAt.js); this stand-in has no paid_at, so none is written.
       { method: "GET", table: "Orders", params: { select: "id,status,paid_at", id: "eq.21" }, body: undefined },
-      { method: "GET", table: "Orders", params: { select: "id,item_title,status", id: "eq.21" }, body: undefined },
+      { method: "GET", table: "Orders", params: { select: "id,item_title,status,notes", id: "eq.21" }, body: undefined },
       { method: "PATCH", table: "Orders", params: { id: "eq.21" }, body: { status: "paid", paid_method: "zelle" } },
       { method: "GET", table: "Artworks", params: { select: "id,title,image,isSold,category", title: "eq.Frida the manatee", limit: "2" }, body: undefined },
       { method: "PATCH", table: "Artworks", params: { id: "eq.1780000000000", isSold: "not.is.true", select: "id" }, body: { isSold: true } },

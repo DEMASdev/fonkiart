@@ -84,6 +84,7 @@ export const NOTES = {
   "look-vote/": "their Giveaway entry and vote for the shop's look (lookVote.js): their EMAIL, deleted",
   "look-vote-by/": "their confirmed vote, one marker per look: a fingerprint of the email, deleted",
   "look-vote-draw.json": "the Giveaway's draw: the winner's EMAIL, taken out (that the draw happened stays)",
+  "order-arts/": "holds no email or name: which artwork (its id and title) each row of a Cart order is, by the order's number (artworks.js); kept with the sale",
   "holds/": "a piece held for one collector while they pay (pieceHold.js): a fingerprint of their email made with the piece's id, never the email; it lets go by itself within 48 hours",
 };
 const COUPONS_NOTE = "coupons-sent.json";

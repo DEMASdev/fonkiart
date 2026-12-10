@@ -563,7 +563,7 @@ test("Cart page: after the order is placed, the thank-you screen names the order
   const saved = server.orders();
   assert.equal(saved.length, 1);
   assert.equal("orderRef" in saved[0], false, "the order's number is the shop's to give: it comes back with the answer");
-  assert.deepEqual(saved[0].items, [{ title: "Test Print Z", amount: 1111 }, { title: "Test Print Y", amount: 120 }]);
+  assert.deepEqual(saved[0].items, [{ title: "Test Print Z", amount: 1111, id: "t1" }, { title: "Test Print Y", amount: 120, id: "t2" }]);
   const text = screen(root);
   assert.match(text, /Thank you!/);
   assert.match(text, /Your order for 2 items has been received\./);
@@ -2624,7 +2624,7 @@ const asksShop = () => server.asked("cart-check");
 
 test("CART CHECK: a price that changed since: the checkout shows the shop's own, says so calmly, and that is what is sent by Zelle and what the order keeps", async () => {
   const { root } = await openCheckout([PRINT, PRINT2], { prices: [1200, 120] });
-  assert.deepEqual(asksShop(), [{ items: [{ title: "Test Print Z" }, { title: "Test Print Y" }] }], "titles only, as it opens");
+  assert.deepEqual(asksShop(), [{ items: [{ title: "Test Print Z", id: "t1" }, { title: "Test Print Y", id: "t2" }] }], "titles and artwork ids only, as it opens");
   assert.match(screen(root), /Test Print Z\$1,200Test Print Y\$120Total\$1,320/);
   assert.deepEqual(statuses(root), ["A price changed since you filled your cart: “Test Print Z” is $1,200 now."]);
   await fillIn(root, "Zelle");
@@ -2732,7 +2732,7 @@ test("CART CHECK: a coupon that no longer counts is taken off before the buyer i
   assert.match(screen(root), /Test Print Z\$811/);
   server.world.check = { sizes: null };
   await choose(root, "Zelle");
-  assert.deepEqual(asksShop().at(-1), { items: [{ title: "Test Print Z" }], couponCode: "FK-TEST-0300", email: "jane@example.com", holdFor: ["jane@example.com"] });
+  assert.deepEqual(asksShop().at(-1), { items: [{ title: "Test Print Z", id: "t1" }], couponCode: "FK-TEST-0300", email: "jane@example.com", holdFor: ["jane@example.com"] });
   assert.match(textOf(steps(root)), /Send via Zelle\$1,111/, "the full price");
   assert.deepEqual(statuses(root), ["Your coupon can't be used for this order any more, so it's been taken off."]);
   click(button(root, "✓ I've Sent the Payment")); await settle();

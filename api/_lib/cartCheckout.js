@@ -48,7 +48,7 @@
 
 import { InputError } from "./errors.js";
 import { clientKey, tryTwice, tellShop } from "./shopTrouble.js";
-import { artPrice, cardImage, findPricedArtwork, heldStuck, holdArtForOrder, markSoldForOrder, otherPageClearing, PAID_STATUSES, releaseArtForOrder } from "./artworks.js";
+import { artPrice, cardImage, findPricedArtworkById, heldStuck, holdArtForOrder, markSoldForOrder, otherPageClearing, PAID_STATUSES, pricedForOrder, releaseArtForOrder } from "./artworks.js";
 import { bankClearing, bankState, cardKeys, cardReady, createCartCheckout, expireCheckout, getCheckout, isSessionId, paidWith, publishableKey, StripeError, toCents, WAY_REFUSED } from "./stripe.js";
 import { holdQuietly, roomOnly, heldFor } from "./pieceHold.js";
 import { foundLine, roomLine } from "../../src/lib/spokenFor.js";
@@ -117,8 +117,11 @@ export const soldLine = (title) => `“${title}” has already been sold. Please
 // lines, their total, and what the coupon took off ({ off, size }), for its words.
 // check(pieces): asked once every piece is found, unsold and priced, with [{ title, art }], before
 // anything is saved; it may refuse (spokenFor below).
+// Each piece by its artwork id when the cart sent one, and only if that piece carries the line's
+// exact title (artworks.js findPricedArtworkById); else by its title, as before. The lines answered
+// carry the id of the piece priced (id), which the order then keeps (storeOps.js opOrder).
 export async function priceCart(db, items, sizes, check) {
-  const arts = await Promise.all(items.map(i => findPricedArtwork(db, i.title)));
+  const arts = await Promise.all(items.map(i => findPricedArtworkById(db, i.id, i.title)));
   const prices = items.map(({ title }, n) => {
     const art = arts[n];
     const name = `“${title}”`;
@@ -130,7 +133,7 @@ export async function priceCart(db, items, sizes, check) {
   });
   await check?.(items.map(({ title }, n) => ({ title, art: arts[n] })));
   const { amounts, total, off, size } = couponPrices(prices, sizes);
-  return { items: items.map(({ title }, n) => ({ title, amount: amounts[n], image: cardImage(arts[n].image) })), total, off, size };
+  return { items: items.map(({ title }, n) => ({ title, amount: amounts[n], image: cardImage(arts[n].image), id: arts[n].id })), total, off, size };
 }
 
 // The card form opens INSIDE fonkiart.com, or the card payment doesn't start (Andy: "i don't want
@@ -477,7 +480,7 @@ export async function opCartAgain(db, body, mail, helpers = {}) {
   }
   if (rows.some(r => r.status !== "pending")) throw new InputError("This order can't be paid here any more. Please contact Fonkiart.", 409);
 
-  const arts = await Promise.all(rows.map(r => findPricedArtwork(db, r.item_title)));
+  const arts = await Promise.all(rows.map(r => pricedForOrder(db, r))); // each row's own piece (artworks.js)
   const sold = rows.find((r, n) => arts[n]?.isSold === true);
   if (sold) throw new InputError(`“${sold.item_title}” has already been sold, so this order can't be paid by card. Please contact Fonkiart.`, 409);
   const pageVouches = !!last && last.amount_total === sumCents(rows) && String(last.currency).toLowerCase() === "usd";
@@ -561,7 +564,7 @@ export async function opCartOther(db, body, mail, orderReceived, helpers = {}) {
   rows = await withDetails(db, ref, ids, rows, checked, helpers, mail);
   // Held for this collector while the shop looks for the money (pieceHold.js "sent"). Held by another
   // collector by now: never refused, the money may have moved; the shop's email says so (flags).
-  const arts = await Promise.all(rows.map(r => findPricedArtwork(db, r.item_title).catch(() => null)));
+  const arts = await Promise.all(rows.map(r => pricedForOrder(db, r).catch(() => null)));
   const { taken } = await holdQuietly(db, rows.map((r, n) => ({ title: r.item_title, art: arts[n] })),
     { emails: [rows[0].client_email, body.email, body.customer?.email], ref, why: "sent" }, "cart-other");
   const flags = taken.map(t => `“${t}” is held for another collector's order: check both before taking the money`);
