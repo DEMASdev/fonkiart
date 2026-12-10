@@ -17,6 +17,12 @@ const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-redu
 // The picture the row has in view, from how far it is scrolled; and the row moved to picture i.
 const inView = (row, count) => Math.max(0, Math.min(count - 1, Math.round(row.scrollLeft / (row.clientWidth || 1))));
 const slide = (row, i) => row?.scrollTo?.({ left: i * row.clientWidth, behavior: calm() ? "auto" : "smooth" });
+// The piece's medium and size on one line, as a gallery's wall label sets them (the owner, 2026-12-09, of the window on
+// his phone: "organize it nicely in the phone tidy up more elegant professional put together less scrolling"):
+// "Acrylic · 6 × 6". The size as typed, only its "x" between two numbers set as a times sign; no unit is added.
+// On a phone the label sits under the title and the price and the button follow it (index.css, "the piece's
+// window on a phone"); the description closes the window. On a computer the column reads as it always did.
+const sizeOf = (d) => String(d).replace(/(\d)\s*[xX×]\s*(?=\d)/g, "$1 × ");
 
 // inCart + onCheckout: the piece is in the cart already, so its button goes to the checkout (Andy,
 // 2026-11-23: "once a item is clicked ( the shop buttom ) , the button of that item should be checkout !").
@@ -87,12 +93,7 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
           <p className="modal-cat">{item.category}</p>
           <h2 id="art-window-title" className="modal-title">{item.title}</h2>
           <p className="modal-desc">{item.description || "Original work by Fonkiart."}</p>
-          {(item.medium || item.dimensions) && (
-            <div style={{ fontSize:16, color:"var(--muted)", marginBottom:18, lineHeight:1.8 }}>
-              {item.medium && <div>{item.medium}</div>}
-              {item.dimensions && <div>{item.dimensions}</div>}
-            </div>
-          )}
+          {(item.medium || item.dimensions) && <p className="modal-meta">{[item.medium, item.dimensions && sizeOf(item.dimensions)].filter(Boolean).join(" · ")}</p>}
           {saleOf(item) !== null
             ? <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
                 <div className="modal-price" style={{color:"var(--gold)",marginBottom:0}}>${saleOf(item).toLocaleString()}</div>

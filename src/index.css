@@ -166,9 +166,16 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 
 /* ── MODAL GALLERY ── */
 .modal-gallery-wrap { position:relative;overflow:hidden;background:var(--cream);display:flex;align-items:center;justify-content:center;padding:24px; }
-.modal-thumbs { position:absolute;bottom:0;left:0;right:0;display:flex;gap:4px;padding:6px 10px;background:linear-gradient(transparent,rgba(10,8,6,.78));flex-wrap:nowrap;overflow-x:auto; }
-.modal-thumb { width:52px;height:52px;border:2px solid rgba(255,255,255,.35);padding:0;background:none;cursor:pointer;flex-shrink:0;overflow:hidden;transition:border-color .2s; }
-.modal-thumb.active { border-color:var(--gold); }
+/* The thumbnails sit on the art's own white, centred under it, each in a hairline frame with a little white mat;
+   the others rest softened and the one in view is full and framed in gold (the owner, 2026-12-09: the white-to-dark-grey
+   fade behind them looked unfinished). */
+.modal-thumbs { position:absolute;bottom:0;left:0;right:0;display:flex;gap:8px;padding:6px 10px;background:#fff;flex-wrap:nowrap;overflow-x:auto; }
+.modal-thumb { width:52px;height:52px;border:1px solid var(--border);padding:2px;background:#fff;cursor:pointer;flex-shrink:0;overflow:hidden;opacity:.6;transition:border-color .2s,box-shadow .2s,opacity .2s; }
+.modal-thumb:first-child { margin-left:auto; }
+.modal-thumb:last-child { margin-right:auto; }
+.modal-thumb.active { border-color:var(--gold);box-shadow:0 0 0 1px var(--gold);opacity:1; }
+.modal-thumb:focus-visible { opacity:1;outline:2px solid var(--gold);outline-offset:2px; }
+@media (hover:hover) { .modal-thumb:hover { opacity:1; } }
 .modal-thumb img { width:100%;height:100%;object-fit:contain;display:block;background:#fff; }
 /* A piece's pictures, to swipe (ArtworkModal.jsx; Andy, 2026-12-09: "In phone version should be a swipe to
    go through images"): one row across the whole frame, edge to edge, each picture a page of its own that the
@@ -177,7 +184,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .modal-row { flex:none;align-self:stretch;width:calc(100% + 48px);margin:0 -24px;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none; }
 .modal-row::-webkit-scrollbar { display:none; }
 .modal-slide { flex:0 0 100%;min-width:0;display:flex;align-items:center;justify-content:center;padding:0 24px;scroll-snap-align:center;scroll-snap-stop:always; }
-/* The thumbnails' dark tray (64px) sits below the art, never over its lower edge: the whole picture shows. */
+/* The thumbnails' tray (64px) sits below the art, never over its lower edge: the whole picture shows. */
 .modal-gallery-wrap.is-many { padding-bottom:88px; }
 /* Larger, several pictures: the next one slides in from the side it came from, and a quiet "2 / 3" below. */
 .modal-zoom-img.is-from-right { animation:zoomFromRight .34s cubic-bezier(.25,.46,.45,.94); }
@@ -279,6 +286,7 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .modal-cat { font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:10px; }
 .modal-title { font-family:'Cormorant Garamond',serif;font-size:37px;font-weight:300;line-height:1.15;margin-bottom:18px; }
 .modal-desc { font-size:17px;line-height:1.75;color:var(--muted);flex:1;margin-bottom:24px; }
+.modal-meta { font-size:16px;color:var(--muted);margin-bottom:18px;line-height:1.8; } /* "Acrylic · 6 × 6": the medium and the size on one line */
 .modal-price { font-family:'Cormorant Garamond',serif;font-size:33px;font-weight:600;color:var(--ink);margin-bottom:20px;font-variant-numeric:lining-nums; } /* money: Cormorant 600, lining figures (Andy, 11-17) */
 .buy-btn { background:var(--ink);color:#fff;border:none;padding:15px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.14em;text-transform:uppercase;width:100%;transition:background .2s;margin-bottom:8px; }
 .buy-btn:hover { background:var(--gold); }
@@ -1060,6 +1068,29 @@ html:has(.modal-bg), html:has(.cart-drawer), html:has(.lock-scroll) { overflow:h
   .chip-row { flex-wrap:wrap;flex-shrink:1 !important;min-width:0;max-width:100%; }
   .login-box { width:100%;max-width:340px;padding:32px 24px; }
   .login-wrap { padding:16px; }
+}
+
+/* The piece's window on a phone (ArtworkModal.jsx; the owner, 2026-12-09, of "Key lime pie" on his phone: "There's a lot
+   of open space at the bottom, organize it nicely in the phone tidy up more elegant professional put together less
+   scrolling"). Set like a gallery's wall label: the art whole (contain) in a slimmer mat, its thumbnails under it,
+   then the collection, the title, "Acrylic · 6 × 6", the price and the button, close together; the description
+   closes the window under a gold hairline. Nothing is taken away, only set closer. The words line up with the
+   art's frame (14px in from the window's edge), and the row of pictures still runs edge to edge (its margins
+   follow the frame's padding). After the 900px rules and the dvh line above, so these win. */
+@media (max-width:600px){
+  .modal-gallery-wrap { padding:14px; }
+  .modal-gallery-wrap.is-many { padding-bottom:68px; } /* the tray: 46px thumbnails and 10px under them, 12px above */
+  .modal-row { width:calc(100% + 28px);margin:0 -14px; }
+  .modal-slide { padding:0 14px; }
+  .modal-img { padding:6px;border-width:1px;max-height:60vh;max-height:60dvh; }
+  .modal-thumbs { padding:0 10px 10px;gap:6px; }
+  .modal-thumb { width:46px;height:46px; }
+  .modal-info { padding:14px 14px 22px; }
+  .modal-cat { margin-bottom:4px; }
+  .modal-title { margin-bottom:6px; }
+  .modal-meta { margin-bottom:14px;line-height:1.5; }
+  .modal-price { margin-bottom:12px; }
+  .modal-desc { order:1;flex:none;margin:20px 0 0;padding-top:16px;border-top:1px solid var(--border);line-height:1.65; }
 }
 
 /* Admin tables (Leads · Orders · Clients) become one card per row on a phone.
