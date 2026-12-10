@@ -30,6 +30,7 @@ import { opSeasons } from "./seasons.js";
 import { opPayWays, refuseOff } from "./payOn.js";
 import { holdQuietly, roomOnly, heldFor } from "./pieceHold.js";
 import { foundLine, roomLine } from "../../src/lib/spokenFor.js";
+import { opLookVote, opLookVoteConfirm } from "./lookVote.js";
 
 // Every public action the shop needs, run on the server with the service key, so the
 // database itself can stay locked to the public key. Each one does exactly what the
@@ -920,6 +921,9 @@ export const STORE_OPS = {
   "seasons": (db) => opSeasons(db),
   // Aliana's "Offer at checkout" switches (payOn.js): the shop's own ways switched off, for the checkout's rows.
   "pay-ways": (db) => opPayWays(db),
+  // The Giveaway (lookVote.js): an entry, sent a link to confirm it; and that link, which counts the vote.
+  "look-vote": (db, req, mail) => opLookVote(db, req.body || {}, mail, siteUrl()),
+  "look-vote-confirm": (db, req) => opLookVoteConfirm(db, req.body || {}),
 };
 
 // Ops a plain GET may call: Vercel's daily cron, which can't POST, the Collections page's read of the chosen

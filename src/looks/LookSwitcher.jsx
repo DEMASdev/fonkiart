@@ -1,29 +1,19 @@
-// The V1 · V2 · V3 switcher (Andy, 2026-12-09: "there should be a toggle for V1, V2, V3"). It shows only while the
-// flag LOOK_SWITCHER_ON (src/looks/looks.js) is on. The shop draws it as a quiet line at the top of the page, under the
-// header, in the page itself, so it never lies over the art (src/App.jsx); not in the Cart, its checkout or a page
-// opened from an email. A choice is kept in this browser and the page opens again in that look. A look not built
-// cannot be chosen. The look you are in is marked: ink on the gold.
+// The look icon (Andy, 2026-12-10: "better an icon there with V1 in gold and if you touch it goes to V2 but then it's
+// when it asks you if you want to participate then V3 then back to V1"). One small gold medallion in the header row,
+// beside the cart and the account, in all three looks (src/App.jsx draws it with the shop's own icons). It shows the
+// look you are in; each tap opens the next one, V1 -> V2 -> V3 -> V1, kept in this browser (looks.js chooseLook).
+// The first tap from V1 to V2 leaves the invitation waiting for V2 (looks.js stepLook). It shows only while the flag
+// LOOK_SWITCHER_ON is on.
 import "./switcher.css";
-import { Fragment } from "react";
-import { LOOKS, LOOK_SWITCHER_ON, lookNow, lookBuilt, chooseLook } from "./looks";
+import { LOOKS, LOOK_SWITCHER_ON, lookNow, nextLook, stepLook } from "./looks";
 
-export default function LookSwitcher({ on = LOOK_SWITCHER_ON, current = lookNow(), choose = chooseLook }) {
+export default function LookSwitcher({ on = LOOK_SWITCHER_ON, current = lookNow(), step = stepLook }) {
   if (!on) return null;
+  const name = current.toUpperCase();
   return (
-    <aside className="look-switcher" aria-label="The shop's look">
-      <p className="look-switcher-label" id="look-switcher-label">Choose your look</p>
-      <div className="look-switcher-looks" role="group" aria-labelledby="look-switcher-label">
-        {LOOKS.map((look, i) => (
-          <Fragment key={look}>
-            {i > 0 && <span className="look-switcher-dot" aria-hidden="true">·</span>}
-            <button type="button" className={`look-switcher-btn${look === current ? " active" : ""}`} aria-pressed={look === current}
-              disabled={!lookBuilt(look)} onClick={() => { if (look !== current) choose(look); }}>{look.toUpperCase()}</button>
-          </Fragment>
-        ))}
-      </div>
-      {/* THE NEXT JOB'S PLACE, and its only one: "Vote for this look and enter the Giveaway" goes here, beside the
-          looks. Empty until then, and an empty place takes no room (switcher.css). */}
-      <div className="look-switcher-vote" />
-    </aside>
+    <button type="button" className="topbar-icon-btn look-icon" onClick={() => step(current)}
+      aria-label={`Look ${name} of ${LOOKS.length}, tap for the next look`} title={`The gallery's look: ${name}. Tap for ${nextLook(current).toUpperCase()}`}>
+      <span className="look-icon-gem" aria-hidden="true">{name}</span>
+    </button>
   );
 }

@@ -1,4 +1,4 @@
-import { Gift, MessageCircle, Palette, ShoppingBag, Smartphone, UserRound } from "lucide-react";
+import { Gift, MessageCircle, Palette, ShoppingBag, Smartphone, UserRound, Vote } from "lucide-react";
 import { SHOP_EMAIL } from "../lib/shopEmail";
 
 // Privacy (Andy, 2026-11-23, "3bc yes"): one page in plain words, linked at the bottom of the site:
@@ -32,12 +32,15 @@ import { SHOP_EMAIL } from "../lib/shopEmail";
 // Unsubscribe link in every coupon and new-art email stops both kinds. Aliana picks who gets each new-art
 // email (Andy, 2026-12-09: "Aliana should be able to select A or B or All"), so the page says who can: those
 // who joined the collectors, asked for a first look, or bought from the shop, chosen by the kind of art.
-const UPDATED = "December 9, 2026";
+// 2026-12-10 (Andy: "And Giveaway yes!"): the vote for the shop's look and its Giveaway. The page says what an
+// entry keeps (an email address, the look, whether it was confirmed) and that a vote counts once confirmed.
+const UPDATED = "December 10, 2026";
 
 const KEPT = [
   [Palette, "When you make a purchase", "We keep your name, email address, phone number and address, the artwork you choose and how you choose to pay. This is kept from the moment you proceed to payment, whether or not you complete the purchase, so that we can deliver your artwork and assist you. If a purchase is not completed, we may email you a coupon for it. Once you have bought from us, we may also tell you by email when Aliana has a new piece."],
   [MessageCircle, "When you contact us", "We keep your name, email address, your phone number if you provide one, your message and our reply, so that we can assist you. For a commission, we also keep your idea and budget."],
   [Gift, "When you receive a coupon or join our collectors", "We keep your email address and your coupon code, so that the code works at checkout, along with a record of when we sent it. If you join our collectors list, we keep your email address so that you hear about new artwork first. In either case, we also create a sign-in for that email address, so that a link we send can sign you in. If you ask for a first look at Aliana's next piece, we keep your email address and the kind of art you asked about, so that we can tell you when a new piece is ready."],
+  [Vote, "When you enter the Giveaway", "We keep your email address, your vote and whether you confirmed it, to count each email once, reach the winner and share the result if asked."],
   [ShoppingBag, "When you leave artwork in your cart", "If you have given us your email address or are signed in, we save the pieces in your cart so that they are waiting for you, and we may send you a coupon for them. After about 30 days, the pieces are removed from your saved cart. Your email address stays on file until you ask us to delete it."],
   [UserRound, "When you create an account", "We keep your name, email address and password, so that you can sign in and view your orders. The password you choose is scrambled (hashed) before it is stored, so no one at Fonkiart can read it. If we invite you into our Collectors Room, we give you its password and keep it on file so that it works."],
   [Smartphone, "In your browser", "Your browser keeps your cart, your email address, your coupon code, your name, phone number and address once you proceed to payment, the page you were viewing and your sign-in, so that you can pick up where you left off. Clearing your browser's data removes them."],

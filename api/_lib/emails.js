@@ -8,6 +8,7 @@ import { statusLook } from "../../src/lib/orderStatus.js";
 import { SHOP_EMAIL } from "../../src/lib/shopEmail.js";
 import { SALES_TERMS } from "../../src/lib/salesTerms.js";
 import { priceOf, saleOf } from "../../src/lib/salePrice.js";
+import { CLOSES_WORDS } from "../../src/lib/lookVote.js";
 
 // Every Fonkiart email, built on the server so a visitor can't choose the
 // recipient, subject or markup. Everything a visitor typed is escaped.
@@ -251,6 +252,17 @@ export function welcomeUsed() {
     p("You asked for your Fonkiart welcome code. It has already been used. Thank you for your purchase!")
     + button(SITE, "Visit Fonkiart")
     + small("Didn't ask for this? Someone typed your email on fonkiart.com. Nobody else was shown anything, and you can ignore this email.")
+    + signoff);
+}
+
+// The Giveaway's confirmation (lookVote.js; Andy, 2026-12-09: "And Giveaway yes!"): the link that counts their vote
+// for the shop's look and enters them. Which look is on the page it opens (their latest choice), not here.
+export function lookVoteConfirm({ link }) {
+  return frame("Confirm your entry",
+    p("Thank you for choosing a look for the Fonkiart gallery. Tap below to confirm your entry: your vote counts, and you are in our Giveaway for a mini baby florecita, an original by Aliana Fonseca.")
+    + button(link, "Confirm my entry")
+    + small(`Voting closes ${e(CLOSES_WORDS)}. One entry per email: to change your vote, enter again on fonkiart.com.`)
+    + small("Didn't ask for this? Someone typed your email on fonkiart.com. Nothing counts unless this button is tapped, and you can ignore this email.")
     + signoff);
 }
 

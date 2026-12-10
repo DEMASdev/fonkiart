@@ -1,0 +1,67 @@
+/* The Giveaway: the invitation's sheet (GiveawayInvite.jsx), its entry form (GiveawayForm.jsx) and the rules page
+   (GiveawayPage.jsx). White and gold like a gallery card: the deep gold for words (5.0:1), the gold for fine lines,
+   the main action in the shop's pink with ink words. Every word 16px or more, every control 44px or more. */
+.giveaway-sheet { position:relative;background:#fff;max-width:480px;width:100%;margin:auto;padding:44px 36px 28px;text-align:center;
+  box-shadow:0 0 0 1px #b8923f, 0 24px 64px rgba(28,26,24,.16);animation:su .3s cubic-bezier(.25,.46,.45,.94); }
+.giveaway-sheet::before { content:"";position:absolute;inset:8px;border:1px solid rgba(184,146,63,.45);pointer-events:none; }
+.giveaway-eyebrow { margin:0 0 10px;font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#8a6a20; }
+.giveaway-title { margin:0 0 14px;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:600;line-height:1.15;color:var(--ink); }
+.giveaway-lede { margin:0 auto 24px;max-width:36ch;font-family:'Cormorant Garamond',Georgia,serif;font-size:21px;line-height:1.5;color:var(--ink); }
+.giveaway-actions { display:flex;flex-direction:column;gap:10px;margin:0 0 18px; }
+.giveaway-yes, .giveaway-no { min-height:48px;padding:12px 24px;font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;border-radius:0;transition:background .2s,border-color .2s; }
+.giveaway-yes { background:#df88b7;color:var(--ink);border:1px solid #df88b7; }
+.giveaway-yes:hover:not(:disabled) { background:#b8923f;border-color:#b8923f; }
+.giveaway-yes:disabled { cursor:wait;opacity:.75; }
+.giveaway-no { background:#fff;color:var(--ink);border:1px solid #b8923f; }
+.giveaway-no:hover { border-color:var(--ink); }
+.giveaway-rules-link { min-height:44px;background:none;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;color:#8a6a20;text-decoration:underline;text-underline-offset:4px; }
+.giveaway-yes:focus-visible, .giveaway-no:focus-visible, .giveaway-rules-link:focus-visible, .giveaway-look:focus-visible { outline:2px solid var(--ink);outline-offset:2px; }
+
+.giveaway-form { display:flex;flex-direction:column;gap:12px;text-align:left;margin:0 0 14px; }
+.giveaway-label { margin:0;font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.08em;color:#8a6a20; }
+.giveaway-input { width:100%;min-height:48px;border:1px solid #b8923f;padding:11px 14px;font-family:'DM Sans',sans-serif;font-size:16px;color:var(--ink);background:#fff;border-radius:0; }
+.giveaway-looks { display:flex;gap:10px; }
+.giveaway-look { flex:1;min-height:48px;background:#fff;border:1px solid #b8923f;cursor:pointer;font-family:'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;font-size:20px;font-weight:700;letter-spacing:.06em;color:#8a6a20; }
+.giveaway-look.is-on { background:#b8923f;color:var(--ink); }
+.giveaway-tick { display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:8px 0;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.45;color:var(--ink);cursor:pointer; }
+.giveaway-tick input { width:22px;height:22px;margin:0;flex-shrink:0;accent-color:#b8923f; }
+.giveaway-err { margin:0;font-size:16px;color:#c0392b; }
+.giveaway-send { width:100%; }
+.giveaway-small { margin:0;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.55;color:#5b4a5c; }
+.giveaway-sent, .giveaway-closed { margin:0 0 16px;padding:18px 16px;border:1px solid #b8923f;text-align:center; }
+.giveaway-closed { font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;line-height:1.5;color:var(--ink); }
+.giveaway-sent-title { margin:0 0 8px;font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:600;color:var(--ink); }
+
+.giveaway-page { max-width:640px;margin:0 auto;padding:48px 24px 64px;text-align:center; }
+.giveaway-page .giveaway-title { font-size:42px; }
+.giveaway-confirm { margin:0 auto 22px;padding:16px 18px;max-width:52ch;border:1px solid #b8923f;font-family:'DM Sans',sans-serif;font-size:17px;line-height:1.55;color:var(--ink); }
+.giveaway-confirm.is-ok { border-width:2px;font-weight:600; }
+.giveaway-rules { list-style:none;margin:0 auto 36px;padding:22px 24px;max-width:52ch;text-align:left;border-top:1px solid #b8923f;border-bottom:1px solid #b8923f; }
+.giveaway-rules li { position:relative;padding:7px 0 7px 22px;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.55;color:var(--ink); }
+.giveaway-rules li::before { content:"";position:absolute;left:2px;top:16px;width:7px;height:7px;transform:rotate(45deg);background:#b8923f; }
+.giveaway-enter { max-width:440px;margin:0 auto; }
+.giveaway-h2 { margin:0 0 8px;font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:600;color:var(--ink); }
+.giveaway-enter .giveaway-small { margin-bottom:18px; }
+
+@media (max-width:480px) {
+  .giveaway-sheet { padding:48px 20px 22px; }
+  .giveaway-title { font-size:30px; }
+  .giveaway-page { padding:32px 18px 48px; }
+  .giveaway-page .giveaway-title { font-size:34px; }
+}
+@media (prefers-reduced-motion:reduce) { .giveaway-sheet { animation:none; } .giveaway-yes, .giveaway-no { transition:none; } }
+
+/* Admin -> Settings -> Vote & Giveaway (src/admin/LookVotes.jsx): Aliana's tally, quiet and clear. */
+.look-votes-how { margin:0 0 14px;font-size:16px;line-height:1.6;color:#5b4a5c; }
+.look-votes-bars { list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:12px; }
+.look-votes-row { display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:14px; }
+.look-votes-name { font-family:'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;font-size:22px;font-weight:700;color:#8a6a20; }
+.look-votes-track { height:14px;background:#fff;border:1px solid #e8c97a;overflow:hidden; }
+.look-votes-fill { display:block;height:100%;background:linear-gradient(90deg,#df88b7,#b8923f); }
+.look-votes-n { font-size:16px;color:var(--ink);min-width:72px;text-align:right; }
+.look-votes-total { margin:0 0 18px;font-size:16px;color:var(--ink); }
+.look-votes-draw { width:100%;min-height:48px;margin-bottom:10px; }
+.look-votes-draw:disabled { cursor:not-allowed;opacity:.55; }
+.look-votes-winner { display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:2px solid #b8923f;margin-bottom:6px; }
+.look-votes-winner-eyebrow { font-size:16px;color:#8a6a20; }
+.look-votes-winner-email { font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:700;color:var(--ink);word-break:break-all; }

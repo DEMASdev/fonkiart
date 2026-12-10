@@ -130,48 +130,48 @@ test("V1's bundle carries none of V2 or V3: the shop reaches their files only by
   assert.match(main, /const loading = loadLook\(lookNow\(\)\)\nif \(loading\) loading\.then\(draw\)\nelse draw\(\)/, "V1 is drawn at once, as before");
 });
 
-// ── the switcher ────────────────────────────────────────────────────────────
+// ── the look icon ───────────────────────────────────────────────────────────
+// Andy, 2026-12-10: "better an icon there with V1 in gold and if you touch it goes to V2 ... then V3 then back to V1".
+// The band "Choose your look" is gone; its turn round the looks and its invitation are tests/lookvote.test.js.
 const switcher = async (looks) => (await part("src/looks/LookSwitcher.jsx", { "./looks": looks })).default;
 
-test("the V1 · V2 · V3 switcher is on: \"Choose your look\", the look you are in marked, one empty place for the vote; it keeps the choice", async () => {
+test("the look icon is on: one gold medallion beside the cart and the account, showing the look you are in; it keeps the choice", async () => {
   const kept = [];
   const looks = await looksModule(kept);
   assert.equal(looks.LOOK_SWITCHER_ON, true, "the flag is on: V3 is built");
-  const Switcher = await switcher(looks);
-  // The flag still rules it: off, nothing on the page (the instrument: the same switcher, on, below, draws).
-  const hidden = draw(Switcher, { on: false, current: "v1", choose() {} });
+  const Icon = await switcher(looks);
+  // The flag still rules it: off, nothing on the page (the instrument: the same icon, on, below, draws).
+  const hidden = draw(Icon, { on: false, current: "v1", step() {} });
   assert.deepEqual([hidden.buttons(), hidden.text()], [[], ""], "flag off: nothing on the page");
   hidden.close();
-  // The shop draws it behind the flag, once, at the top of the page itself (in <main>, before the first page): never
-  // laid over the art. Not in the Cart (and its checkout), nor on a page opened from an email.
+  // The shop draws it once, behind the flag, among the header's own icons (topIcons: every look's header draws them),
+  // never in the page over a piece. Not in the Cart (and its checkout), nor on a page opened from an email.
   const app = read("src/App.jsx");
-  const line = "{LOOK_SWITCHER_ON && page !== \"cart\" && !LINK_PAGES.has(page) && <LookSwitcher />}";
   assert.equal((app.match(/<LookSwitcher\b/g) || []).length, 1, "drawn in one place only");
-  const at = app.indexOf(line), main = app.indexOf('<main id="main"'), first = app.indexOf('{page === "home"', main);
-  assert.ok(at > main && at < first, "in <main>, before the first page");
-  assert.match(app.slice(main, at), /^<main id="main" ref=\{main\} tabIndex=\{-1\}>\n\s*\{\/\*[^\n]*\*\/\}\n\s*$/, "the first thing in it");
-  assert.doesNotMatch(read("src/looks/switcher.css"), /position\s*:\s*(?:fixed|absolute|sticky)/, "in the page's own flow: it never lies over a piece");
-  // On: the three, the look you are in marked (pressed, and drawn ink on the gold), every look built choosable.
+  const icons = app.indexOf("const topIcons = ("), end = app.indexOf("</>", icons), at = app.indexOf("<LookSwitcher", icons);
+  assert.ok(icons > 0 && at > icons && at < end, "with the cart and the account, in the header row");
+  assert.match(app.slice(icons, end), /\{LOOK_SWITCHER_ON && page !== "cart" && !LINK_PAGES\.has\(page\) && <LookSwitcher \/>\}/);
+  for (const f of ["src/looks/HeaderV2.jsx", "src/looks/HeaderV3.jsx"]) assert.match(read(f), /\{icons\}/, `${f} draws the shop's icons`);
+  assert.match(app, /<look\.Header [^\n]*icons=\{topIcons\}/, "V2 and V3 are handed them");
+  assert.doesNotMatch(app, /Choose your look/, "the band is gone");
+  assert.doesNotMatch(read("src/looks/switcher.css"), /position\s*:\s*(?:fixed|absolute|sticky)/, "in the header's own row: it never lies over a piece");
+  // On: the look you are in, in gold; one tap asks for the next.
   for (const current of ["v1", "v2", "v3"]) {
-    const chosen = [];
-    const on = draw(Switcher, { on: true, current, choose: (l) => chosen.push(l) });
-    assert.match(on.text(), /^Choose your look\s*V1\s*·\s*V2\s*·\s*V3$/, "in the gallery's words");
-    assert.deepEqual(on.buttons(), ["V1", "V2", "V3"]);
-    const btn = (l) => on.button(l).props;
-    assert.deepEqual(["V1", "V2", "V3"].map((l) => [btn(l)["aria-pressed"], /\bactive\b/.test(btn(l).className), !!btn(l).disabled]),
-      ["v1", "v2", "v3"].map((l) => [l === current, l === current, false]), `${current} is marked`);
-    for (const l of ["V1", "V2", "V3"]) on.press(l);
-    assert.deepEqual(chosen, ["v1", "v2", "v3"].filter((l) => l !== current), "the look you are in does nothing; another is chosen");
-    // The next job's place: one, beside the looks, empty (no vote, no form, no giveaway yet).
-    const vote = on.find((n) => n.props.className === "look-switcher-vote");
-    assert.equal(vote.length, 1);
-    assert.equal(vote[0].props.children, undefined, "empty until the next job");
+    const asked = [];
+    const on = draw(Icon, { on: true, current, step: (l) => asked.push(l) });
+    const name = current.toUpperCase();
+    assert.equal(on.text(), name, "the look you are in, and nothing else");
+    assert.deepEqual(on.buttons(), [name]);
+    assert.equal(on.button(name).props["aria-label"], `Look ${name} of 3, tap for the next look`);
+    on.press(name);
+    assert.deepEqual(asked, [current], "a tap turns from the look you are in");
     on.close();
   }
-  assert.doesNotMatch(strip(read("src/looks/LookSwitcher.jsx")).replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/^\s*\/\/.*$/gm, ""), /[Gg]iveaway|[Rr]affle|Vote|[Ee]mail|<input|<form/, "no vote, no email, no giveaway yet");
   const sheet = rulesOf(read("src/looks/switcher.css"));
   for (const [sels, body] of sheet) for (const [, size] of body.matchAll(/font-size\s*:\s*([\d.]+)px/g)) assert.ok(+size >= 16, `${sels}: ${size}px`);
-  assert.match(sheet.find(([s]) => s === ".look-switcher-btn.active")[1], /background:var\(--gold\);color:var\(--ink\)/, "the look you are in: ink on the gold, 5.97:1");
+  const icon = sheet.find(([s]) => s === ".look-icon")[1];
+  assert.match(icon, /min-width:44px;min-height:44px/, "44px to a finger");
+  assert.match(sheet.find(([s]) => s === ".look-icon-gem")[1], /color:#8a6a20/, "the look's name in the deep gold, 5.0:1 on white");
   // A choice: kept in this browser, ?look= taken out of the address (it would win), the page opened in the look.
   const went = [];
   const where = (href) => ({ href, replace: (u) => went.push(["replace", u]), reload: () => went.push(["reload"]) });

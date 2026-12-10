@@ -8,7 +8,7 @@ const SocialLink = ({ href, title, children }) => href ? (
 // own name for each in Admin -> Settings (cartWays, src/lib/payWays.js). No settings yet: neither, so a
 // badge never shows for a way the shop may not take. tests/payWays.test.js ("THE FOOTER") holds it.
 // Care & Delivery (src/pages/CarePage.jsx) sits beside Privacy (Andy, 2026-12-02); tests/care.test.js holds it.
-export default function Footer({ settings, onTrackOrder, onCare, onPrivacy }) {
+export default function Footer({ settings, onTrackOrder, onCare, onPrivacy, onGiveaway }) {
   const s = settings || {};
   const own = cartWays(settings);
   return (
@@ -48,6 +48,8 @@ export default function Footer({ settings, onTrackOrder, onCare, onPrivacy }) {
             <button className="track-order-btn" onClick={onTrackOrder}>Track my order</button>
             <button className="track-order-btn" onClick={onCare}>Care &amp; Delivery</button>
             <button className="track-order-btn" onClick={onPrivacy}>Privacy</button>
+            {/* The Giveaway's rules and its entry (src/pages/GiveawayPage.jsx), quiet, beside the others. */}
+            {onGiveaway && <button className="track-order-btn" onClick={onGiveaway}>Giveaway</button>}
           </div>
           <div className="footer-copy">© {new Date().getFullYear()} Fonkiart · All rights reserved</div>
         </div>

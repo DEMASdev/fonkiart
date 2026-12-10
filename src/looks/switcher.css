@@ -1,23 +1,18 @@
-/* The V1 · V2 · V3 switcher (src/looks/LookSwitcher.jsx): one quiet line at the top of the page, under the header,
-   between two fine gold lines. It sits in the page, never over it, so it never covers a piece. "Choose your look" in
-   the deep gold (5.0:1), the looks in ink; the look you are in: ink on the gold (5.97:1). 16px words, 44px to a
-   finger. One line on a 390px phone. */
-.look-switcher { display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 18px;padding:8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
-  background:#fff;border-top:1px solid var(--border);border-bottom:1px solid var(--border); }
-.look-switcher-label { margin:0;font-family:'DM Sans',sans-serif;font-size:16px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#8a6a20;white-space:nowrap; }
-.look-switcher-looks { display:flex;align-items:center;gap:6px; }
-.look-switcher-dot { font-size:18px;line-height:1;color:var(--gold); }
-.look-switcher-btn { min-width:48px;min-height:44px;padding:8px 12px;background:#fff;border:1px solid transparent;border-radius:0;cursor:pointer;
-  font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.1em;color:var(--ink);transition:background .2s,border-color .2s; }
-.look-switcher-btn:hover:not(:disabled):not(.active) { background:#fff;border-color:var(--gold); }
-.look-switcher-btn.active { background:var(--gold);color:var(--ink);border-color:var(--gold);cursor:default; }
-.look-switcher-btn:disabled { color:var(--muted);cursor:not-allowed; }
-.look-switcher-btn:focus-visible { outline:2px solid var(--ink);outline-offset:2px; }
-.look-switcher-vote:empty { display:none; }
-@media (max-width:480px) {
-  .look-switcher { gap:6px 10px; }
-  .look-switcher-label { letter-spacing:.06em; }
-  .look-switcher-looks { gap:2px; }
-  .look-switcher-btn { min-width:44px;padding:8px 10px; }
+/* The look icon (src/looks/LookSwitcher.jsx): a small gold medallion in the header row, beside the cart and the
+   account. A jewel, not a control: a fine gold bezel round a white face, the look's name in the deep gold (5.0:1) at
+   16px, 44px to a finger. In the header itself, so it never lies over a piece. */
+.look-icon { min-width:44px;min-height:44px;flex-shrink:0;color:#8a6a20; }
+.look-icon-gem { display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:#fff;
+  box-shadow:0 0 0 1px #b8923f, inset 0 0 0 3px #fff, inset 0 0 0 4px rgba(184,146,63,.55);
+  font-family:'Cormorant Garamond',Georgia,serif;font-size:17px;font-weight:700;letter-spacing:.04em;line-height:1;color:#8a6a20;
+  font-variant-numeric:lining-nums;
+  transition:box-shadow .25s, transform .25s; }
+@media (hover:hover) { .look-icon:hover .look-icon-gem { box-shadow:0 0 0 1.5px #b8923f, inset 0 0 0 3px #fff, inset 0 0 0 4px #b8923f;transform:rotate(-6deg); } }
+.look-icon:focus-visible { outline:2px solid var(--ink);outline-offset:2px;border-radius:50%; }
+/* Phones: room for the medallion beside the cart. The names that sit dead centre (V1's on Home, V3's boxed name)
+   move to the middle of the space left between the menu button and the icons, so nothing lies over the name. */
+@media (max-width:600px) {
+  .topbar:has(.look-icon) > .topbar-logo { position:static !important;transform:none !important;margin:0 auto; }
+  html[data-look="v3"] .topbar:has(.look-icon) { grid-template-columns:auto minmax(0,1fr) auto; }
 }
-@media (prefers-reduced-motion:reduce) { .look-switcher-btn { transition:none; } }
+@media (prefers-reduced-motion:reduce) { .look-icon-gem { transition:none; } .look-icon:hover .look-icon-gem { transform:none; } }

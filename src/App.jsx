@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Menu, Package, LogIn, KeyRound, ShoppingBag, MessageCircle, Receipt, Mail, Lock } from "lucide-react";
+import { Menu, Package, LogIn, KeyRound, ShoppingBag, MessageCircle, Receipt, Mail, Lock, Gift } from "lucide-react";
 
 import { supabase } from "./lib/supabase";
 import { adminHasToken, setAdminPassword } from "./lib/adminAuth";
@@ -15,7 +15,7 @@ import { isSignInLink, landing } from "./lib/landing";
 import { NAV_ITEMS, DEFAULT_CATEGORIES, DEFAULT_STATE } from "./constants";
 import { NEWS_ID } from "./lib/a11y";
 import { readPreview } from "./lib/seasons";
-import { LOOK_SWITCHER_ON, lookLoaded } from "./looks/looks";
+import { LOOK_SWITCHER_ON, lookLoaded, lookNow, inviteDue, inviteSeen } from "./looks/looks";
 // The V1 · V2 · V3 switcher, shown while its flag is on. In the shop's first file, so its line is there with the page
 // and nothing moves when it arrives; it is small, and carries none of a look's own parts.
 import LookSwitcher from "./looks/LookSwitcher.jsx";
@@ -50,6 +50,9 @@ import { readUnsubscribe, withoutUnsubscribe } from "./lib/unsubscribeLink";
 import ThreadPage from "./pages/ThreadPage";
 import UnsubscribePage from "./pages/UnsubscribePage";
 import PrivacyPage from "./pages/PrivacyPage";
+import GiveawayPage from "./pages/GiveawayPage";
+import GiveawayInvite from "./components/GiveawayInvite";
+import { readGiveaway, withoutGiveaway } from "./lib/lookVote";
 import CarePage from "./pages/CarePage";
 import HomePage from "./pages/HomePage";
 import CatalogPage from "./pages/CatalogPage";
@@ -74,7 +77,7 @@ import { knownPins, loadPins } from "./lib/collectionPins";
 
 // Pages that only exist while their link (?thread= / ?invoice= / ?unsubscribe=) is in the address bar,
 // and the way back from a card payment on Stripe (?cart=FA-...&card=...), which is read once on arrival.
-const LINK_PAGES = new Set(["conversation", "invoice", "unsubscribe", "card-return"]);
+const LINK_PAGES = new Set(["conversation", "invoice", "unsubscribe", "card-return", "giveaway-confirm"]);
 // Where the Collectors Room was opened from: "admin" (the Admin Panel), or "" (the site).
 const ROOM_FROM = "fonkiart-room-from";
 // The shop's settings, read and saved (src/lib/shopSettings.js: never saved by the site itself).
@@ -90,6 +93,10 @@ export default function App() {
   const [threadToken]  = useState(() => new URLSearchParams(window.location.search).get("thread"));
   // "Unsubscribe" in a coupon email (src/lib/unsubscribeLink.js): its own small page.
   const [unsubToken]   = useState(() => readUnsubscribe(window.location.search));
+  // "Confirm my entry" in the Giveaway's email (src/lib/lookVote.js): the rules page, which confirms it first.
+  const [giveawayToken] = useState(() => readGiveaway(window.location.search));
+  // The Giveaway's invitation: once per browser, after the look icon's first tap from V1 to V2 (src/looks/looks.js).
+  const [invite, setInvite] = useState(false);
   const [deepLinkId]   = useState(() => new URLSearchParams(window.location.search).get("artwork"));
   // Back from paying a Cart order by card: { ref, session } once paid, { ref, cancelled } from
   // Stripe's own page without paying (src/lib/cartOrder.js readCardReturn).
@@ -115,7 +122,7 @@ export default function App() {
   // site not a chat site").
   // The invoice link (?invoice=<token>) does the same (Andy, 2026-11-17: "should go to
   // the site ... not to some lost page somewhere").
-  const [page, setPage] = useState(() => (threadToken ? "conversation" : invoiceToken ? "invoice" : cardReturn ? "card-return" : unsubToken ? "unsubscribe" : resetLink ? "home" : adminLink ? "admin" : readPreview(window.location.search) ? "home" : keep.get("fonkiart-page") || "home"));
+  const [page, setPage] = useState(() => (threadToken ? "conversation" : invoiceToken ? "invoice" : cardReturn ? "card-return" : unsubToken ? "unsubscribe" : resetLink ? "home" : giveawayToken ? "giveaway-confirm" : adminLink ? "admin" : readPreview(window.location.search) ? "home" : keep.get("fonkiart-page") || "home"));
   const pageRef = useRef(page);
   useEffect(() => { pageRef.current = page; }, [page]);
   useEffect(() => {
@@ -277,6 +284,17 @@ export default function App() {
     if (!unsubToken || page === "unsubscribe") return;
     window.history.replaceState(window.history.state, "", window.location.pathname + withoutUnsubscribe(window.location.search) + window.location.hash);
   }, [unsubToken, page]);
+  // The Giveaway's link, the same way.
+  useEffect(() => {
+    if (!giveawayToken || page === "giveaway-confirm") return;
+    window.history.replaceState(window.history.state, "", window.location.pathname + withoutGiveaway(window.location.search) + window.location.hash);
+  }, [giveawayToken, page]);
+  // The invitation opens a moment after V2 has drawn, never over a page opened from an email; it opens once.
+  useEffect(() => {
+    if (!LOOK_SWITCHER_ON || !inviteDue() || LINK_PAGES.has(pageRef.current)) return undefined;
+    const t = setTimeout(() => { inviteSeen("shown"); setInvite(true); }, 900);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => { keep.set("fonkiart-cart", JSON.stringify(cart)); }, [cart]);
   // After the line above: it counts on the cart being kept here first.
   useSavedCart({ cart, setCart, user, artworks, saving: cartSaving });
@@ -372,6 +390,7 @@ export default function App() {
       admin:"Admin — Fonkiart", "buyer-dashboard":"My Account — Fonkiart",
       conversation:"Your Conversation — Fonkiart", invoice:"Your Invoice — Fonkiart",
       unsubscribe:"Coupon Emails — Fonkiart", privacy:"Privacy — Fonkiart", care:"Care & Delivery — Fonkiart",
+      giveaway:"The Giveaway — Fonkiart", "giveaway-confirm":"The Giveaway — Fonkiart",
       "card-return": cardReturn?.cancelled ? "Your Cart — Fonkiart" : "Your Order — Fonkiart",
     };
     document.title = titles[page] || "Fonkiart";
@@ -431,6 +450,7 @@ export default function App() {
     : page === "unsubscribe" ? { label: "Coupons", Icon: Mail }
     : page === "privacy" ? { label: "Privacy", Icon: Lock }
     : page === "care" ? { label: "Care", Icon: Package }
+    : page === "giveaway" || page === "giveaway-confirm" ? { label: "Giveaway", Icon: Gift }
     : (NAV_ITEMS.find(n => n.id === page) || NAV_ITEMS[0]);
 
   // The menu button, the cart and the account: the shop's one copy, in every look's header.
@@ -439,6 +459,9 @@ export default function App() {
   );
   const topIcons = (
     <>
+      {/* The look icon (src/looks/LookSwitcher.jsx): beside the cart and the account, in every look. Not in the Cart (and
+          its checkout), nor on a page opened from an email: a tap opens the page again in the next look. */}
+      {LOOK_SWITCHER_ON && page !== "cart" && !LINK_PAGES.has(page) && <LookSwitcher />}
       <button onClick={() => setCartOpen(o => !o)} title="Shopping Cart" aria-label={`Shopping Cart, ${cart.length} ${cart.length === 1 ? "piece" : "pieces"}`} aria-expanded={cartOpen} className={`topbar-icon-btn topbar-cart${cartPulse ? " cart-icon-pulse" : ""}`}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
         {cart.length > 0 && <span className="cart-fab-badge" style={{ position:"absolute", top:"calc(50% - 21px)", right:"calc(50% - 24px)" }}>{cart.length}</span>}
@@ -494,7 +517,7 @@ export default function App() {
             )}
           </div>
           {page === "home" && (
-            <div style={{ position:"absolute", left:"50%", transform:"translateX(-50%)", fontFamily:"'Cormorant Garamond',serif", fontSize:20, fontWeight:600, letterSpacing:".14em", textTransform:"uppercase", color:"var(--ink)", display:"flex", alignItems:"center", gap:8, pointerEvents:"none" }}>
+            <div className="topbar-logo" style={{ position:"absolute", left:"50%", transform:"translateX(-50%)", fontFamily:"'Cormorant Garamond',serif", fontSize:20, fontWeight:600, letterSpacing:".14em", textTransform:"uppercase", color:"var(--ink)", display:"flex", alignItems:"center", gap:8, pointerEvents:"none" }}>
               <div style={{ width:5, height:5, borderRadius:"50%", background:"var(--gold)", flexShrink:0 }} />Fonkiart
             </div>
           )}
@@ -519,13 +542,12 @@ export default function App() {
           onDone={() => { setResetLink(null); setLoginModal(true); }} />}
         {loginModal && <BuyerAuthModal initialEmail={loginNotice?.email} notice={loginNotice?.text} onClose={() => { setLoginModal(false); setLoginNotice(null); }}onAdminLogin={() => { setAdminAuthed(true); setPage("admin"); setLoginModal(false); setSidebarOpen(false); }} onClientLogin={(client) => { setCollectorsClient(client); setPage("collectors"); setLoginModal(false); setSidebarOpen(false); }} />}
         <CookieBanner onPrivacy={() => goToPage("privacy")} />
+        {invite && <GiveawayInvite current={lookNow()} onClose={(how) => { inviteSeen(how); setInvite(false); }} onRules={() => { inviteSeen("exploring"); setInvite(false); goToPage("giveaway"); }} />}
         {/* The welcome in the ticker: just before the strip, which it pauses while it shows (src/welcome.css). */}
         <WelcomeSplash user={user} client={collectorsClient} page={page} cartOpen={cartOpen} onOpen={openWelcomed} />
         <MarqueeStrip settings={data.settings} setPage={goToPage} onCart={() => openCart(false)} />
 
         <main id="main" ref={main} tabIndex={-1}>
-        {/* The looks: a line at the top of the page, never over the art; not in the Cart (and its checkout), nor a page opened from an email. */}
-        {LOOK_SWITCHER_ON && page !== "cart" && !LINK_PAGES.has(page) && <LookSwitcher />}
         {page === "home"     && (look?.Home ? <look.Home setPage={goToPage} data={mergedData} onView={setDeepModal} /> : <HomePage setPage={goToPage} data={mergedData} />)}
         {page === "catalog"  && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory={pendingCategory} key={pendingCategory || "all"} pageName="catalog" onContact={() => goToPage("contact")} />}
         {page === "artprints" && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory="Art Prints" key="artprints" pageName="artprints" onContact={() => goToPage("contact")} />}
@@ -546,9 +568,10 @@ export default function App() {
         {page === "conversation" && threadToken && <ThreadPage token={threadToken} embedded artworks={mergedData.items} />}
         {page === "invoice" && invoiceToken && <InvoicePage token={invoiceToken} shopView={invoiceShopView} embedded artworks={mergedData.items} />}
         {page === "unsubscribe" && unsubToken && <UnsubscribePage token={unsubToken} setPage={goToPage} />}
+        {(page === "giveaway" || (page === "giveaway-confirm" && giveawayToken)) && <GiveawayPage token={page === "giveaway-confirm" ? giveawayToken : null} />}
         </main>
 
-        <Footer settings={mergedData.settings} onTrackOrder={() => setTrackModal(true)} onCare={() => goToPage("care")} onPrivacy={() => goToPage("privacy")} />
+        <Footer settings={mergedData.settings} onTrackOrder={() => setTrackModal(true)} onCare={() => goToPage("care")} onPrivacy={() => goToPage("privacy")} onGiveaway={() => goToPage("giveaway")} />
         <FloatingCart cart={cart} removeFromCart={removeFromCart} cartOpen={cartOpen} setCartOpen={setCartOpen} onView={setDeepModal} onViewCart={() => openCart(false)} />
         <MobileBottomNav page={page} setPage={goToPage} cartCount={cart.length} onCart={() => setCartOpen(true)} onAccount={goAccount} />
 

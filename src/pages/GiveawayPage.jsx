@@ -1,0 +1,55 @@
+import { useEffect, useState } from "react";
+import { storeCall } from "../lib/store";
+import { lookNow } from "../looks/looks";
+import { CLOSED_WORDS, CLOSES_WORDS, PRIZE, lookName } from "../lib/lookVote";
+import GiveawayForm from "../components/GiveawayForm";
+
+// The Giveaway's rules (the footer's quiet "Giveaway"), with the same entry form, so anyone who has seen all three
+// looks can vote. token: the link in the confirmation email (?giveaway=, src/lib/lookVote.js): the entry is confirmed
+// first, and the page says so at the top.
+const SAID = {
+  checking: "Confirming your entry…",
+  bad: "This link has been used already, or a newer one is in your inbox. To change your vote, enter again below.",
+  closed: CLOSED_WORDS,
+  error: "We couldn't confirm that just now. Please tap the link in your email again in a minute.",
+};
+
+export default function GiveawayPage({ token = null, current = lookNow() }) {
+  const [confirm, setConfirm] = useState(token ? { state: "checking" } : null);
+  useEffect(() => {
+    if (!token) return undefined;
+    let on = true;
+    storeCall("look-vote-confirm", { token }).then(
+      (r) => { if (on) setConfirm({ state: "ok", look: r.look }); },
+      (e) => { if (on) setConfirm({ state: e?.status === 410 ? "closed" : e?.status === 404 ? "bad" : "error" }); },
+    );
+    return () => { on = false; };
+  }, [token]);
+
+  return (
+    <div className="giveaway-page">
+      <p className="giveaway-eyebrow">The Giveaway</p>
+      <h1 className="giveaway-title">Three looks, one gallery.</h1>
+      {confirm && (
+        <p className={`giveaway-confirm${confirm.state === "ok" ? " is-ok" : ""}`} role={confirm.state === "error" ? "alert" : "status"}>
+          {confirm.state === "ok" ? `Your entry is confirmed. Your vote for ${lookName(confirm.look)} counts, and you are in the Giveaway. Good luck!` : SAID[confirm.state]}
+        </p>
+      )}
+      <p className="giveaway-lede">{`Vote for your favourite look and enter our Giveaway to win ${PRIZE}.`}</p>
+      <ul className="giveaway-rules">
+        <li>No purchase necessary.</li>
+        <li>Open to US residents 18 and older.</li>
+        <li>One entry per email. Entering again changes your vote, never adds an entry.</li>
+        <li>Ends {CLOSES_WORDS}.</li>
+        <li>The prize: one mini baby florecita, an original by Aliana Fonseca, shipped free in the US.</li>
+        <li>The winner is drawn at random from confirmed entries and contacted by email.</li>
+        <li>The look with the most votes becomes the shop&apos;s look.</li>
+      </ul>
+      <section className="giveaway-enter" aria-labelledby="giveaway-enter-title">
+        <h2 id="giveaway-enter-title" className="giveaway-h2">Choose your look</h2>
+        <p className="giveaway-small">Tap the gold medallion at the top of the page to walk through V1, V2 and V3, then choose your favourite here.</p>
+        <GiveawayForm current={current} />
+      </section>
+    </div>
+  );
+}

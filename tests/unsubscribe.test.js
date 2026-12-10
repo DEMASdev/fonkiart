@@ -601,7 +601,7 @@ test("the site around it: the link opens its own page, with no popup over it, ne
   const app = read("src/App.jsx");
   assert.match(app, /const \[unsubToken\]\s+= useState\(\(\) => readUnsubscribe\(window\.location\.search\)\);/);
   assert.match(app, /cardReturn \? "card-return" : unsubToken \? "unsubscribe" : resetLink/, "its page, first");
-  assert.match(app, /const LINK_PAGES = new Set\(\["conversation", "invoice", "unsubscribe", "card-return"\]\);/);
+  assert.match(app, /const LINK_PAGES = new Set\(\["conversation", "invoice", "unsubscribe", "card-return", "giveaway-confirm"\]\);/);
   assert.match(app, /if \(!LINK_PAGES\.has\(page\)\) keep\.set\("fonkiart-page", page\);/);
   assert.match(app, /const to = landing\(\{ [^\n]*stays: LINK_PAGES\.has\(pageRef\.current\) \}\);/, "someone signed in stays on it (src/lib/landing.js, tests/signedIn.test.js)");
   assert.match(app, /quiet=\{LINK_PAGES\.has\(page\)\}/, "no 5-minute box over it");

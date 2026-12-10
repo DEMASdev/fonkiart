@@ -57,7 +57,7 @@ test("the page: what we keep and why, who helps, and how to ask us to see, corre
   assert.deepEqual(p.find((n) => n.props.className === "page-hero-eyebrow").map((n) => p.words(n)), ["Your Privacy"]);
   assert.deepEqual(p.find((n) => n.type === "h1").map((n) => p.words(n)), ["Privacy Policy"]);
   assert.deepEqual(p.find((n) => n.type === "h2").map((n) => p.words(n)), ["Who we are", "Information we collect, and why", "Information shared on every visit", "Payment details", "Our service providers", "How we share information", "How long we keep information", "How we protect your information", "Coupon and new-art emails", "Children's privacy", "Do Not Track", "Visitors outside the United States", "Changes to this policy", "See, correct or delete your information"]);
-  assert.deepEqual(p.find((n) => n.type === "h3").map((n) => p.words(n)), ["When you make a purchase", "When you contact us", "When you receive a coupon or join our collectors", "When you leave artwork in your cart", "When you create an account", "In your browser"]);
+  assert.deepEqual(p.find((n) => n.type === "h3").map((n) => p.words(n)), ["When you make a purchase", "When you contact us", "When you receive a coupon or join our collectors", "When you enter the Giveaway", "When you leave artwork in your cart", "When you create an account", "In your browser"]);
   for (const li of p.find((n) => n.type === "li")) assert.ok(p.words(li).length > 60, "each says what and why");
   // The promise: see it, correct it, delete it; and the one thing that may stay (a sale, for taxes).
   assert.match(p.words(), /We will show you the personal information we hold about you, and correct or delete it\. We may need to keep the record of a sale for tax purposes\./);
@@ -273,7 +273,7 @@ test("what stays in the buyer's own browser is what the page says: a new thing k
     "fonkiart-cart": "your cart", "fonkiart-cart-since": "your cart", "fonkiart-cart-box": "", "fonkiart-cart-sent": "your cart", "fonkiart-cart-back": "your cart",
     "fonkiart-cart-email": "your email address", "fonkiart-cart-told": "your email address", "fonkiart-cart-pass": "your email address",
     "fonkiart-card-order": "your name, phone number and address once you proceed to payment", "fonkiart-invoice-card:": "", "fonkiart-page": "the page you were viewing",
-    "fonkiart-collectors-client": "your sign-in", "fonkiart-welcomed-": "your sign-in", "fonkiart-cookie-ok-2": "", "fonkiart-welcome-seen": "", "fonkiart-nav-visible": "", "fonkiart-v2": "", "fonkiart-look": "",
+    "fonkiart-collectors-client": "your sign-in", "fonkiart-welcomed-": "your sign-in", "fonkiart-cookie-ok-2": "", "fonkiart-welcome-seen": "", "fonkiart-nav-visible": "", "fonkiart-v2": "", "fonkiart-look": "", "fonkiart-giveaway-invite": "",
     "fonkiart-admin-authed": "", "fonkiart-admin-tab": "", "fonkiart-admin-tasks": "", "fonkiart-open-unfinished": "", "fonkiart-room-from": "",
   };
   const names = new Set(code.filter((f) => /^src\/.*\.jsx?$/.test(f)).flatMap((f) => [...read(f).matchAll(/["'`](fonkiart-[a-z0-9:-]+)(?=["'`$])/g)].map((m) => m[1])));

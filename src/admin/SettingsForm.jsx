@@ -5,6 +5,7 @@ import CollectionCovers from "./CollectionCovers";
 import SeasonsSettings from "./SeasonsSettings";
 import PayOnSwitch from "./PayOnSwitch";
 import CollectionPins from "./CollectionPins";
+import LookVotes from "./LookVotes";
 import { SETTINGS_UNREAD } from "../lib/shopSettings";
 
 export const SETTINGS_SECTIONS = [
@@ -17,6 +18,7 @@ export const SETTINGS_SECTIONS = [
   ["cats",    "🗂 Categories"],
   ["covers",  "🖼 Collection Covers"],
   ["seasons", "✨ Seasons"],
+  ["vote",    "🗳 Vote & Giveaway"],
   ["nav",     "🔗 Navigation Links"],
 ];
 
@@ -151,6 +153,9 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       {/* Each season's switch saves on its own, the moment it is tapped: Save All Settings does not apply here. */}
       {section === "seasons" && <SeasonsSettings />}
 
+      {/* The vote for the shop's look and its Giveaway: read-only, and the draw. Nothing here is saved by Save All Settings. */}
+      {section === "vote" && <LookVotes />}
+
       {section === "nav" && (
         <div className="settings-box">
           <h3>🔗 Navigation Links</h3>
@@ -178,7 +183,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
           <button type="button" className="art-undo" onClick={() => setErr("")}>Close</button>
         </div>
       )}
-      {section !== "covers" && section !== "seasons" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
+      {section !== "covers" && section !== "seasons" && section !== "vote" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
       {/* The shop's order saves on its own, the moment she taps: Save All Settings above is for the categories. */}
       {section === "cats" && <CollectionPins data={data} />}
     </div>

@@ -20,6 +20,7 @@ import { adminCovers, adminCoverSet } from "./_lib/collectionCovers.js";
 import { adminPins, adminPinsSet } from "./_lib/collectionPins.js";
 import { adminSeasons, adminSeasonsSet } from "./_lib/seasons.js";
 import { adminPayWays, adminPayWaysSet } from "./_lib/payOn.js";
+import { adminLookVotes, adminLookVoteDraw } from "./_lib/lookVote.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: { message: "Method not allowed" } });
@@ -94,6 +95,9 @@ export default async function handler(req, res) {
     // Settings -> Zelle, Venmo, Cash App: the "Offer at checkout" switches, read, and one of them saved (payOn.js).
     if (body.kind === "pay-ways") return res.status(200).json(await adminPayWays(db));
     if (body.kind === "pay-ways-set") return res.status(200).json(await adminPayWaysSet(db, body));
+    // The vote for the shop's look and its Giveaway (lookVote.js): the count, and the draw after the close.
+    if (body.kind === "look-votes") return res.status(200).json(await adminLookVotes(db));
+    if (body.kind === "look-vote-draw") return res.status(200).json(await adminLookVoteDraw(db));
     return res.status(400).json({ error: { message: "Unknown request" } });
   } catch (e) {
     if (e instanceof InputError) return res.status(e.status).json({ error: { message: e.message } });

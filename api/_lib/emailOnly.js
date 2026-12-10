@@ -15,7 +15,7 @@ export const AGAIN_MS = 10 * 60 * 1000;
 
 // The kinds of answer sent this way (storeOps.js). Admin -> Privacy erases a person's notes of each
 // (erasePerson.js): a new kind goes here too (tests/erasePerson.test.js checks every one used is listed).
-export const EMAIL_ONLY_KINDS = ["welcome-again", "track"];
+export const EMAIL_ONLY_KINDS = ["welcome-again", "track", "look-vote-mail"];
 export const emailOnlyFile = (kind, email) => `${kind}/${crypto.createHash("sha256").update(`fonkiart-${kind}:${String(email).trim().toLowerCase()}`).digest("hex")}.json`;
 const fileOf = emailOnlyFile;
 

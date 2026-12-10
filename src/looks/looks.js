@@ -12,9 +12,26 @@ export const DEFAULT_LOOK = "v1";
 // Where this browser keeps the look it chose. index.html reads the same key, by name.
 export const LOOK_KEY = "fonkiart-look";
 
-// THE FLAG. The V1 · V2 · V3 switcher shows on the site only while this is true. On since V3 was built (2026-12-10);
-// ?look=v1|v2|v3 opens a look all the same.
+// THE FLAG. The look icon (src/looks/LookSwitcher.jsx) shows on the site only while this is true. On since V3 was
+// built (2026-12-10); ?look=v1|v2|v3 opens a look all the same.
 export const LOOK_SWITCHER_ON = true;
+
+// The look after this one, round the three: V1 -> V2 -> V3 -> V1 (Andy, 2026-12-10: "if you touch it goes to V2 ...
+// then V3 then back to V1").
+export const nextLook = (look) => LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length];
+
+// THE INVITATION to vote and enter the Giveaway (src/components/GiveawayInvite.jsx): once per browser, the first time
+// the icon goes from V1 to V2, opened once V2 has loaded (the tap opens the page again, so it waits here as "due").
+// Then "shown" (it opened), "exploring" ("Keep exploring", remembered) or "entered". After that, a tap only turns
+// the look.
+export const INVITE_KEY = "fonkiart-giveaway-invite";
+export function stepLook(current, choose = chooseLook) {
+  const to = nextLook(current);
+  if (current === "v1" && to === "v2" && keep.get(INVITE_KEY) == null) keep.set(INVITE_KEY, "due");
+  return choose(to);
+}
+export const inviteDue = () => keep.get(INVITE_KEY) === "due" && lookNow() === "v2";
+export const inviteSeen = (how) => keep.set(INVITE_KEY, how === "entered" || how === "exploring" ? how : "shown");
 
 // The look the page opened in.
 export function lookNow() {

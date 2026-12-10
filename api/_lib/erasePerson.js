@@ -8,6 +8,7 @@ import { readNote, removeNotes, writeNote } from "./systemNote.js";
 import { unsubscribedLeads } from "./leadsCoupon.js";
 import { EMAIL_ONLY_KINDS, emailOnlyFile } from "./emailOnly.js";
 import { joinedFile } from "./newArtEmail.js";
+import { DRAW_FILE as LOOK_DRAW, forgetWinner, lookVoteNotesOf } from "./lookVote.js";
 import { invoiceNumber } from "./invoiceNumber.js";
 import { PAID_STATUSES } from "./artworks.js";
 // The same rules as Admin -> Orders, imported, never copied.
@@ -77,6 +78,9 @@ export const NOTES = {
   "collection-pins.json": "holds nobody: the collections pinned to the top of the shop, in their order",
   "seasons.json": "holds nobody: the seasons switched on or off for the shop",
   "pay-ways.json": "holds nobody: the shop's own ways to pay (Zelle, Venmo, Cash App) switched off at checkout",
+  "look-vote/": "their Giveaway entry and vote for the shop's look (lookVote.js): their EMAIL, deleted",
+  "look-vote-by/": "their confirmed vote, one marker per look: a fingerprint of the email, deleted",
+  "look-vote-draw.json": "the Giveaway's draw: the winner's EMAIL, taken out (that the draw happened stays)",
   "holds/": "a piece held for one collector while they pay (pieceHold.js): a fingerprint of their email made with the piece's id, never the email; it lets go by itself within 48 hours",
 };
 const COUPONS_NOTE = "coupons-sent.json";
@@ -178,13 +182,14 @@ async function notesOf(db, email) {
   for (const kind of EMAIL_ONLY_KINDS) {
     const file = emailOnlyFile(kind, email);
     const note = await readNote(db, file, { strict: true });
-    if (Object.keys(note).length) found.push({ file, line: `When ${kind === "track" ? "Track My Order" : kind === "welcome-again" ? "their welcome code" : kind} was last emailed to them: ${day(note.at)}` });
+    if (Object.keys(note).length) found.push({ file, line: `When ${kind === "track" ? "Track My Order" : kind === "welcome-again" ? "their welcome code" : kind === "look-vote-mail" ? "their Giveaway entry's link" : kind} was last emailed to them: ${day(note.at)}` });
   }
   const joined = await readNote(db, joinedFile(email), { strict: true });
   if (Object.keys(joined).length) {
     const likes = Array.isArray(joined.likes) ? joined.likes.filter(Boolean) : [];
     found.push({ file: joinedFile(email), line: `On the new-art email list${likes.length ? `, asked for a first look at: ${short(likes.join(", "), 60)}` : ""}` });
   }
+  found.push(...await lookVoteNotesOf(db, email));
   return found;
 }
 
@@ -347,6 +352,7 @@ export async function personErase(db, body, { now = new Date() } = {}) {
       if (file === COUPONS_NOTE) await writeNote(db, file, Object.fromEntries(Object.entries(note).filter(([k]) => !keys.includes(k))), "coupon note");
       else await writeNote(db, file, { ...note, named: Object.fromEntries(Object.entries(note.named || {}).filter(([k]) => !keys.includes(k))) }, "reminder note");
     }
+    if (found.some(f => f.file === LOOK_DRAW && f.keys)) await forgetWinner(db);
     const files = found.filter(f => !f.keys).map(f => f.file);
     if (files.length) await removeNotes(db, files);
     return `${n(found.length, "note", "notes")} cleared`;
