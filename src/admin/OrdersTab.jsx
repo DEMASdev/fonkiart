@@ -10,6 +10,7 @@ import ArtThumb from "./ArtThumb";
 import CouponAsk from "./CouponAsk";
 import CartsLeft from "./CartsLeft";
 import ShipAddressDialog from "./ShipAddressDialog";
+import ShipPanel from "./ShipPanel";
 import { ORDER_STATUSES, isPaid, canMarkPaid, markPaidChoices, asksPaidMethod, statusChange, resendQuestion, paidPick, statusOptions } from "../lib/orderStatus";
 import { CARRIERS, NO_TRACKING, PICKUP_FIELDS, PICKUP_LABEL, isPickup, orderTracking, orderTrackingLink, hasTrackingSaved, carrierLabel, trackingFields, trackingSave, withNumber } from "../lib/tracking";
 import { hasShipAddress, shipLines } from "../lib/shipAddress";
@@ -97,6 +98,9 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // (ShipAddressDialog). shipNote: what the last save did, by order id, { ok, text }.
   const [shipFor, setShipFor] = useState(null);
   const [shipNote, setShipNote] = useState({});
+  // "Ship this piece" (ShipPanel: USPS, UPS and FedEx labels, the prices first), open under these orders, by id.
+  const [shipOpen, setShipOpen] = useState({});
+  const toggleShip = (o) => setShipOpen(s => ({ ...s, [o.id]: !s[o.id] }));
   // The order whose "More" menu (Link, Resend, Delete) is open, or null.
   const [menuFor, setMenuFor] = useState(null);
   const menuRef = useRef(null);
@@ -450,6 +454,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
             ? <a className="track-link" href={link} target="_blank" rel="noopener noreferrer">{shown} ↗</a>
             : <span className="o-track-no">{shown}</span>)}
           <span className="o-inline-btns">
+            {!isPickup(o) && <button className="tap o-link" aria-expanded={!!shipOpen[o.id]} onClick={()=>toggleShip(o)}>Label</button>}
             <button className="tap o-link" onClick={()=>openTrack(o)}>Edit</button>
             <button className="tap o-link" onClick={()=>{ noteTrack(o.id, null); setAsk({ kind:"untrack", id:o.id }); }}>Remove</button>
           </span>
@@ -459,9 +464,14 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     if (draft || isPaid(o.status) || shipAsked || fromMenu(o)) {
       // Ticking it while "How did it go out?" is open answers it: Carrier.
       const onTick = () => draft ? closeTrack(o.id) : shipAsked ? shipByCarrier(o) : openTrack(o);
-      return <label className="track-tick"><input type="checkbox" checked={!!draft} onChange={onTick} />Shipped with a carrier</label>;
+      return (
+        <>
+          <label className="track-tick"><input type="checkbox" checked={!!draft} onChange={onTick} />Shipped with a carrier</label>
+          {!draft && <button className="tap o-link o-ship-open" aria-expanded={!!shipOpen[o.id]} onClick={()=>toggleShip(o)}>Ship this piece</button>}
+        </>
+      );
     }
-    return <span className="o-quiet" title="Not paid yet">—</span>;
+    return <button className="tap o-link o-ship-open is-quiet" title="Not paid yet" aria-expanded={!!shipOpen[o.id]} onClick={()=>toggleShip(o)}>Ship this piece</button>;
   };
   // The panel's shipping questions and the tracking form (the panel opens under the order).
   const trackPanel = (o) => {
@@ -664,7 +674,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     );
   };
   // The panel under an order: open only while one of its questions, forms, notes or messages is.
-  const panelOpen = (o) => ask?.id === o.id || !!track[o.id] || !!shipNote[o.id] || !!trackNote[o.id] || !!couponNote[o.id] || (!!expanded[o.id] && !!o.notes);
+  const panelOpen = (o) => ask?.id === o.id || !!shipOpen[o.id] || !!track[o.id] || !!shipNote[o.id] || !!trackNote[o.id] || !!couponNote[o.id] || (!!expanded[o.id] && !!o.notes);
   const panel = (o) => {
     const notes = [shipNote[o.id], trackNote[o.id]].filter(Boolean);
     const sent = couponNote[o.id];
@@ -675,6 +685,11 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
         {asking("link", o.id) && linkAsk(o)}
         {asking("delete", o.id) && deleteAsk(o)}
         {asking("coupon", o.id) && couponAsk(o)}
+        {shipOpen[o.id] && (
+          <ShipPanel order={o} art={findArtwork(catalog, o.item_title)}
+            onLabel={(t) => setOrders(list => list.map(x => x.id === o.id ? { ...x, ...t } : x))}
+            onMarkShipped={() => { setShipOpen(s => ({ ...s, [o.id]: false })); shipByCarrier(o); }} />
+        )}
         {trackPanel(o)}
         {notes.map((note, i) => <p key={i} className={note.ok ? "track-ok" : "track-err"} role="status">{note.text}</p>)}
         {sent && (sent.ok ? <p style={DONE_TEXT} role="status">{sent.text}</p> : <p className="track-err" role="status">{sent.text}</p>)}

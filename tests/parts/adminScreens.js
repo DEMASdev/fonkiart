@@ -18,7 +18,7 @@ export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPe
     "../lib/adminEmails": { invoiceEmail: () => ({ heading: "Invoice", content: "<p>Invoice</p>" }), statusEmailFor: () => null },
     "../lib/invoiceView": { invoiceLink: (origin, token) => `${origin}/?invoice=${token}`, findArtwork: () => null },
     "../lib/invoiceNumber": await load("src/lib/invoiceNumber.js"),
-    "../components/CopyButton": nothing, "./ArtThumb": nothing, "./CouponAsk": nothing, "./CartsLeft": nothing, "./ShipAddressDialog": nothing,
+    "../components/CopyButton": nothing, "./ArtThumb": nothing, "./CouponAsk": nothing, "./CartsLeft": nothing, "./ShipAddressDialog": nothing, "./ShipPanel": nothing,
     "../lib/orderStatus": await load("src/lib/orderStatus.js"),
     "../lib/tracking": await load("src/lib/tracking.js"),
     "../lib/shipAddress": await load("src/lib/shipAddress.js"),

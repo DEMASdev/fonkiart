@@ -69,7 +69,9 @@ test("the page: what we keep and why, who helps, and how to ask us to see, corre
 test("the page: a gallery's privacy policy, warm and clear, never legalese or our own notes' voice", async () => {
   const all = (await privacy()).words();
   // 2026-12-02: complete and true beats short (Andy: make sure NONE OF IT can bring us trouble)
-  assert.ok(all.split(" ").length < 1200, `${all.split(" ").length} words`);
+  // 2026-12-10: +21 words, the one sentence naming Shippo, which now receives a collector's name and address for a
+  // shipping label (the page must name every service that does: see "every outside service" below).
+  assert.ok(all.split(" ").length < 1225, `${all.split(" ").length} words`);
   // 2026-12-03 (Andy: "sounds extremely weird"): the standard terms a buyer expects...
   for (const said of [/personal information/, /service providers/, /Questions about your privacy\? Contact us at support@fonkiart\.com /]) assert.match(all, said, String(said));
   // ...no legalese, and none of the plain voice used for messages to Andy.
@@ -89,7 +91,7 @@ test("every fact the page gave before the new voice is still on it (2026-12-03: 
     "the browser": [/so that you can pick up where you left off\. Clearing your browser's data removes them\./],
     "every visit": [/your browser shares its IP address and browser type with the services that deliver our pages: Vercel for the site, Supabase for the artwork and the shop's details, Google for our fonts, and Stripe when you view a piece or make a payment\./, /These services may keep this information in their own logs for a time\. We do not add it to your orders\./],
     "the card": [/We never see your card number: you enter it on Stripe's own form, and it goes directly to Stripe\./, /Stripe also sets cookies to help prevent fraud, and these may help it recognize the same device on other shops that use Stripe\./, /If you pay with Zelle, Venmo or Cash App, you pay within your own app\./],
-    "who helps": [/Stripe handles card and bank payments, including Klarna if you choose it\./, /Supabase stores our records and sign-ins\./, /Vercel hosts this site\./, /Google provides the fonts our pages use\./, /A delivery company receives your name and address to deliver your artwork\./],
+    "who helps": [/Stripe handles card and bank payments, including Klarna if you choose it\./, /Supabase stores our records and sign-ins\./, /Vercel hosts this site\./, /Google provides the fonts our pages use\./, /Shippo prepares our shipping labels, so it receives your name and address, and your phone number if you gave us one\./, /A delivery company receives your name and address to deliver your artwork\./],
     "sharing": [/We do not sell your personal information or share it for advertising\./, /Beyond the service providers above, we share personal information only when the law requires it, or with a new owner should Fonkiart ever be sold\./],
     "how long": [/Everything else is kept until you ask us to delete it\./],
     "safety": [/Our site and our service providers send your information over encrypted connections\./, /Our records are open only to the people who run Fonkiart and to the service providers above\./, /An email is only as secure as the services it passes through\./],
@@ -236,7 +238,7 @@ test("the 30 days are the shop's own", async () => {
 
 test("every outside service the code talks to is named on the page", async () => {
   const all = (await privacy()).words();
-  const named = [[/(^|\.)stripe\.com$/, "Stripe"], [/(^|\.)brevo\.com$/, "Brevo"], [/(^|\.)(googleapis|gstatic)\.com$/, "Google"], [/(^|\.)supabase\.(co|com)$/, "Supabase"], [/(^|\.)vercel\.(com|app)$/, "Vercel"]];
+  const named = [[/(^|\.)stripe\.com$/, "Stripe"], [/(^|\.)brevo\.com$/, "Brevo"], [/(^|\.)(googleapis|gstatic)\.com$/, "Google"], [/(^|\.)supabase\.(co|com)$/, "Supabase"], [/(^|\.)vercel\.(com|app)$/, "Vercel"], [/(^|\.)goshippo\.com$/, "Shippo"]];
   // Not services the site talks to: names inside pictures and page data, our own address, and places a
   // person goes to only by tapping a link (social pages, a delivery company's tracking page, Link's site).
   const notServices = /(^|\.)(w3\.org|schema\.org|fonkiart\.com|link\.com|usps\.com|ups\.com|fedex\.com|dhl\.com|instagram\.com|facebook\.com|tiktok\.com)$/;
@@ -248,7 +250,7 @@ test("every outside service the code talks to is named on the page", async () =>
     assert.ok(who, `${host}: a service the privacy page doesn't know`);
     assert.ok(all.includes(who[1]), `${who[1]} is on the page`);
   }
-  for (const who of ["Stripe", "Klarna", "Supabase", "Brevo", "Vercel", "Google", "Zelle", "Venmo", "Cash App"]) assert.ok(all.includes(who), who);
+  for (const who of ["Stripe", "Klarna", "Supabase", "Brevo", "Vercel", "Google", "Shippo", "Zelle", "Venmo", "Cash App"]) assert.ok(all.includes(who), who);
 });
 
 test("no ads and no ad trackers, as it says", async () => {

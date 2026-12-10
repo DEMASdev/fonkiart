@@ -1,0 +1,70 @@
+import { useEffect, useRef, useState } from "react";
+import { adminAction } from "../lib/adminDb";
+import { FROM_FIELDS, shipsFromOf } from "../lib/shipLabel";
+import "./shipPanel.css";
+
+// Admin -> Settings -> Ships from: the shop's own address, the return address on every shipping label (Orders ->
+// "Ship this piece", api/_lib/shipping.js). Kept on the server, never in this browser, and never filled in for her:
+// until it is saved, no label prices are asked for. Saved by its own button, apart from "Save All Settings".
+const SIGNED_OUT = "Not saved: your Admin sign-in has ended. Sign in again in the box on the screen, then save again.";
+const UNREAD = "The Ships-from address couldn't be read just now. Reload the page, then try again.";
+const EMPTY = Object.fromEntries(FROM_FIELDS.map(([k]) => [k, ""]));
+const WIDE = new Set(["name", "street", "email"]);
+const AUTO = { name: "organization", street: "street-address", city: "address-level2", state: "address-level1", zip: "postal-code", phone: "tel", email: "email" };
+
+export default function ShipsFrom() {
+  const [v, setV] = useState(null);
+  const [readErr, setReadErr] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [said, setSaid] = useState(null); // { ok, text }
+  const going = useRef(false);
+
+  useEffect(() => {
+    let on = true;
+    adminAction("ships-from")
+      .then((r) => { if (on) setV({ ...EMPTY, ...(r.from || {}) }); })
+      .catch((e) => { console.error("Ships from:", e?.message || e); if (on) setReadErr(true); });
+    return () => { on = false; };
+  }, []);
+
+  const save = async (e) => {
+    e?.preventDefault?.();
+    if (going.current || !v) return;
+    const { from, problem } = shipsFromOf(v);
+    if (problem) { setSaid({ ok: false, text: problem }); return; }
+    going.current = true; setSaving(true); setSaid(null);
+    try {
+      const r = await adminAction("ships-from-set", { from });
+      setV({ ...EMPTY, ...r.from });
+      setSaid({ ok: true, text: "✓ Saved. Every new label goes out from this address." });
+    } catch (err) {
+      console.error("Ships from save:", err?.message || err);
+      setSaid({ ok: false, text: err?.signedOut ? SIGNED_OUT : err?.message || "That wasn't saved just now. Please try again." });
+    } finally { going.current = false; setSaving(false); }
+  };
+
+  return (
+    <form className="ships-from" onSubmit={save}>
+      <p className="ship-how">The return address on every shipping label. It goes to the carrier only, never to a collector's screen.</p>
+      {readErr && <p className="ship-err" role="alert">{UNREAD}</p>}
+      {!v && !readErr && <p className="ship-how" role="status">Reading the address…</p>}
+      {v && (
+        <>
+          <div className="ships-from-grid">
+            {FROM_FIELDS.map(([k, label]) => (
+              <label key={k} className={WIDE.has(k) ? "is-wide" : ""}>
+                {label}
+                <input type={k === "email" ? "email" : k === "phone" ? "tel" : "text"} autoComplete={AUTO[k]} value={v[k]} disabled={saving}
+                  onChange={(e) => { setV((x) => ({ ...x, [k]: e.target.value })); setSaid(null); }} />
+              </label>
+            ))}
+          </div>
+          <div className="ship-actions">
+            <button type="submit" className="ship-btn ship-btn-pink" disabled={saving}>{saving ? "Saving…" : "Save Ships from"}</button>
+          </div>
+        </>
+      )}
+      {said && <p className={said.ok ? "ship-ok" : "ship-err"} role={said.ok ? "status" : "alert"}>{said.text}</p>}
+    </form>
+  );
+}

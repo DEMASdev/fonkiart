@@ -155,6 +155,23 @@
       },
       "expires": null,
       "removeClick": "Vercel -> fonkiart -> Settings -> Environment Variables -> CRON_SECRET -> Remove."
+    },
+    {
+      "id": "shippo-fonkiart",
+      "name": "Shippo API token (Admin's shipping labels: USPS, UPS, FedEx)",
+      "env": [
+        "SHIPPO_API_KEY"
+      ],
+      "lives": "goshippo.com -> Settings -> API -> Live token. Its value is in Vercel -> fonkiart -> Settings -> Environment Variables -> SHIPPO_API_KEY.",
+      "dies": "Does not switch off when idle. It stops only if it is revoked or regenerated in Shippo; then Admin's \"See prices\" and \"Buy label\" say shipping is not connected or refused.",
+      "neededIf": {
+        "paths": [
+          "api"
+        ],
+        "pattern": "process\\.env\\.SHIPPO_API_KEY"
+      },
+      "expires": null,
+      "removeClick": "Shippo -> Settings -> API -> revoke the Live token; then Vercel -> fonkiart -> Settings -> Environment Variables -> SHIPPO_API_KEY -> Remove."
     }
   ]
 }

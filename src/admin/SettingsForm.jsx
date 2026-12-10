@@ -6,6 +6,7 @@ import SeasonsSettings from "./SeasonsSettings";
 import PayOnSwitch from "./PayOnSwitch";
 import CollectionPins from "./CollectionPins";
 import LookVotes from "./LookVotes";
+import ShipsFrom from "./ShipsFrom";
 import { SETTINGS_UNREAD } from "../lib/shopSettings";
 
 export const SETTINGS_SECTIONS = [
@@ -14,6 +15,7 @@ export const SETTINGS_SECTIONS = [
   ["cashapp", "💰 Cash App"],
   ["coupon",  "🎟 Coupon Discount"],
   ["stripe",  "💳 Stripe"],
+  ["ships",   "📦 Ships from"],
   ["social",  "📱 Social Media"],
   ["cats",    "🗂 Categories"],
   ["covers",  "🖼 Collection Covers"],
@@ -153,6 +155,14 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       {/* Each season's switch saves on its own, the moment it is tapped: Save All Settings does not apply here. */}
       {section === "seasons" && <SeasonsSettings />}
 
+      {/* The shop's return address for shipping labels (Orders -> "Ship this piece"): saved by its own button, not by Save All Settings. */}
+      {section === "ships" && (
+        <div className="settings-box">
+          <h3>📦 Ships from</h3>
+          <ShipsFrom />
+        </div>
+      )}
+
       {/* The vote for the shop's look and its Giveaway: read-only, and the draw. Nothing here is saved by Save All Settings. */}
       {section === "vote" && <LookVotes />}
 
@@ -183,7 +193,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
           <button type="button" className="art-undo" onClick={() => setErr("")}>Close</button>
         </div>
       )}
-      {section !== "covers" && section !== "seasons" && section !== "vote" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
+      {section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
       {/* The shop's order saves on its own, the moment she taps: Save All Settings above is for the categories. */}
       {section === "cats" && <CollectionPins data={data} />}
     </div>

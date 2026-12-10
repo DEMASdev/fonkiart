@@ -21,6 +21,8 @@ import { adminPins, adminPinsSet } from "./_lib/collectionPins.js";
 import { adminSeasons, adminSeasonsSet } from "./_lib/seasons.js";
 import { adminPayWays, adminPayWaysSet } from "./_lib/payOn.js";
 import { adminLookVotes, adminLookVoteDraw } from "./_lib/lookVote.js";
+import { shipStatus, shipRates, shipBuy, shipsFromRead, shipsFromSet } from "./_lib/shipping.js";
+import { shippo } from "./_lib/shippo.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: { message: "Method not allowed" } });
@@ -98,6 +100,13 @@ export default async function handler(req, res) {
     // The vote for the shop's look and its Giveaway (lookVote.js): the count, and the draw after the close.
     if (body.kind === "look-votes") return res.status(200).json(await adminLookVotes(db));
     if (body.kind === "look-vote-draw") return res.status(200).json(await adminLookVoteDraw(db));
+    // Orders -> "Ship this piece" (shipping.js): USPS, UPS and FedEx labels through Shippo, the prices first, only
+    // for a paid order and once per order; Settings -> Ships from: the shop's own address for them.
+    if (body.kind === "ship-status") return res.status(200).json(await shipStatus(db, body, { shippo }));
+    if (body.kind === "ship-rates") return res.status(200).json(await shipRates(db, body, { shippo }));
+    if (body.kind === "ship-buy") return res.status(200).json(await shipBuy(db, body, { shippo }));
+    if (body.kind === "ships-from") return res.status(200).json(await shipsFromRead(db));
+    if (body.kind === "ships-from-set") return res.status(200).json(await shipsFromSet(db, body));
     return res.status(400).json({ error: { message: "Unknown request" } });
   } catch (e) {
     if (e instanceof InputError) return res.status(e.status).json({ error: { message: e.message } });

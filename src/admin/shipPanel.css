@@ -1,0 +1,81 @@
+/* Admin -> Orders -> "Ship this piece" (src/admin/ShipPanel.jsx) and Settings -> Ships from (ShipsFrom.jsx).
+   The site's own colours: ink, a gold line, pink for the action, the plum-grey of quiet words, the red of a failure.
+   Nothing under 16px, no cream, sand or green. */
+.ship-panel { margin:6px 0 4px;padding:20px 22px;background:#fff;border:1px solid #b8923f;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.5;color:#1c1a18;max-width:760px; }
+.ship-panel.ship-calm { border-style:solid;border-color:#e8c97a; }
+.ship-head { display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:6px; }
+.ship-title { margin:0;font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:500;line-height:1.15;color:#1c1a18; }
+.ship-calm .ship-title, .ship-done .ship-title { margin-bottom:8px; }
+.ship-to { margin:0;font-size:16px;color:#5b4a5c;overflow-wrap:anywhere; }
+.ship-lead { margin:0 0 4px;font-family:'Cormorant Garamond',serif;font-size:22px;line-height:1.3;color:#1c1a18; }
+.ship-how { margin:0;font-size:16px;line-height:1.5;color:#5b4a5c; }
+.ship-label { margin:16px 0 8px;font-size:16px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#1c1a18; }
+.ship-label span { font-weight:400;letter-spacing:0;text-transform:none;color:#5b4a5c; }
+.ship-chips { display:flex;flex-wrap:wrap;gap:8px; }
+.ship-chip { min-height:44px;padding:8px 16px;font:inherit;font-size:16px;color:#1c1a18;background:#fff;border:1px solid #e8c97a;border-radius:999px;cursor:pointer;transition:border-color .15s,background .15s; }
+.ship-chip:hover:not(:disabled) { border-color:#b8923f; }
+.ship-chip.is-on { background:#fbeef5;border-color:#df88b7;box-shadow:inset 0 0 0 1px #df88b7;font-weight:600; }
+.ship-chip:disabled { opacity:.55;cursor:default; }
+.ship-sizes { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 4px; }
+.ship-size { display:flex;flex-direction:column;gap:4px;min-width:0; }
+.ship-size-name { font-size:16px;color:#5b4a5c; }
+.ship-size-box { display:flex;align-items:center;border-bottom:1px solid #b8923f; }
+.ship-size-box input { flex:1 1 auto;min-width:0;width:100%;padding:8px 2px;font:inherit;font-size:20px;color:#1c1a18;background:transparent;border:0;outline:none; }
+.ship-size-box input:focus-visible { box-shadow:0 2px 0 #df88b7; }
+.ship-size-box em { font-style:normal;font-size:16px;color:#5b4a5c;padding-left:4px; }
+.ship-cover { margin:18px 0 6px;border-top:1px solid #e8c97a; }
+.ship-cover-row { display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid #e8c97a; }
+.ship-cover-name { font-size:17px;font-weight:600;color:#1c1a18; }
+.ship-actions { display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px; }
+.ship-actions + .ship-how, .ship-actions + .ship-warn { margin-top:14px; }
+.ship-btn { display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 22px;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;color:#1c1a18;background:#fff;border:1px solid #b8923f;cursor:pointer;transition:background .15s,border-color .15s; }
+.ship-btn:hover:not(:disabled) { background:#fdf8fb;border-color:#df88b7; }
+.ship-btn-pink { background:#df88b7;border-color:#df88b7;color:#1c1a18; }
+.ship-btn-pink:hover:not(:disabled) { background:#b8923f;border-color:#b8923f;color:#fff; }
+.ship-btn:disabled { opacity:.55;cursor:default; }
+.ship-btn:focus-visible, .ship-chip:focus-visible, .ship-rate:focus-within { outline:3px solid #df88b7;outline-offset:2px; }
+.ship-rates { display:flex;flex-direction:column;margin-top:16px;border-top:1px solid #b8923f; }
+.ship-rate { display:grid;grid-template-columns:auto 92px minmax(0,1fr) auto auto;align-items:center;gap:6px 14px;padding:14px 8px;border-bottom:1px solid #e8c97a;cursor:pointer;transition:background .15s; }
+.ship-rate:hover { background:#fdf8fb; }
+.ship-rate.is-picked { background:#fbeef5;box-shadow:inset 4px 0 0 #df88b7; }
+.ship-rate input { width:20px;height:20px;margin:0;accent-color:#df88b7; }
+.ship-carrier { font-size:17px;font-weight:700;letter-spacing:.04em;color:#1c1a18; } /* the carriers' own names: USPS, UPS, FedEx */
+.ship-service { display:flex;flex-direction:column;font-size:17px;color:#1c1a18;min-width:0;overflow-wrap:anywhere; }
+.ship-days { font-size:16px;color:#5b4a5c; }
+.ship-best { grid-column:4;justify-self:end;padding:3px 12px;font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:#7a5b14;border:1px solid #b8923f;border-radius:999px;white-space:nowrap; }
+.ship-price { grid-column:5;justify-self:end;font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:600;line-height:1;color:#1c1a18;white-space:nowrap; }
+.ship-sheet { margin-top:16px;padding:16px 18px;border:2px solid #df88b7;background:#fff; }
+.ship-sheet-q { margin:0 0 6px;font-family:'Cormorant Garamond',serif;font-size:24px;line-height:1.25;color:#1c1a18; }
+.ship-sheet .ship-actions { margin-top:12px; }
+.ship-facts { display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 24px;margin:4px 0 0; }
+.ship-facts > div { padding:10px 0;border-bottom:1px solid #e8c97a; }
+.ship-facts dt { font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:#5b4a5c; }
+.ship-facts dd { margin:2px 0 0;font-size:18px;color:#1c1a18;overflow-wrap:anywhere; }
+.ship-facts .ship-track { font-family:ui-monospace,Menlo,monospace;font-size:18px;letter-spacing:.04em; }
+.ship-steps { margin:12px 0 0;padding-left:24px;font-size:16px;line-height:1.6;color:#1c1a18; }
+.ship-steps li { margin:6px 0;padding-left:4px; }
+.ship-steps li::marker { color:#b8923f;font-weight:700; }
+.ship-steps a { color:#1c1a18;text-decoration:underline;text-decoration-color:#df88b7;text-underline-offset:3px; }
+.ship-warn { margin:12px 0 0;padding:10px 14px;font-size:16px;line-height:1.5;color:#1c1a18;border-left:3px solid #b8923f;background:#fdf8fb; }
+.ship-err { margin:12px 0 0;font-size:16px;line-height:1.5;color:#c0392b; }
+.ship-ok { margin:10px 0 0;font-size:16px;line-height:1.5;color:#5b4a5c;font-weight:500; }
+/* Orders -> the Shipping column: the way in, under the tick (quiet before the money is in). */
+.orders-tab .o-shipping .o-ship-open { display:inline-block;margin-top:6px; }
+.orders-tab .o-shipping .o-ship-open.is-quiet { margin-top:0;color:#5b4a5c;text-decoration-color:rgba(91,74,92,.35); }
+/* Settings -> Ships from */
+.ships-from-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:12px 0 4px; }
+.ships-from-grid label { display:flex;flex-direction:column;gap:4px;font-size:16px;color:#5b4a5c;min-width:0; }
+.ships-from-grid .is-wide { grid-column:1 / -1; }
+.ships-from-grid input { width:100%;min-height:44px;padding:8px 10px;font:inherit;font-size:16px;color:#1c1a18;background:#fff;border:1px solid #e8c97a;box-sizing:border-box; }
+.ships-from-grid input:focus-visible { outline:2px solid #df88b7;outline-offset:1px;border-color:#df88b7; }
+@media (max-width: 640px) {
+  .ship-panel { padding:16px 14px; }
+  .ship-sizes { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ship-rate { grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"pick carrier price" "pick service service" "pick best best"; }
+  .ship-rate input { grid-area:pick; }
+  .ship-carrier { grid-area:carrier; }
+  .ship-service { grid-area:service; }
+  .ship-best { grid-area:best;justify-self:start; }
+  .ship-price { grid-area:price; }
+  .ships-from-grid { grid-template-columns:1fr; }
+}
