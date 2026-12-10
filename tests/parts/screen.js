@@ -46,6 +46,8 @@ export async function part(file, given = {}) {
   // a screen imports them, so a test can still draw a shop from before the file existed.
   for (const [, from] of code.matchAll(/^import\s+.+?\s+from\s+"([^"]+)";?[ \t]*$/gm)) {
     if (!(from in all) && /^(\.\.?\/)+(lib\/)?artForm(\.js)?$/.test(from)) all[from] = await import(new URL("src/lib/artForm.js", root).href);
+    // So is the shop's hanging by collection (src/lib/byCollection.js): always the real one.
+    if (!(from in all) && /^(\.\.?\/)+(lib\/)?byCollection(\.js)?$/.test(from)) all[from] = await import(new URL("src/lib/byCollection.js", root).href);
   }
   const body = code.replace(/^import\s+"[^"]+\.css";?[ \t]*$/gm, "").replace(/^import\s+(.+?)\s+from\s+"([^"]+)";?[ \t]*$/gm, (line, names, from) => {
     // The shop's one price rule is pure (no screen, no network): it is always the real one, never a stand-in.
