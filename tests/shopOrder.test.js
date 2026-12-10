@@ -125,7 +125,7 @@ let paging = null;
 const shop = async (props = {}) => {
   const Page = await component("src/pages/CatalogPage.jsx", { react: React, "../lib/a11y": await part("src/lib/a11y.js"), "../components/Pic": { default: Pic },
     "../components/Shine": { Stars: Stub }, "../components/ArtworkModal": { default: Stub }, "../components/PriceInquiryModal": { default: Stub },
-    "../components/ShopButton": { default: Stub }, "../components/Pagination": { default: (p) => { paging = p; return null; } }, "../components/EmptyShelf": { default: Stub } });
+    "../components/ShopButton": { default: Stub }, "../components/Pagination": { default: (p) => { paging = p; return null; } }, "../components/EmptyShelf": { default: Stub }, "../components/FrontRoom": { default: Stub } });
   return draw(Page, { data: { items: SHOP, settings: {}, categories: LIST }, cart: [], addToCart() {}, onCheckout() {}, onContact() {}, ...props });
 };
 const titles = (d) => d.find((n) => n.type === "h2").map((h) => d.text(h));

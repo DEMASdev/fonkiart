@@ -272,7 +272,7 @@ test("the shop's page: a heading, a named search and sort, tabs that say which i
   const seen = [];
   const Page = await component("src/pages/CatalogPage.jsx", { react, "../lib/a11y": await a11y(), "../components/Pic": { default: Pic }, "../components/Shine": { Stars: Stub },
     "../components/ArtworkModal": { default: ({ item }) => { seen.push(item.title); return null; } }, "../components/PriceInquiryModal": { default: Stub },
-    "../components/ShopButton": { default: Stub }, "../components/Pagination": { default: Stub }, "../components/EmptyShelf": { default: Stub } });
+    "../components/ShopButton": { default: Stub }, "../components/Pagination": { default: Stub }, "../components/EmptyShelf": { default: Stub }, "../components/FrontRoom": { default: Stub } });
   globalThis.window = { scrollTo() {} };
   try {
     const d = draw(Page, { data: { items: [PIECE, OTHER], settings: {}, categories: ["Ocean"] }, cart: [], addToCart() {}, onCheckout() {} });

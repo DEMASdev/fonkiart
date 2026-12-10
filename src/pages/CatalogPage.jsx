@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
 import ArtworkModal from "../components/ArtworkModal";
 import PriceInquiryModal from "../components/PriceInquiryModal";
@@ -9,6 +9,8 @@ import { keyPress } from "../lib/a11y";
 import EmptyShelf from "../components/EmptyShelf";
 import { sellPrice, saleOf } from "../lib/salePrice";
 import { byCollection, collectionWalls } from "../lib/byCollection";
+import FrontRoom from "../components/FrontRoom";
+import "../shopGrid.css";
 
 // An empty collection speaks to buyers, never to Aliana (EmptyShelf.jsx). Art Prints: the shop sells prints
 // of her work, they just aren't on the website yet (Andy, 2026-12-03), so its empty page says how to ask.
@@ -19,6 +21,23 @@ const PRINTS_EMPTY = {
   action: "Request a print",
 };
 const COLLECTION_EMPTY = { title: "New work for this collection is on its way.", action: "Contact us" };
+
+// The shop's phone: the width at which src/index.css lays the shop out for a phone (its bottom bar, two pieces a row).
+// There, and only there, the "All" view with no search is the front room (src/components/FrontRoom.jsx).
+const PHONE = "(max-width:900px)";
+const phoneNow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
+const calmNow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function usePhone() {
+  const [phone, setPhone] = useState(phoneNow);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
+    const ask = window.matchMedia(PHONE);
+    const on = () => setPhone(ask.matches);
+    ask.addEventListener?.("change", on);
+    return () => ask.removeEventListener?.("change", on);
+  }, []);
+  return phone;
+}
 
 export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, initialCategory, onContact }) {
   const [cat, setCat] = useState(initialCategory || "All");
@@ -50,12 +69,27 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
   const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   const handleCat = (c) => { setCat(c); setPage(1); };
+  // On a phone, "All" with no search is the front room: every collection a wall of four, in one scroll.
+  const phone = usePhone();
+  const front = phone && cat === "All" && !search.trim();
+  // A wall's "See all" (or its name) opens the collection as its tab does, back at the top of the shop, the tab lit.
+  const shopTop = useRef(null);
+  const [entered, setEntered] = useState(0);
+  const enter = (c) => { handleCat(c); setEntered((n) => n + 1); };
+  useEffect(() => {
+    if (!entered) return;
+    const smooth = calmNow() ? "auto" : "smooth";
+    const bar = shopTop.current?.querySelector?.(".cats"), tab = bar?.querySelector?.(".cat-tab.active");
+    if (bar && tab) bar.scrollTo?.({ left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2, behavior: smooth });
+    if (typeof window !== "undefined") window.scrollTo?.({ top: 0, behavior: smooth });
+    tab?.focus?.({ preventScroll: true });
+  }, [entered]);
   const handleSearch = (v) => { setSearch(v); setPage(1); };
   const inCart = (item) => !!cart?.find(i => i.id === item.id);
   const mine = (item) => inCart(item) && !item.isSold; // in the cart: its card shines too (Shine.jsx)
 
   return (
-    <div>
+    <div ref={shopTop}>
       <h1 className="sr-only">{initialCategory === "Art Prints" ? "Art Prints" : "Original Art"}</h1>
       <div className="cats">
         {tabs.map(c => (
@@ -73,13 +107,15 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
         {search.trim() && <span className="catalog-search-count" role="status">{filtered.length} result{filtered.length !== 1 ? "s" : ""}</span>}
       </div>
       <div className="gallery">
-        {paginated.length === 0
+        {(front ? filtered : paginated).length === 0
           ? search
             ? <div className="gallery-empty">
                 <h3>No results found</h3>
                 <p style={{ fontSize:17 }}>{`No artworks match "${search}"`}</p>
               </div>
             : <EmptyShelf {...(PRINTS.test(cat) ? PRINTS_EMPTY : COLLECTION_EMPTY)} onAction={onContact} />
+          : front
+          ? <FrontRoom walls={collectionWalls(filtered, data.categories)} categories={data.categories} items={data.items} mine={mine} onOpen={setSelected} onEnter={enter} />
           // One wall per collection on this page: its title once (a heading), then its pieces; the cards carry no
           // name of their own. A page that begins in the middle of a collection begins with its title again.
           : collectionWalls(paginated, data.categories).map((wall, w) => (
@@ -112,7 +148,7 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
             ))
         }
       </div>
-      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      {!front && <Pagination page={page} totalPages={totalPages} onChange={setPage} />}
       {selected && <ArtworkModal item={selected} onClose={() => setSelected(null)} sold={!!selected.isSold} inCart={inCart(selected)} onCheckout={onCheckout} onBuy={selected.isSold ? undefined : s => { setSelected(null); sellPrice(s) !== null ? addToCart(s) : setPriceInquiry(s); }} />}
       {priceInquiry && <PriceInquiryModal item={priceInquiry} onClose={() => setPriceInquiry(null)} />}
     </div>
