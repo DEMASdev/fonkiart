@@ -428,7 +428,7 @@ test("Admin: Seasons is a Settings section, with no Save All button of its own (
   const form = read("src/admin/SettingsForm.jsx");
   assert.match(form, /\["seasons", +"✨ Seasons"\]/);
   assert.match(form, /\{section === "seasons" && <SeasonsSettings \/>\}/);
-  assert.match(form, /\{section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && <button className="btn-p"/);
+  assert.match(form, /\{section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && section !== "igshop" && <button className="btn-p"/);
 });
 
 test("Admin's look: nothing under 16px, white, the site's own colours only, no browser pop-ups", () => {

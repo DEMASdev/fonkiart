@@ -38,7 +38,8 @@ async function fetchArtworkIds() {
     // column (unlike select("*"), which just omits it from the row).
     const { data, error } = await supabase.from('Artworks').select('*');
     if (error) { console.warn('update-sitemap: could not read Artworks —', error.message); return []; }
-    // Same eligibility rule as api/catalog-feed.js: purchasable, non-collectors-only pieces.
+    // Purchasable, non-collectors-only pieces (sold ones too: their pages still open). The Meta feed's own rule,
+    // which leaves sold pieces out, is src/lib/metaFeed.js.
     return (data || [])
       .filter(a => !a.isCollectorsOnly && !a.collectors_only && (parseFloat(a.price) > 0 || parseFloat(a.salePrice) > 0))
       .map(a => a.id);

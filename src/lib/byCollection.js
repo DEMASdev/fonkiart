@@ -15,7 +15,7 @@ const tidy = (name) => String(name ?? "").replace(/\s+/g, " ").trim();
 const keyOf = (name) => tidy(name).toLocaleLowerCase();
 
 // A piece the shop offers a buyer: not sold, and not kept for the Collectors Room.
-const forSale = (item) => !!item && !item.isSold && !item.isCollectorsOnly;
+export const forSale = (item) => !!item && !item.isSold && !item.isCollectorsOnly;
 
 // Where each collection hangs: a key to sort by, smallest first. pieces: the shop's pieces, newest first.
 // pins: Aliana's pinned collections, in her order; a name that is neither in the shop's list nor on any piece

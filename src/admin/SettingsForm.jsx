@@ -7,6 +7,7 @@ import PayOnSwitch from "./PayOnSwitch";
 import CollectionPins from "./CollectionPins";
 import LookVotes from "./LookVotes";
 import ShipsFrom from "./ShipsFrom";
+import InstagramShop from "./InstagramShop";
 import { SETTINGS_UNREAD } from "../lib/shopSettings";
 
 export const SETTINGS_SECTIONS = [
@@ -17,6 +18,7 @@ export const SETTINGS_SECTIONS = [
   ["stripe",  "💳 Stripe"],
   ["ships",   "📦 Ships from"],
   ["social",  "📱 Social Media"],
+  ["igshop",  "🛍 Instagram shop"],
   ["cats",    "🗂 Categories"],
   ["covers",  "🖼 Collection Covers"],
   ["seasons", "✨ Seasons"],
@@ -163,6 +165,9 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
         </div>
       )}
 
+      {/* Instagram shop: the catalog link Meta reads, and its steps. Read-only: nothing here is saved. */}
+      {section === "igshop" && <InstagramShop items={data.items} />}
+
       {/* The vote for the shop's look and its Giveaway: read-only, and the draw. Nothing here is saved by Save All Settings. */}
       {section === "vote" && <LookVotes />}
 
@@ -193,7 +198,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
           <button type="button" className="art-undo" onClick={() => setErr("")}>Close</button>
         </div>
       )}
-      {section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
+      {section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && section !== "igshop" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
       {/* The shop's order saves on its own, the moment she taps: Save All Settings above is for the categories. */}
       {section === "cats" && <CollectionPins data={data} />}
     </div>

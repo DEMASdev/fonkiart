@@ -1,61 +1,41 @@
 import { createClient } from "@supabase/supabase-js";
+import { feedCsv } from "../src/lib/metaFeed.js";
 
+// The shop's catalog for Instagram and Facebook: https://fonkiart.com/feeds/meta-catalog.csv (vercel.json sends
+// that address here; /api/catalog-feed answers the same). Which pieces and which fields: src/lib/metaFeed.js.
+// Read with the shop's PUBLIC key, so it can only ever see what the shop itself shows every visitor.
+// Read-only, and nothing about the reader is kept. A read that fails says so in plain words, never the
+// database's own message.
 const SUPABASE_URL      = process.env.VITE_SUPABASE_URL      || process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
 
-const COLS = [
-  "id","title","description","availability","condition",
-  "price","sale_price","link","image_link","brand","google_product_category"
-];
+// Meta reads the feed on a schedule (hourly at most): an hour at the edge, and the last good copy for a day while
+// a fresh one is made.
+export const CACHE = "public, s-maxage=3600, stale-while-revalidate=86400";
 
-function row(a) {
-  const available = a.isSold ? "out of stock" : "in stock";
-  const basePrice = parseFloat(a.price) || 0;
-  const salePrice = parseFloat(a.salePrice) || 0;
-  const priceStr  = basePrice ? `${basePrice.toFixed(2)} USD` : "";
-  const salePriceStr = salePrice && salePrice < basePrice ? `${salePrice.toFixed(2)} USD` : "";
+const publicDb = () => (SUPABASE_URL && SUPABASE_ANON_KEY ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
 
-  const desc = [a.description, a.medium, a.dimensions]
-    .filter(Boolean).join(" | ").replace(/"/g, "'").slice(0, 5000);
-
-  return [
-    a.id,
-    (a.title || "").replace(/"/g, "'"),
-    desc,
-    available,
-    "new",
-    priceStr,
-    salePriceStr,
-    `https://fonkiart.com/?artwork=${a.id}`,
-    a.image || (Array.isArray(a.images) ? a.images[0] : "") || "",
-    "FonkiArt",
-    "Arts & Entertainment > Hobbies & Creative Arts > Artwork"
-  ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",");
+// openDb: the database to read from (a stand-in in the tests).
+export function feedHandler(openDb = publicDb) {
+  return async function handler(req, res) {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.setHeader("Allow", "GET, HEAD");
+      return res.status(405).send("Method not allowed");
+    }
+    const db = openDb();
+    if (!db) {
+      console.error("catalog-feed: the shop's database is not configured");
+      return res.status(503).send("The catalog is not available just now.");
+    }
+    const { data, error } = await db.from("Artworks").select("*").order("created_at", { ascending: false });
+    if (error) {
+      console.error("catalog-feed:", error?.message || error);
+      return res.status(503).send("The catalog is not available just now.");
+    }
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Cache-Control", CACHE);
+    return res.status(200).send(feedCsv(data));
+  };
 }
 
-export default async function handler(req, res) {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    return res.status(500).send("Supabase not configured");
-  }
-
-  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  const { data: artworks, error } = await supabase
-    .from("Artworks")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("catalog-feed:", error);
-    return res.status(500).send(`Database error: ${error.message || JSON.stringify(error)}`);
-  }
-
-  const filtered = artworks.filter(a =>
-    !a.isCollectorsOnly && !a.collectors_only &&
-    (parseFloat(a.price) > 0 || parseFloat(a.salePrice) > 0)
-  );
-  const csv = [COLS.join(","), ...filtered.map(row)].join("\n");
-
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Cache-Control", "public, max-age=3600");
-  res.status(200).send(csv);
-}
+export default feedHandler();

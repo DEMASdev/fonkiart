@@ -65,7 +65,7 @@ test("every other line of vercel.json is as it was", () => {
   assert.deepEqual(www, { source: "/:path((?!api/).*)", has: [{ type: "host", value: "www.fonkiart.com" }], destination: "https://fonkiart.com/:path", permanent: true }, "the www redirect, first");
   assert.equal(old.length, 8, "the eight for the old copies, and nothing more");
   assert.ok(old.every((r) => /^\/new\/[Vv][23](\/\(\.\*\))?$/.test(r.source)), "every new line is one of the old copies'");
-  assert.deepEqual(cfg.rewrites, [{ source: "/api/cron/reminders", destination: "/api/store?op=reminders" }]);
+  assert.deepEqual(cfg.rewrites, [{ source: "/api/cron/reminders", destination: "/api/store?op=reminders" }, { source: "/feeds/meta-catalog.csv", destination: "/api/catalog-feed" }]);
   assert.deepEqual(cfg.crons, [{ path: "/api/cron/reminders", schedule: "0 13 * * *" }]);
   assert.deepEqual(Object.keys(cfg), ["images", "redirects", "rewrites", "crons"]);
   assert.deepEqual(cfg.images.sizes, [320, 640, 1080, 1600]);

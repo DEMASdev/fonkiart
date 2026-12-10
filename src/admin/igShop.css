@@ -1,0 +1,11 @@
+/* Admin -> Settings -> Instagram shop (src/admin/InstagramShop.jsx). The site's own colours: ink, a gold line,
+   pink for the steps, the plum-grey of quiet words. Nothing under 16px, no cream, sand or green. */
+.ig-shop { font-size:16px;line-height:1.55;color:#1c1a18;max-width:760px;border-color:#b8923f; }
+.ig-lead { margin:0 0 16px;font-family:'Cormorant Garamond',serif;font-size:22px;line-height:1.35;color:#1c1a18; }
+.ig-link { display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border:1px solid #df88b7;background:#fff; }
+.ig-url { flex:1 1 320px;min-width:0;font-family:'DM Sans',sans-serif;font-size:17px;font-weight:600;color:#1c1a18;overflow-wrap:anywhere; }
+.ig-count { margin:16px 0 6px;font-size:16px;color:#5b4a5c; }
+.ig-count strong { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:600;line-height:1;color:#1c1a18;border-bottom:2px solid #b8923f;margin-right:4px; }
+.ig-steps { margin:14px 0 0;padding:0;list-style:none;counter-reset:ig; }
+.ig-steps li { position:relative;counter-increment:ig;margin:0;padding:10px 0 10px 46px;font-size:16px;color:#1c1a18;border-top:1px solid #f3d3e4; }
+.ig-steps li::before { content:counter(ig);position:absolute;left:0;top:9px;box-sizing:border-box;width:32px;height:32px;border-radius:50%;background:#fff;border:2px solid #df88b7;color:#1c1a18;font-size:16px;font-weight:600;line-height:28px;text-align:center; }
