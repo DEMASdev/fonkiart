@@ -2,7 +2,8 @@
 // 'Sold Out', one elegant line: 'Get first look at Aliana's next piece' plus an email box. Those people get
 // the new-art email you just approved, with an unsubscribe link in every email."). All nine pieces in the
 // shop are sold, so a visitor who loved one had no way to hear about the next. What is held here:
-//  1. Only on a sold piece: a small link on its card (a card is too small for a box on a phone), and the
+//  1. Only on a sold piece: one pink line on its card, "Sold · First look …" (a card is too small for a box
+//     on a phone; "Sold Out" and the link were joined into that one line 2026-12-09), and the
 //     line, the box and the button in its window, where the commission line stays.
 //  2. A signup: a real email lands on Leads as "first-look", through the same checks as Request Access;
 //     a wrong one is refused and nothing is kept; then "You're on the list. You'll hear first."
@@ -24,7 +25,7 @@ let fresh = 0; // each test its own copy of the words file, so "signed up on thi
 const words = async () => { has("src/lib/firstLook.js"); return import(`${new URL("src/lib/firstLook.js", root).href}?t=${++fresh}`); };
 process.env.SUPABASE_SERVICE_ROLE_KEY = ["made", "up", "for", "tests"].join("-");
 const NOW = new Date("2026-12-02T20:00:00Z");
-const LINE = "Get first look at Aliana's next piece";
+const LINE = "Sold · First look at Aliana's next piece";
 const CONSENT = "An email when a new piece is ready. Unsubscribe anytime.";
 const INVITE = "Be the first to see Aliana's next original.";
 const THANKS = "Thank you. You're on the list: Aliana's next original will reach you first.";
@@ -46,12 +47,12 @@ async function pieceWindow(FirstLook) {
 
 // ── 1. where it shows ───────────────────────────────────────────
 
-test("only on a sold piece: under 'Sold Out' on its card a small link that opens the piece; in its window the line, the box and the button, and the commission line stays", async () => {
+test("only on a sold piece: on its card one pink line, 'Sold · First look …', that opens the piece; in its window the line, the box and the button, and the commission line stays", async () => {
   const { mod, lib } = await firstLook();
   const Button = await component("src/components/ShopButton.jsx", { "./FirstLook": mod });
   const card = draw(Button, { item: SOLD, inCart: false, onAdd() {}, onAsk() {}, onCheckout() {} });
-  assert.deepEqual(card.buttons(), ["Sold Out", `${LINE} →`]);
-  assert.equal(card.button("Sold Out").props.disabled, true);
+  assert.deepEqual(card.buttons(), [`${LINE} →`]);
+  assert.equal(card.button(`${LINE} →`).props.disabled, undefined);
   let stopped = false;
   card.button(`${LINE} →`).props.onClick({ stopPropagation() { stopped = true; }, preventDefault() {} });
   assert.equal(stopped, false, "the tap goes on to the card, which opens the piece's window");
@@ -59,7 +60,7 @@ test("only on a sold piece: under 'Sold Out' on its card a small link that opens
   assert.equal(lib.tookFirstLook(), false, "once");
   for (const item of [FOR_SALE, { ...FOR_SALE, price: null }]) {
     const other = draw(Button, { item, inCart: false, onAdd() {}, onAsk() {}, onCheckout() {} });
-    assert.ok(!other.buttons().some((b) => b.startsWith("Get first look")), `not on a piece for sale: ${other.buttons()}`);
+    assert.ok(!other.buttons().some((b) => b.includes("First look")), `not on a piece for sale: ${other.buttons()}`);
   }
 
   const Window = await pieceWindow(mod.default);

@@ -3,7 +3,9 @@
 // link in every one). The words, and two small things the card and the piece's window share
 // (src/components/FirstLook.jsx). The server keeps them as Leads with source "first-look"
 // (api/_lib/storeOps.js "first-look", api/_lib/newArtEmail.js DOORS).
-export const FIRST_LOOK_LINE = "Get first look at Aliana's next piece"; // the card's link
+// The card's one pink line: "Sold" and the first look joined (the owner, 2026-12-09), so the caption stays
+// short and the collection's plaque sits in the shade under the art. One line on a 375px phone at 16px.
+export const FIRST_LOOK_LINE = "Sold · First look at Aliana's next piece";
 // In the piece's window, under "This piece has found its home": the sold piece turns into an invitation
 // (Andy, 2026-12-09: "things should work, sale, be beautiful attractive").
 export const FIRST_LOOK_INVITE = "Be the first to see Aliana's next original.";

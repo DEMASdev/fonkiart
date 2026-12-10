@@ -260,7 +260,7 @@ function shopButton(item, inCart) {
   return { did, props, drawn, tap: () => { let stopped = false; drawn().props.onClick({ stopPropagation() { stopped = true; } }); assert.equal(stopped, true, "the card under it stays shut"); } };
 }
 
-test("the shop's button: 'Shop →' adds the piece; in the cart it says 'Checkout →' and goes there; no price: 'Inquire'; sold: 'Sold Out'", () => {
+test("the shop's button: 'Shop →' adds the piece; in the cart it says 'Checkout →' and goes there; no price: 'Inquire'; sold: its one line, 'Sold · First look …'", () => {
   const b = shopButton(PIECE, false);
   assert.deepEqual([label(b.drawn()), b.drawn().props.className], ["Shop →", "card-btn"]);
   b.tap();
@@ -281,8 +281,7 @@ test("the shop's button: 'Shop →' adds the piece; in the cart it says 'Checkou
   ask.tap();
   assert.deepEqual(ask.did, [["ask", "p1"]]);
   const sold = shopButton({ ...PIECE, isSold: true }, false);
-  const soldOut = flat(sold.drawn()).find(n => n?.type === "button");
-  assert.deepEqual([label(soldOut), soldOut.props.disabled, soldOut.props.onClick], ["Sold Out", true, undefined]);
+  assert.equal(sold.drawn().type, "firstlook-link", "sold: the one pink line, 'Sold · First look at Aliana's next piece →' (FirstLook.jsx)");
 });
 
 test("a double tap on 'Shop →' only adds the piece: the second tap never falls through to the checkout", () => {
