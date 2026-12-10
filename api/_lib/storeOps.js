@@ -25,6 +25,7 @@ import { couldNotSend, markEmailed, mayEmailAgain } from "./emailOnly.js";
 import { paidAtFor } from "./paidAt.js";
 import { joinNewArt } from "./newArtEmail.js";
 import { opCovers } from "./collectionCovers.js";
+import { opPins } from "./collectionPins.js";
 
 // Every public action the shop needs, run on the server with the service key, so the
 // database itself can stay locked to the public key. Each one does exactly what the
@@ -865,11 +866,14 @@ export const STORE_OPS = {
   "ship-address": (db, req, mail) => opShipAddress(db, req.body || {}, mail),
   // The cover photo Aliana chose for each collection (collectionCovers.js), for the Collections page.
   "covers": (db) => opCovers(db),
+  // The collections Aliana pinned to the top of the shop, in her order (collectionPins.js), for the shop's walls.
+  "pins": (db) => opPins(db),
 };
 
-// Ops a plain GET may call: Vercel's daily cron, which can't POST, and the Collections page's read of the
-// chosen covers (public pictures only; it changes nothing).
-export const GET_OPS = new Set(["reminders", "covers"]);
+// Ops a plain GET may call: Vercel's daily cron, which can't POST, the Collections page's read of the chosen
+// covers (public pictures only; it changes nothing), and the shop's read of the pinned collections (their names
+// only; it changes nothing).
+export const GET_OPS = new Set(["reminders", "covers", "pins"]);
 
 // The client's shipping address, from their invoice page (Andy, 2026-11-17: "also make sure in
 // the admin and for the user can add the shipping address !"). Only someone with the invoice

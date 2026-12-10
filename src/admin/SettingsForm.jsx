@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { NAV_ITEMS } from "../constants";
 import CardStatus from "./CardStatus";
 import CollectionCovers from "./CollectionCovers";
+import CollectionPins from "./CollectionPins";
 import { SETTINGS_UNREAD } from "../lib/shopSettings";
 
 export const SETTINGS_SECTIONS = [
@@ -169,6 +170,8 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
         </div>
       )}
       {section !== "covers" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
+      {/* The shop's order saves on its own, the moment she taps: Save All Settings above is for the categories. */}
+      {section === "cats" && <CollectionPins data={data} />}
     </div>
   );
 }

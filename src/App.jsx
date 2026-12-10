@@ -62,6 +62,7 @@ import BuyerDashboard from "./pages/BuyerDashboard";
 
 import AdminPage from "./admin/AdminPage";
 import { sellPrice } from "./lib/salePrice";
+import { knownPins, loadPins } from "./lib/collectionPins";
 
 // Pages that only exist while their link (?thread= / ?invoice= / ?unsubscribe=) is in the address bar,
 // and the way back from a card payment on Stripe (?cart=FA-...&card=...), which is read once on arrival.
@@ -233,6 +234,18 @@ export default function App() {
       setTimeout(() => setShowWelcome(true), 1500);
     }
   }, []);
+
+  // The collections Aliana pinned to the top of the shop (src/lib/collectionPins.js): asked once a visit, when the
+  // shop first opens; a pin she saves in Admin in this same tab shows at once. Until they are known the shop hangs
+  // by itself: the collections with a piece for sale first.
+  const [pins, setPins] = useState(knownPins);
+  const shopOpen = page === "catalog" || page === "artprints";
+  useEffect(() => {
+    if (!shopOpen) return undefined;
+    let on = true;
+    loadPins().then((p) => { if (on) setPins(p); });
+    return () => { on = false; };
+  }, [shopOpen]);
 
   // Not the conversation, the invoice or Unsubscribe: they only exist while their link is in the address bar.
   useEffect(() => { if (!LINK_PAGES.has(page)) keep.set("fonkiart-page", page); }, [page]);
@@ -470,8 +483,8 @@ export default function App() {
 
         <main id="main" ref={main} tabIndex={-1}>
         {page === "home"     && <HomePage setPage={goToPage} data={mergedData} />}
-        {page === "catalog"  && <CatalogPage data={mergedData} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory={pendingCategory} key={pendingCategory || "all"} onContact={() => goToPage("contact")} />}
-        {page === "artprints" && <CatalogPage data={mergedData} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory="Art Prints" key="artprints" onContact={() => goToPage("contact")} />}
+        {page === "catalog"  && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory={pendingCategory} key={pendingCategory || "all"} onContact={() => goToPage("contact")} />}
+        {page === "artprints" && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory="Art Prints" key="artprints" onContact={() => goToPage("contact")} />}
         {page === "collections" && <CollectionsPage data={mergedData} setPage={goToPage} goToCategory={goToCategory} />}
         {(page === "cart" || (page === "card-return" && !cardReturn?.session)) && <CartPage key={cartView.n} startCheckout={cartView.checkout} onStarted={() => setCartView(v => ({ ...v, checkout: false }))} cart={cart} removeFromCart={removeFromCart} addToCart={addToCart} items={mergedData.items} settings={mergedData.settings} setPage={goToPage} onPaid={paidCart} cancelledRef={page === "card-return" ? cardReturn?.ref : undefined} savedFor={<CartRemembered count={cart.length} user={user} saving={cartSaving} />} />}
         {page === "card-return" && cardReturn?.session && <CardReturnPage orderRef={cardReturn.ref} session={cardReturn.session} artworks={mergedData.items} onPaid={paidCart} setPage={goToPage} />}

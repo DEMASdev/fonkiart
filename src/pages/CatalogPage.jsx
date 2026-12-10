@@ -20,7 +20,7 @@ const PRINTS_EMPTY = {
 };
 const COLLECTION_EMPTY = { title: "New work for this collection is on its way.", action: "Contact us" };
 
-export default function CatalogPage({ data, addToCart, cart, onCheckout, initialCategory, onContact }) {
+export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, initialCategory, onContact }) {
   const [cat, setCat] = useState(initialCategory || "All");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("default");
@@ -42,8 +42,9 @@ export default function CatalogPage({ data, addToCart, cart, onCheckout, initial
     : sort === "price-desc"
     ? [...base].sort((a,b) => (sellPrice(b) ?? 0) - (sellPrice(a) ?? 0))
     : base;
-  // Hung by collection: each collection once, under its own title, in the shop's order (src/lib/byCollection.js).
-  const filtered = byCollection(sorted, data.categories, data.items);
+  // Hung by collection: each collection once, under its own title (src/lib/byCollection.js). The shop leads with
+  // the collections Aliana pinned, in her order, then those with a piece for sale; the fully sold ones hang last.
+  const filtered = byCollection(sorted, data.categories, data.items, { pins: pins || [], forSaleFirst: true });
 
   const totalPages = Math.ceil(filtered.length / PER_PAGE);
   const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);

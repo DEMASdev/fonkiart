@@ -6,6 +6,9 @@
 // one not in the list follows, by its newest piece; inside a collection the pieces keep their order. A page that
 // begins in the middle of a collection begins with its title again.
 // Control: the shop before this change (5b693f6) fails the drawn tests: no headings, a plaque on every card.
+// Since 2026-12-09 (tests/shopOrder.test.js) the SHOP leads with the collections that have a piece for sale, and
+// hangs the fully sold ones after them, each group in the list's order; byCollection by itself, and Past Works,
+// keep the plain list order tested here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { React, component, draw, part, read } from "./parts/screen.js";
@@ -68,13 +71,13 @@ test("one page as its walls: a run of one collection is one wall, its name as in
 test("the owner's screenshot: the two Minis pieces hang together under ONE Minis title, and no card repeats it", async () => {
   const d = await shop();
   const page = walls(d);
-  assert.deepEqual(page.map(([t]) => t), ["The Ladies", "Eat me not", "Minis", "Nature", "Fun flock", "Ocean life"], "each collection once, in the shop's order");
+  assert.deepEqual(page.map(([t]) => t), ["Eat me not", "Minis", "The Ladies", "Nature", "Fun flock", "Ocean life"], "each collection once, in the shop's order (for sale first)");
   assert.deepEqual(page.find(([t]) => t === "Minis")[1], ["Wild red hibiscus flower", "Wild hibiscus flower"]);
-  assert.deepEqual(page[0][1], ["Madame PurpleRosy", "Madame Rosyrose", "Madame Mango", "Flamingo Party"], "inside a collection: the same order");
+  assert.deepEqual(page[2][1], ["Madame PurpleRosy", "Madame Rosyrose", "Madame Mango", "Flamingo Party"], "inside a collection: the same order");
   assert.equal(d.find((n) => cls(n).includes("card-cat")).length, 0, "no plaque on any card in the shop");
   assert.equal(d.find((n) => cls(n).includes("card")).length, 12, "12 pieces on the page, as before");
   // the card itself is as it was: its title, its price, its badges
-  const minis = d.find((n) => n.type === "section")[2];
+  const minis = d.find((n) => n.type === "section")[1];
   assert.deepEqual(d.find((n) => cls(n).includes("card-title"), minis).map((n) => d.text(n)), ["Wild red hibiscus flower", "Wild hibiscus flower"]);
   assert.deepEqual(d.find((n) => cls(n).includes("card-price"), minis).map((n) => d.text(n)), ["$200", "$300"]);
 });
@@ -106,8 +109,8 @@ test("a search, and a price order: still one title per collection; the price ord
   d.type(d.find((n) => n.type === "input")[0], "");
   d.find((n) => n.type === "select")[0].props.onChange({ target: { value: "price-desc" } });
   const page = walls(d);
-  assert.deepEqual(page.map(([t]) => t), ["The Ladies", "Eat me not", "Minis", "Nature", "Fun flock", "Ocean life"]);
-  assert.deepEqual(page[0][1], ["Flamingo Party", "Madame Mango", "Madame Rosyrose", "Madame PurpleRosy"], "dearest first, inside The Ladies");
+  assert.deepEqual(page.map(([t]) => t), ["Eat me not", "Minis", "The Ladies", "Nature", "Fun flock", "Ocean life"]);
+  assert.deepEqual(page[2][1], ["Flamingo Party", "Madame Mango", "Madame Rosyrose", "Madame PurpleRosy"], "dearest first, inside The Ladies");
 });
 
 test("a page that begins in the middle of a collection begins with its title again", async () => {

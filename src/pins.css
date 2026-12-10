@@ -1,0 +1,31 @@
+/* Admin -> Settings -> Categories -> The Shop's Order (src/admin/CollectionPins.jsx). The site's own colours: ink,
+   gold, pink, the plum-grey of quiet words, the red of a failure. Nothing under 16px, no cream, sand or green.
+   One layout at every width: the Settings column is narrow on a computer too, so the buttons always sit under the
+   collection's name, never beside it (beside it, the name was squeezed to a letter or two a line). */
+.pins-box { margin-top:24px; }
+.pins-intro { margin:0 0 16px;font-size:16px;line-height:1.6;color:#5b4a5c; }
+.pins-list { list-style:none;margin:0;padding:0; }
+.pins-row { display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:14px;row-gap:10px;align-items:center;padding:14px 12px;border-bottom:1px solid var(--border);border-left:3px solid transparent; }
+.pins-row:last-child { border-bottom:0; }
+.pins-row.is-pinned { border-left-color:#df88b7; }
+.pins-n { font-family:'Cormorant Garamond',serif;font-size:26px;line-height:1;color:#b8923f;text-align:center; }
+.pins-info { min-width:0;display:flex;flex-direction:column;gap:2px; }
+.pins-name { font-family:'Cormorant Garamond',serif;font-size:22px;line-height:1.2;color:#1c1a18;overflow-wrap:anywhere; }
+.pins-tag { font-size:16px;line-height:1.45;color:#1c1a18;font-weight:600; }
+.pins-tag::before { content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#df88b7;margin-right:8px;vertical-align:1px; }
+.pins-how { font-size:16px;line-height:1.45;color:#5b4a5c; }
+.pins-acts { grid-column:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px; }
+.pins-btn { font-size:16px;min-height:44px;padding:8px 14px;letter-spacing:.04em;white-space:nowrap; }
+.pins-arrow { width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;background:#fff;border:1.5px solid #b8923f;color:#1c1a18;cursor:pointer;padding:0; }
+.pins-arrow:hover:not(:disabled) { background:#b8923f;color:#fff; }
+.pins-arrow:focus-visible, .pins-unpin:focus-visible, .pins-btn:focus-visible { outline:3px solid #df88b7;outline-offset:2px; }
+.pins-unpin { font-size:16px;min-height:44px;padding:8px 6px;background:none;border:0;color:#1c1a18;text-decoration:underline;text-decoration-color:#df88b7;text-underline-offset:4px;cursor:pointer; }
+.pins-arrow:disabled, .pins-unpin:disabled, .pins-btn:disabled { opacity:.4;cursor:default; }
+.pins-ok, .pins-err { grid-column:2;margin:0;font-size:16px;line-height:1.5; }
+.pins-ok { color:#5b4a5c;font-weight:500; }
+.pins-err { color:#c0392b; }
+.pins-note { margin:0 0 14px; }
+.pins-note .pins-err { margin:0 0 8px; }
+@media (max-width:600px) {
+  .pins-row { grid-template-columns:32px minmax(0,1fr);padding:14px 4px 14px 8px; }
+}
