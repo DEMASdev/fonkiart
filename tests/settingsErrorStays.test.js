@@ -10,7 +10,7 @@ const FAILED = "Error saving settings. Please try again.";
 // answers: one per save, in order: null saves, a string fails with that message.
 async function settings(answers) {
   const { SETTINGS_UNREAD } = await load("src/lib/shopSettings.js");
-  const Form = await component("src/admin/SettingsForm.jsx", { "../constants": { NAV_ITEMS: [] }, "./CardStatus": { default: () => null }, "./CollectionCovers": { default: () => null }, "./SeasonsSettings": { default: () => null }, "./CollectionPins": { default: () => null }, "../lib/shopSettings": { SETTINGS_UNREAD } });
+  const Form = await component("src/admin/SettingsForm.jsx", { "../constants": { NAV_ITEMS: [] }, "./CardStatus": { default: () => null }, "./CollectionCovers": { default: () => null }, "./SeasonsSettings": { default: () => null }, "./PayOnSwitch": { default: () => null }, "./CollectionPins": { default: () => null }, "../lib/shopSettings": { SETTINGS_UNREAD } });
   const screen = draw(Form, {
     data: { settings: { zelleContact: "shop-zelle@example.com" }, categories: ["Paintings"] },
     updateData: async () => { const why = answers.shift(); if (why) throw new Error(why); },

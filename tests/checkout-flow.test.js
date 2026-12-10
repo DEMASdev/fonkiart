@@ -460,7 +460,7 @@ const CardReturnPage = await load("pages/CardReturnPage.jsx", {
 // drops one item through a functional update, and a card payment found paid takes exactly its
 // pieces out and forgets the kept order (App.jsx paidCart).
 function openShop(cart, { settings = NO_LINK, cancelledRef, artworks = [], startCheckout } = {}) {
-  const log = { pages: [], draws: [], paid: [], started: 0 };
+  const log = { pages: [], draws: [], paid: [], started: 0, shopAt: [] };
   function Shop() {
     const [inCart, setCart] = React.useState(cart);
     const [shown, setPage] = React.useState("cart");
@@ -471,6 +471,7 @@ function openShop(cart, { settings = NO_LINK, cancelledRef, artworks = [], start
       removeFromCart: (id) => setCart(prev => prev.filter(i => i.id !== id)),
       addToCart: (item) => setCart(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item]),
       setPage: (p) => { log.pages.push(p); setPage(p); },
+      openShopAt: (collection) => { log.shopAt.push(collection); setPage(`shop at ${collection}`); },
       onPaid: (titles) => { log.paid.push(titles); cartOrder.dropCardOrder(); setCart(prev => cartOrder.withoutTitles(prev, titles)); },
     });
   }
@@ -2488,7 +2489,9 @@ test("COUPON SIZE, one piece: $300 off shows on it, on step 1 and for Zelle, and
   click(button(root, "✓ I've Sent the Payment")); await settle();
   assert.deepEqual(sentOrder(), { total: 811, amounts: [811], couponCode: "FK-TEST-0300" });
   // holdFor: the email(s) the piece is held under while she pays (api/_lib/pieceHold.js), never an amount.
-  assert.deepEqual(Object.keys(server.orders()[0]).sort(), ["couponCode", "customer", "holdFor", "items", "total"], "only the code goes to the server, never how much it gives");
+  // method: the way chosen, so the server can refuse one Aliana switched off (api/_lib/payOn.js), never an amount.
+  assert.deepEqual(Object.keys(server.orders()[0]).sort(), ["couponCode", "customer", "holdFor", "items", "method", "total"], "only the code goes to the server, never how much it gives");
+  assert.equal(server.orders()[0].method, "zelle");
 });
 
 test("COUPON SIZE, several pieces: $300 comes off the ORDER, said once under the total; the prices shown add up to it, and are what is sent", async () => {
@@ -2659,6 +2662,34 @@ test("CART CHECK: sold while the buyer was filling it in: the second question ca
   server.world.check = {};
   click(button(root, "Continue →")); await settle();
   assert.match(textOf(steps(root)), /Send via Venmo/, "control: for sale, it goes on");
+});
+
+test("FOUND ITS COLLECTOR: the line stays as it is, and no way to pay and no Continue show under it: one button, Explore the collection, opens the Shop at the piece's collection", async () => {
+  const { FOUND_LINE } = await import("../src/lib/spokenFor.js");
+  const { root, log } = await openCheckout([PRINT], {});
+  await details(root);
+  click(button(root, "Continue →")); await settle();
+  assert.ok(payOptions(root).length > 0 && buttons(root).includes("Continue →"), "control: before it, the ways to pay and Continue");
+  server.world.check = { sold: [{ title: "Test Print Z", line: FOUND_LINE }] };
+  await choose(root, "Zelle");
+  assert.deepEqual(statuses(root), [FOUND_LINE], "the line, word for word");
+  assert.match(screen(root), /How would you like to pay\?/);
+  assert.deepEqual(payOptions(root), [], "no way to pay");
+  assert.equal(buttons(root).includes("Continue →"), false, "no Continue");
+  assert.doesNotMatch(screen(root), /Send via Zelle|I've Sent the Payment/);
+  assert.deepEqual(server.orders(), []);
+  click(button(root, "Explore the collection →")); await settle();
+  assert.deepEqual([log.shopAt, log.page], [["Prints"], "shop at Prints"], "the Shop, at the piece's collection");
+});
+
+test("SWITCHED OFF (Admin -> Settings, Offer at checkout): Zelle filled in but off shows no row; with nothing saved it shows (tests/payswitch.test.js)", async () => {
+  for (const [payOff, zelle] of [[undefined, true], [[], true], [["zelle"], false]]) {
+    const { root } = await openCheckout([PRINT], {}, { settings: { ...NO_LINK, payOff } });
+    await details(root);
+    click(button(root, "Continue →")); await settle();
+    assert.ok(payOptions(root).length > 0, "control: on the ways to pay");
+    assert.equal(payOptions(root).some((n) => textOf(n).includes("Zelle")), zelle, JSON.stringify(payOff ?? null));
+  }
 });
 
 test("CART CHECK: while it asks, the button says so and can't be tapped twice; Back, or another way to pay, stops waiting for it", async () => {

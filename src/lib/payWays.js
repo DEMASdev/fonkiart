@@ -47,11 +47,24 @@ export function payRows({ zelle = true, venmo = true, cashApp = true, card = tru
 // invoices", so a way with no name is not offered, and no name is ever made up for it: a made-up
 // one would tell a buyer to send money to whoever owns that name.
 export const shopName = (name) => (typeof name === "string" ? name.trim() : "");
-// Which of the shop's own ways the Cart's checkout offers, as payRows' flags: Venmo and Cash App
-// only with the shop's name for each in Settings; Zelle only with its email or phone in Settings too
-// (Andy, 2026-12-02: "if we have active the payment method and the information for it is entered in
-// the admin it should show").
-export const cartWays = (settings) => ({ zelle: !!shopName(settings?.zelleContact), venmo: !!shopName(settings?.venmoHandle), cashApp: !!shopName(settings?.cashAppHandle) });
+// The shop's own ways, by row id, each with Aliana's "Offer at checkout" switch (Admin -> Settings),
+// kept by the server (api/_lib/payOn.js), and handed to the shop as the ways switched off.
+export const OWN_WAYS = ["zelle", "venmo", "cashapp"];
+// The ways switched off, known ids only. Nothing saved, not read yet, or not readable: none, so a way
+// with no switch saved is ON, and what showed before the switches keeps showing until she turns it off.
+export const payOffOf = (off) => (Array.isArray(off) ? OWN_WAYS.filter((w) => off.includes(w)) : []);
+// Which of the shop's own ways the Cart's checkout offers, as payRows' flags (Andy, 2026-12-02: "if we
+// have active the payment method and the information for it is entered in the admin it should show"):
+// each only switched ON (settings.payOff, src/lib/payOff.js) AND filled in: Zelle with its email or
+// phone in Settings, Venmo and Cash App with the shop's name for each.
+export const cartWays = (settings) => {
+  const off = payOffOf(settings?.payOff);
+  return {
+    zelle: !off.includes("zelle") && !!shopName(settings?.zelleContact),
+    venmo: !off.includes("venmo") && !!shopName(settings?.venmoHandle),
+    cashApp: !off.includes("cashapp") && !!shopName(settings?.cashAppHandle),
+  };
+};
 
 // The server's `ways` from its card-setup answer, or null when it says nothing (an older server)
 // or could not be reached: then the rows are an older server's (WAYS_BEFORE).

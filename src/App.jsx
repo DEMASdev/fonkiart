@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from "react";
 import { Menu, Package, LogIn, KeyRound, ShoppingBag, MessageCircle, Receipt, Mail, Lock } from "lucide-react";
 
 import { supabase } from "./lib/supabase";
@@ -10,6 +10,7 @@ import { adminDb } from "./lib/adminDb";
 import { loadData, saveData } from "./utils/helpers";
 import { keep, keepTab, keptJson } from "./lib/keep";
 import { shopSettings } from "./lib/shopSettings";
+import { loadPayOff, knownPayOff, onPayOff } from "./lib/payOff";
 import { isSignInLink, landing } from "./lib/landing";
 import { NAV_ITEMS, DEFAULT_CATEGORIES, DEFAULT_STATE } from "./constants";
 import { NEWS_ID } from "./lib/a11y";
@@ -245,6 +246,16 @@ export default function App() {
     }
   }, []);
 
+  // Aliana's "Offer at checkout" switches (src/lib/payOff.js): which of Zelle, Venmo and Cash App are switched off,
+  // asked once a visit; until known, none (as before the switches). A switch she saves in Admin shows at once.
+  const [payOff, setPayOff] = useState(knownPayOff);
+  useEffect(() => {
+    let on = true;
+    loadPayOff().then((off) => { if (on && off) setPayOff(off); });
+    const stop = onPayOff((off) => { if (on) setPayOff(off); });
+    return () => { on = false; stop(); };
+  }, []);
+
   // The collections Aliana pinned to the top of the shop (src/lib/collectionPins.js): asked once a visit, when the
   // shop first opens; a pin she saves in Admin in this same tab shows at once. Until they are known the shop hangs
   // by itself: the collections with a piece for sale first.
@@ -395,7 +406,11 @@ export default function App() {
   const deleteArtwork = async (id) => { if (!supabase) return; const { error } = await adminDb.from("Artworks").delete().eq("id", id); if (error) throw error; setArtworks(prev => prev.filter(a => a.id !== id)); };
   const patchArtwork  = async (id, patch) => { if (!supabase) return; const { error } = await adminDb.from("Artworks").update(patch).eq("id", id); if (error) throw error; setArtworks(prev => prev.map(a => a.id === id ? { ...a, ...patch } : a)); };
 
-  const mergedData = data ? { ...data, items: artworks.length > 0 ? artworks : (data.items || []) } : null;
+  const settingsNow = useMemo(() => (data ? { ...data.settings, payOff } : null), [data, payOff]);
+  const mergedData = data ? { ...data, settings: settingsNow, items: artworks.length > 0 ? artworks : (data.items || []) } : null;
+  // "Explore the collection" from a checkout whose piece has just found its collector: the Shop at that piece's
+  // collection, or the Shop's All when it is not one of the shop's collections.
+  const openShopAt = (cat) => goToCategory(cat && mergedData?.categories?.includes(cat) ? cat : null);
 
   if (!mergedData) return <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:"100vh", fontFamily:"'Cormorant Garamond',serif", fontSize:22, color:"#8a8078" }}>Loading Fonkiart…</div>;
 
@@ -512,7 +527,7 @@ export default function App() {
         {page === "catalog"  && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory={pendingCategory} key={pendingCategory || "all"} pageName="catalog" onContact={() => goToPage("contact")} />}
         {page === "artprints" && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory="Art Prints" key="artprints" pageName="artprints" onContact={() => goToPage("contact")} />}
         {page === "collections" && <CollectionsPage data={mergedData} setPage={goToPage} goToCategory={goToCategory} />}
-        {(page === "cart" || (page === "card-return" && !cardReturn?.session)) && <CartPage key={cartView.n} startCheckout={cartView.checkout} onStarted={() => setCartView(v => ({ ...v, checkout: false }))} cart={cart} removeFromCart={removeFromCart} addToCart={addToCart} items={mergedData.items} settings={mergedData.settings} setPage={goToPage} onPaid={paidCart} cancelledRef={page === "card-return" ? cardReturn?.ref : undefined} savedFor={<CartRemembered count={cart.length} user={user} saving={cartSaving} />} />}
+        {(page === "cart" || (page === "card-return" && !cardReturn?.session)) && <CartPage key={cartView.n} startCheckout={cartView.checkout} onStarted={() => setCartView(v => ({ ...v, checkout: false }))} cart={cart} removeFromCart={removeFromCart} addToCart={addToCart} items={mergedData.items} settings={mergedData.settings} setPage={goToPage} openShopAt={openShopAt} onPaid={paidCart} cancelledRef={page === "card-return" ? cardReturn?.ref : undefined} savedFor={<CartRemembered count={cart.length} user={user} saving={cartSaving} />} />}
         {page === "card-return" && cardReturn?.session && <CardReturnPage orderRef={cardReturn.ref} session={cardReturn.session} artworks={mergedData.items} onPaid={paidCart} setPage={goToPage} />}
         {page === "special"  && <SpecialOrdersPage setPage={goToPage} />}
         {page === "auctions" && <AuctionsPage />}

@@ -20,7 +20,8 @@ import { sellPrice, saleOf } from "../lib/salePrice";
 // savedFor: the line saying whose email this cart is saved with (App.jsx, CartRemembered), under the title.
 // startCheckout: "Checkout →" was tapped on a piece in the shop (App.jsx goCheckout): the page opens
 // on the checkout, once; onStarted says it has.
-export default function CartPage({ cart, removeFromCart, addToCart, items, settings, setPage, onPaid, cancelledRef, savedFor, startCheckout, onStarted }) {
+// openShopAt(collection): the Shop at a collection (App.jsx), for a piece that has just found its collector.
+export default function CartPage({ cart, removeFromCart, addToCart, items, settings, setPage, openShopAt, onPaid, cancelledRef, savedFor, startCheckout, onStarted }) {
   const [checkout, setCheckout] = useState(() => !!startCheckout && cart.length > 0);
   const started = useEffectEvent(() => { if (startCheckout) onStarted?.(); });
   useEffect(() => { started(); }, []);
@@ -90,6 +91,7 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
         onClose={() => { setCheckout(false); if (placed) { setPlaced(null); setPage("catalog"); } }}
         onSuccess={() => { setPlaced([...cart]); cart.forEach(i => removeFromCart(i.id)); }}
         onPaid={paidByCard}
+        onExplore={(collection) => { setCheckout(false); if (openShopAt) openShopAt(collection); else setPage("catalog"); }}
       />
     );
   }

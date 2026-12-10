@@ -42,3 +42,8 @@
   .seasons-row { flex-direction:column;align-items:stretch;gap:8px;padding-left:12px; }
   .seasons-acts { justify-content:space-between; }
 }
+
+/* Settings -> Zelle, Venmo, Cash App: "Offer at checkout" (src/admin/PayOnSwitch.jsx), in the master switch's look. */
+.pay-on { margin:0 0 22px; }
+.pay-on .seasons-master-name { font-size:24px; }
+.pay-on-wait { color:#1c1a18;font-weight:500; }

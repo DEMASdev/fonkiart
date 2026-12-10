@@ -31,7 +31,8 @@ export function shopSettings({ db, admin, otherCategories = [] }) {
         return null;
       }
     },
-    async save({ navVisible, ...settings }, categories) {
+    // payOff: the "Offer at checkout" switches, the server's own (src/lib/payOff.js), never a column of this row.
+    async save({ navVisible, payOff: _payOff, ...settings }, categories) {
       if (db && !read) throw new Error(SETTINGS_UNREAD);
       if (navVisible !== undefined) keep.set(NAV, JSON.stringify(navVisible));
       if (!db) return;

@@ -2,7 +2,7 @@ import { useState, useEffect, useEffectEvent, useLayoutEffect, useRef } from "re
 import { SHOP_EMAIL } from "../lib/shopEmail";
 import { SALES_FINAL, DAMAGED } from "../lib/salesTerms";
 import { storeCall } from "../lib/store";
-import { isSpokenFor } from "../lib/spokenFor";
+import { isSpokenFor, isFound, foundPiece } from "../lib/spokenFor";
 import { stripeJsReady } from "../lib/stripeJs";
 import { readCardOrder, saveCardOrder, dropCardOrder, matchesCart, cardOrderBody, CARD_FORM_DOWN } from "../lib/cartOrder";
 import { couponPrices, moneyWords, sizesOf, sizeWords } from "../lib/couponSize";
@@ -55,7 +55,9 @@ function savedAmounts(order, items) {
 // cart then). onPaid(titles): a card payment is in (the Cart page empties those pieces). Card
 // payments go through the server and Stripe (api/_lib/cartCheckout.js): ONE order per cart,
 // however the buyer retries, and the card form opens inside fonkiart.com or not at all.
-export default function CheckoutModal({ items, settings, onClose, onSuccess, onPaid, fullPage }) {
+// onExplore(collection): "Explore the collection", once a piece has just found its collector: the checkout closes
+// and the Shop opens at that piece's collection (the Cart page, App.jsx); without it, the checkout only closes.
+export default function CheckoutModal({ items, settings, onClose, onSuccess, onPaid, fullPage, onExplore }) {
   // Venmo and Cash App: the shop's own name for each in Admin -> Settings, or none, and then that way
   // is not offered at all (Settings: "Leave blank to hide ..."), as on the invoice page. A name is
   // never made up here: it would tell the buyer to send money to whoever owns it (src/lib/payWays.js).
@@ -277,7 +279,8 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   // Returns false if it could not be reached, or the server's own line when it won't take it (409).
   const saveOrder = async () => {
     try {
-      const { ref } = await storeCall("order", orderPayload(), { signedIn: true });
+      // method: the way chosen, so the server can refuse one Aliana switched off meanwhile (api/_lib/payOn.js).
+      const { ref } = await storeCall("order", { ...orderPayload(), method }, { signedIn: true });
       setOrderRef(ref || "");
       return true;
     } catch (e) {
@@ -636,6 +639,11 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   // How to pay: one row each (src/components/PayRows.jsx), Stripe's only for the ways the server
   // can open right now, Venmo and Cash App only with the shop's name for each (src/lib/payWays.js).
   const rows = payRows({ ...shopWays, ways });
+  // A piece has just found its collector (src/lib/spokenFor.js), said by the shop just before the steps to send
+  // money, or by the card payment: the line stays as it is, and the ways to pay and Continue give way to one
+  // button, "Explore the collection", so nothing reads as though it could still be paid for.
+  const foundLine = [...news, refused].find(isFound);
+  const explore = () => { const piece = foundPiece(foundLine, items); if (onExplore) onExplore(piece?.category || null); else onClose?.(); };
   // Stripe's ways, on the payment step: its heading, and the word while the form opens.
   const stripeQ = { card: "Pay by Card", klarna: "Pay with Klarna", bank: "Pay by Bank Transfer" }[method];
   const opening = method === "card" ? "Opening the secure card form…" : "Opening the secure payment form…";
@@ -734,8 +742,10 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
               <button type="button" className="tap checkout-back" onClick={backToDetails}>← Back</button>
               <h2 className="checkout-q">How would you like to pay?</h2>
               {refused && <p className="pay-calm" role="status">{refused}</p>}
-              <PayRows rows={rows} value={method} onChoose={(id) => { stopLooking(); setMethod(id); if (isStripe(id)) stripeJsReady(); }} />
-              <button className={`confirm-btn checkout-go${canNext ? "" : " is-not-ready"}`} onClick={handleContinue} disabled={looking}>{looking ? "One moment…" : "Continue →"}</button>
+              {foundLine ? <button type="button" className="confirm-btn checkout-go checkout-explore" onClick={explore}>Explore the collection →</button> : <>
+                <PayRows rows={rows} value={method} onChoose={(id) => { stopLooking(); setMethod(id); if (isStripe(id)) stripeJsReady(); }} />
+                <button className={`confirm-btn checkout-go${canNext ? "" : " is-not-ready"}`} onClick={handleContinue} disabled={looking}>{looking ? "One moment…" : "Continue →"}</button>
+              </>}
               {checkoutError && <p role="alert" style={{ fontSize:16, color:"#c0392b", marginTop:8, textAlign:"center" }}>{checkoutError}</p>}
             </>
           )}

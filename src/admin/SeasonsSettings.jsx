@@ -101,8 +101,9 @@ export default function SeasonsSettings() {
   );
 }
 
-// An On/Off switch a finger can hit, that says its state in words too.
-function Switch({ on, label, disabled, saving, onClick }) {
+// An On/Off switch a finger can hit, that says its state in words too (also Settings -> Zelle, Venmo, Cash App:
+// PayOnSwitch.jsx).
+export function Switch({ on, label, disabled, saving, onClick }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} className={`seasons-switch${on ? " is-on" : ""}`} disabled={disabled} onClick={onClick}>
       <span className="seasons-track" aria-hidden="true"><span className="seasons-knob" /></span>

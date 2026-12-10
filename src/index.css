@@ -1928,8 +1928,9 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .pay-row.sel .pay-row-dot::after { content:"";position:absolute;inset:4px;border-radius:50%;background:var(--gold); }
 .pay-row-label { grid-area:label;align-self:end;font-size:18px;font-weight:500;letter-spacing:.02em;line-height:1.3; }
 .pay-row-sub { grid-area:sub;align-self:start;font-size:16px;line-height:1.4;color:var(--quiet); }
-.pay-row-marks { grid-area:marks;align-self:end;display:flex;gap:5px; }
-.pay-row-marks svg { display:block;width:35px;height:22px; }
+.pay-row-marks { grid-area:marks;align-self:end;display:flex;gap:6px; }
+/* Each mark at its own size (PayMarks.jsx: one unit to one pixel), so every word in it reads at 14px or more. */
+.pay-row-marks svg { display:block;flex:0 0 auto; }
 /* Under the chosen row (the invoice page): what to do next, in line with the name above it. */
 .pay-row-more { padding:2px 16px 20px 48px;border-bottom:1px solid var(--line);box-shadow:inset 3px 0 0 var(--gold);text-align:left; }
 .pay-row.sel:has(+ .pay-row-more) { border-bottom-color:transparent; }

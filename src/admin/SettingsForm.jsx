@@ -3,6 +3,7 @@ import { NAV_ITEMS } from "../constants";
 import CardStatus from "./CardStatus";
 import CollectionCovers from "./CollectionCovers";
 import SeasonsSettings from "./SeasonsSettings";
+import PayOnSwitch from "./PayOnSwitch";
 import CollectionPins from "./CollectionPins";
 import { SETTINGS_UNREAD } from "../lib/shopSettings";
 
@@ -68,6 +69,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       {section === "zelle" && (
         <div className="settings-box">
           <h3>💜 Zelle</h3>
+          <PayOnSwitch way="zelle" detail={s.zelleContact} />
           <div className="fld"><label>Zelle Email or Phone</label><input value={s.zelleContact} onChange={e=>setS({...s,zelleContact:e.target.value})} /></div>
           <div className="fld"><label>Contact Type</label>
             <select value={s.zelleLabel} onChange={e=>setS({...s,zelleLabel:e.target.value})}>
@@ -81,6 +83,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       {section === "venmo" && (
         <div className="settings-box">
           <h3>🔵 Venmo</h3>
+          <PayOnSwitch way="venmo" detail={s.venmoHandle} />
           <div className="fld"><label>Venmo Handle</label><input value={s.venmoHandle||""} onChange={e=>setS({...s,venmoHandle:e.target.value})} placeholder="Not set: Venmo is hidden" /></div>
           <p style={{color:"var(--muted)",lineHeight:1.7}}>Leave blank to hide Venmo as a payment option on checkout and invoices.</p>
         </div>
@@ -89,6 +92,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       {section === "cashapp" && (
         <div className="settings-box">
           <h3>💰 Cash App</h3>
+          <PayOnSwitch way="cashapp" detail={s.cashAppHandle} />
           <div className="fld"><label>Cash App Cashtag</label><input value={s.cashAppHandle||""} onChange={e=>setS({...s,cashAppHandle:e.target.value})} placeholder="Not set: Cash App is hidden" /></div>
           <p style={{color:"var(--muted)",lineHeight:1.7}}>Leave blank to hide Cash App as a payment option on checkout and invoices.</p>
         </div>

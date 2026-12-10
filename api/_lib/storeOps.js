@@ -27,6 +27,7 @@ import { joinNewArt } from "./newArtEmail.js";
 import { opCovers } from "./collectionCovers.js";
 import { opPins } from "./collectionPins.js";
 import { opSeasons } from "./seasons.js";
+import { opPayWays, refuseOff } from "./payOn.js";
 import { holdQuietly, roomOnly, heldFor } from "./pieceHold.js";
 import { foundLine, roomLine } from "../../src/lib/spokenFor.js";
 
@@ -363,7 +364,9 @@ export async function clientOnce(db, d) {
 // CARD_NOTE until it is paid, by card or another way.
 // Without it (Zelle, Venmo, Cash App) the pieces are priced from the Artworks table all the same, and
 // those are the amounts the order keeps and both emails say; what the browser sends is only compared.
-// It is NEVER refused then: the buyer may have sent the money already. Anything the shop should know
+// It is NEVER refused then (the buyer may have sent the money already), but for one thing: a way Aliana
+// switched off (body.method: "zelle", "venmo", "cashapp"; api/_lib/payOn.js), refused before anything is
+// saved, held or emailed, so "Off" means off even for a page that still showed it. Anything the shop should know
 // goes in the notes and the shop's email (flags): their screen said another total, a piece was sold
 // already, or the prices couldn't be checked (then the browser's amounts stand, as before).
 // The order's number is its own: FA- and its first row's id (opNextRef's sum). The browser's, or the
@@ -375,6 +378,7 @@ export async function clientOnce(db, d) {
 // Held by another collector by now (theirs began after this one's hold lapsed): never refused, the money
 // may have moved; it goes in the flags, for the shop to check before taking either payment.
 export async function opOrder(db, body, mail, { price, collector } = {}) {
+  await refuseOff(db, body.method, "order");
   const d = checkoutDetails(body.customer || {});
   const { firstName, email, phone, fullName, addr, ship } = d;
   const list = Array.isArray(body.items) ? body.items : [];
@@ -914,12 +918,15 @@ export const STORE_OPS = {
   "pins": (db) => opPins(db),
   // Aliana's seasons switches (seasons.js), for the season falling across the shop.
   "seasons": (db) => opSeasons(db),
+  // Aliana's "Offer at checkout" switches (payOn.js): the shop's own ways switched off, for the checkout's rows.
+  "pay-ways": (db) => opPayWays(db),
 };
 
 // Ops a plain GET may call: Vercel's daily cron, which can't POST, the Collections page's read of the chosen
 // covers (public pictures only; it changes nothing), the shop's read of the pinned collections (their names
-// only; it changes nothing), and the shop's read of the seasons switches (on or off only; it changes nothing).
-export const GET_OPS = new Set(["reminders", "covers", "pins", "seasons"]);
+// only; it changes nothing), the shop's read of the seasons switches (on or off only; it changes nothing), and
+// of the ways to pay switched off (their ids only; it changes nothing).
+export const GET_OPS = new Set(["reminders", "covers", "pins", "seasons", "pay-ways"]);
 
 // The client's shipping address, from their invoice page (Andy, 2026-11-17: "also make sure in
 // the admin and for the user can add the shipping address !"). Only someone with the invoice

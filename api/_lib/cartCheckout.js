@@ -55,6 +55,7 @@ import { foundLine, roomLine } from "../../src/lib/spokenFor.js";
 import { bankFailed, bankFailedShop, bankFailedShopSubject, bankFailedSubject, cartPaidShop, cartPaidSubject, cartReceived, cartReceivedSubject } from "./cartEmails.js";
 import { couponPrices } from "../../src/lib/couponSize.js";
 import { paidAtFor } from "./paidAt.js";
+import { refuseOff } from "./payOn.js";
 
 // The checkout's own words when card payments are off (src/components/CheckoutModal.jsx).
 export const CARD_SOON = "Card payment is being set up. Please use Zelle or contact Fonkiart directly.";
@@ -539,6 +540,7 @@ export async function opCartAgain(db, body, mail, helpers = {}) {
 export async function opCartOther(db, body, mail, orderReceived, helpers = {}) {
   const way = OTHER_WAYS.get(body.method);
   if (!way) throw new InputError("Bad payment method");
+  await refuseOff(db, body.method, "cart-other"); // a way Aliana switched off (payOn.js): nothing closed, held or sent
   const { ref, ids, rows: found } = await savedCart(db, body);
   const checked = body.customer != null && helpers.checkoutDetails ? helpers.checkoutDetails(body.customer) : null;
   let rows = found;

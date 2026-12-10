@@ -81,13 +81,23 @@ test("no emoji on the rows: the words (the small marks are the footer's own badg
   assert.match("Klarna 4 interest-free payments", /interest-free|\b4 (interest|payments)|\/ ?month/i, "control: the check sees a promise");
 });
 
-test("each mark beside a way is the footer's own badge, copied exactly (one look for each way, everywhere)", () => {
+test("each mark beside a way is the footer's own badge: its colours and its words, drawn for reading (one look for each way, everywhere)", () => {
   const marks = read("src/components/PayMarks.jsx");
   const footer = read("src/components/Footer.jsx");
   const svgs = [...marks.matchAll(/const (\w+) = (<svg[\s\S]*?<\/svg>);/g)];
   assert.deepEqual(svgs.map(m => m[1]), ["visa", "mastercard", "klarna", "bank", "zelle", "venmo", "cashApp"]);
-  for (const [, name, svg] of svgs) assert.ok(footer.includes(svg), `${name}: the footer's own`);
-  assert.equal(footer.includes(svgs[0][2].replace("#1A1F71", "#1A1F72")), false, "control: a changed copy is not the footer's");
+  // A badge, as the eye knows it: the name it says, every colour in it, and its words in order.
+  const look = (svg) => ({
+    name: svg.match(/aria-label="([^"]+)"/)?.[1],
+    colours: [...new Set([...svg.matchAll(/(?:fill|stroke)="(#[0-9A-Fa-f]{3,6})"/g)].map(m => m[1].toUpperCase()))].sort(),
+    words: [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1]).join(" "),
+  });
+  const footers = [...footer.matchAll(/<svg[\s\S]*?<\/svg>/g)].map(m => look(m[0]));
+  for (const [, name, svg] of svgs) {
+    const mine = look(svg);
+    assert.deepEqual(footers.find(f => f.name === mine.name), mine, `${name}: the footer's own colours and words`);
+  }
+  assert.notDeepEqual(look(svgs[0][2].replace("#1A1F71", "#1A1F72")), footers.find(f => f.name === "Visa"), "control: a changed colour is not the footer's");
   assert.match(marks, /const MARKS = \{\s*zelle,\s*venmo,\s*cashapp: cashApp,\s*card: <>\{visa\}\{mastercard\}<\/>,[^\n]*\n\s*klarna,\s*bank,\s*\};/, "each way's marks, by its row's id");
 });
 

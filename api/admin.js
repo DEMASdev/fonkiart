@@ -19,6 +19,7 @@ import { opClientPassword } from "./_lib/collectorPassword.js";
 import { adminCovers, adminCoverSet } from "./_lib/collectionCovers.js";
 import { adminPins, adminPinsSet } from "./_lib/collectionPins.js";
 import { adminSeasons, adminSeasonsSet } from "./_lib/seasons.js";
+import { adminPayWays, adminPayWaysSet } from "./_lib/payOn.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: { message: "Method not allowed" } });
@@ -90,6 +91,9 @@ export default async function handler(req, res) {
     // Settings -> Seasons: the master switch and each season's, read, and one of them saved (seasons.js).
     if (body.kind === "seasons") return res.status(200).json(await adminSeasons(db));
     if (body.kind === "seasons-set") return res.status(200).json(await adminSeasonsSet(db, body));
+    // Settings -> Zelle, Venmo, Cash App: the "Offer at checkout" switches, read, and one of them saved (payOn.js).
+    if (body.kind === "pay-ways") return res.status(200).json(await adminPayWays(db));
+    if (body.kind === "pay-ways-set") return res.status(200).json(await adminPayWaysSet(db, body));
     return res.status(400).json({ error: { message: "Unknown request" } });
   } catch (e) {
     if (e instanceof InputError) return res.status(e.status).json({ error: { message: e.message } });
