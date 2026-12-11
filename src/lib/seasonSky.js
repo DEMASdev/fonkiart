@@ -20,7 +20,7 @@ export const GIFT_KINDS = ["gift", "bat"];
 // What falls for each season: [kind, colours, share]. The first line takes whatever the others leave; a gift-type
 // line always takes giftCount(total), never more.
 const RECIPES = {
-  christmas: [["snow", [C.white], 1], ["gift", [C.pink, C.gold], GIFT_SHARE]],
+  christmas: [["snow", [C.white, C.blush, C.white, C.blush], 1], ["gift", [C.pink, C.gold], GIFT_SHARE]],
   newyear: [["confetti", [C.pink, C.gold, C.ink, C.white], 1], ["sparkle", [C.gold, C.brightGold], 0.5]],
   valentines: [["glint", [C.pink, C.blush], 1], ["heart", [C.pink, C.blush, C.pink], 0.55]],
   stpatricks: [["glint", [C.gold, C.brightGold], 1], ["shamrock", [C.gold, C.brightGold], 0.55]],
@@ -56,12 +56,24 @@ function heartPath(g, k, dx = 0, dy = 0, turn = 0) {
 }
 const soft = (g, colour, blur = 1.5) => { g.shadowColor = colour; g.shadowBlur = blur; };
 const PAINT = {
-  // A soft white flake, with the faintest ink edge so it still reads on the white walls.
-  snow(g, s) {
-    soft(g, "rgba(28,26,24,.32)", s * 0.35);
-    const r = s / 2, grad = g.createRadialGradient(0, 0, 0, 0, 0, r);
-    grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(0.6, "rgba(255,255,255,.95)"); grad.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grad; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+  // Snow that reads on the white walls (the owner, 2026-12-10: "no snow no gifts"): white and blush, each with a
+  // soft halo, gold round the white and pink round the blush. The larger ones are six-armed crystals, the small
+  // ones soft round flakes.
+  snow(g, s, c = C.white) {
+    soft(g, c === C.white ? C.gold : C.pink, s * 0.4);
+    if (s >= 8) {
+      const r = s / 2, b = r * 0.36;
+      g.strokeStyle = c; g.lineCap = "round"; g.lineWidth = Math.max(1.1, s * 0.1);
+      g.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3, ca = Math.cos(a), sa = Math.sin(a), mx = ca * r * 0.55, my = sa * r * 0.55;
+        g.moveTo(0, 0); g.lineTo(ca * r, sa * r);
+        for (const side of [-1, 1]) { const t = a + side * 0.75; g.moveTo(mx, my); g.lineTo(mx + Math.cos(t) * b, my + Math.sin(t) * b); }
+      }
+      g.stroke();
+      return;
+    }
+    g.fillStyle = c; g.beginPath(); g.arc(0, 0, s * 0.42, 0, Math.PI * 2); g.fill();
   },
   glint(g, s, c) {
     soft(g, c === C.white ? "rgba(28,26,24,.3)" : c, s * 0.5);
@@ -178,9 +190,9 @@ const PAINT = {
 };
 // How each kind falls: size (CSS px), speed (px a second), sway, spin, and how it turns.
 const MOTION = {
-  snow: { size: [2.4, 6.6], fall: [16, 42], sway: [8, 26], alpha: [0.6, 0.95] },
+  snow: { size: [5, 14], fall: [16, 40], sway: [8, 26], spin: 0.35, alpha: [0.85, 1] },
   glint: { size: [2.4, 4.6], fall: [14, 34], sway: [6, 18], alpha: [0.45, 0.85] },
-  gift: { size: [12, 16], fall: [30, 46], sway: [10, 22], spin: 0.5, alpha: [0.82, 0.92] },
+  gift: { size: [22, 30], fall: [28, 44], sway: [10, 22], spin: 0.45, alpha: [0.92, 1] },
   sparkle: { size: [5, 9], fall: [18, 36], sway: [6, 16], spin: 0.8, twinkle: true, alpha: [0.6, 0.95] },
   confetti: { size: [6, 9], fall: [34, 58], sway: [12, 30], spin: 1.6, flip: true, alpha: [0.6, 0.9] },
   heart: { size: [8, 13], fall: [20, 38], sway: [10, 26], spin: 0.4, alpha: [0.6, 0.85] },
