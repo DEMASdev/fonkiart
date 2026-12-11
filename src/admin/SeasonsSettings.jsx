@@ -58,7 +58,7 @@ export default function SeasonsSettings() {
   return (
     <div className="settings-box seasons-box">
       <h3>✨ Seasons</h3>
-      <p className="seasons-intro">A light touch of each holiday falls gently across the shop: soft snow and a few gifts at Christmas, gold for the New Year, hearts for Valentine&apos;s Day. Each season arrives and leaves on its own dates, by each visitor&apos;s calendar. It never falls over a piece&apos;s window, the cart or the checkout, and a visitor whose device asks for less motion never sees it.</p>
+      <p className="seasons-intro">A light touch of each holiday falls gently across the shop: soft snow and a few gifts at Christmas, gold for the New Year, hearts for Valentine&apos;s Day. Each season arrives and leaves on its own dates, by each visitor&apos;s calendar. It never falls over a piece&apos;s window, the cart or the checkout.</p>
       {readErr && (
         <div className="seasons-note">
           <p className="seasons-err" role="alert">{UNREAD}</p>

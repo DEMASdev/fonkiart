@@ -105,12 +105,12 @@ test("the switches: master Off shows nothing; a season switched Off shows nothin
   assert.equal(whatFalls({ page: "home", settings: null, date: xmas }), null, "switches unknown or unreadable: nothing, so an Off is never overruled");
 });
 
-test("Reduce Motion shows nothing, ever: not on Christmas, not with a preview", async () => {
+test("Reduce Motion no longer stops it (the owner, 2026-12-10: \"bypass the reduce motion just leave it active\")", async () => {
   const { whatFalls } = await lib();
   const xmas = on(2026, 12, 9);
-  assert.equal(whatFalls({ page: "home", settings: {}, date: xmas, calm: true }), null);
-  assert.equal(whatFalls({ page: "home", settings: {}, date: xmas, calm: true, preview: "easter" }), null);
-  assert.equal(whatFalls({ page: "home", settings: {}, date: xmas, calm: false }), "christmas", "control");
+  assert.equal(whatFalls({ page: "home", settings: {}, date: xmas, calm: true }), "christmas");
+  assert.equal(whatFalls({ page: "home", settings: {}, date: xmas, calm: true, preview: "easter" }), "easter");
+  assert.equal(whatFalls({ page: "home", settings: { on: false }, date: xmas, calm: true }), null, "control: Aliana's master Off still stops it");
 });
 
 test("where it falls: the gallery's rooms only; the hidden list holds the cart, the checkout and the piece's window", async () => {
@@ -261,9 +261,9 @@ test("the layer: one fixed canvas that never takes a tap, under the top bar, hid
   });
 });
 
-test("the layer shows nothing: Reduce Motion · a piece's window open · master Off · Christmas Off · the switches unreadable", async () => {
+test("the layer shows nothing: a piece's window open · master Off · Christmas Off · the switches unreadable", async () => {
   await quiet(async () => {
-    for (const [why, opts] of [["Reduce Motion", { calm: true }], ["a piece's window", { piece: true }], ["master Off", { settings: { on: false } }], ["Christmas Off", { settings: { off: ["christmas"] } }], ["unreadable", { fail: true }]]) {
+    for (const [why, opts] of [["a piece's window", { piece: true }], ["master Off", { settings: { on: false } }], ["Christmas Off", { settings: { off: ["christmas"] } }], ["unreadable", { fail: true }]]) {
       const { s, restore, canvas } = await layer(opts);
       try { assert.equal(canvas(), undefined, why); s.close(); } finally { restore(); }
     }
@@ -278,8 +278,8 @@ test("the layer out of season asks nothing and draws nothing; a preview shows it
     try { assert.deepEqual(june.asked, [], "no season's dates: nothing asked of the server"); assert.equal(june.canvas(), undefined); june.s.close(); } finally { june.restore(); }
     const pre = await layer({ date: on(2026, 6, 15), settings: { on: false }, search: "?season=easter" });
     try { assert.equal(pre.canvas()?.props["data-season"], "easter"); assert.deepEqual(pre.asked, [], "a preview needs no read"); pre.s.close(); } finally { pre.restore(); }
-    const calm = await layer({ calm: true, search: "?season=easter" });
-    try { assert.equal(calm.canvas(), undefined, "Reduce Motion beats a preview"); calm.s.close(); } finally { calm.restore(); }
+    const calm = await layer({ calm: true });
+    try { assert.equal(calm.canvas()?.props["data-season"], "christmas", "Reduce Motion no longer stops it"); calm.s.close(); } finally { calm.restore(); }
   });
 });
 
