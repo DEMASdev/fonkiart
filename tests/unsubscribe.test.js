@@ -488,8 +488,9 @@ test("an Admin page open since before: the coupon it writes itself gets the link
   assert.equal(mail.sent.length, 3);
   assert.doesNotMatch(mail.sent[2].htmlContent, /nsubscribe/);
   const using = [...walk("api")].filter((f) => /from "\.\/(_lib\/)?unsubscribe\.js"/.test(read(f)));
-  // ...and, since 2026-12-02, the new-art email to the collectors: the same one list (newArtEmail.js).
-  assert.deepEqual(using, ["api/_lib/couponMail.js", "api/_lib/leadsCoupon.js", "api/_lib/newArtEmail.js", "api/_lib/storeOps.js"], "only the emails the shop sends unasked ask");
+  // ...and, since 2026-12-02, the new-art email to the collectors: the same one list (newArtEmail.js); and since
+  // 2026-12-13 the Giveaway's result to its voters (lookVoteResult.js).
+  assert.deepEqual(using, ["api/_lib/couponMail.js", "api/_lib/leadsCoupon.js", "api/_lib/lookVoteResult.js", "api/_lib/newArtEmail.js", "api/_lib/storeOps.js"], "only the emails the shop sends unasked ask");
 });
 
 test("the doors: both Leads actions are behind the admin login, and the old page's coupon is caught there", () => {

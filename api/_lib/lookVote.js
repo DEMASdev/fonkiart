@@ -92,7 +92,7 @@ export async function opLookVoteConfirm(db, body, now = new Date()) {
 }
 
 // Every confirmed vote: Map hash -> look. A hash under two looks (a change cut short) is settled by its entry.
-async function confirmedVotes(db) {
+export async function confirmedVotes(db) {
   const by = new Map();
   const twice = new Set();
   for (const look of VOTE_LOOKS) {

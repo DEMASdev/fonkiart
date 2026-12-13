@@ -335,3 +335,227 @@ test("the buyer's word is \"Giveaway\": the other word is nowhere in the shop, i
   assert.match(read("src/App.jsx"), /onGiveaway=\{\(\) => goToPage\("giveaway"\)\}/);
   assert.match(page, /<GiveawayForm current=\{current\} \/>/);
 });
+
+// ── 9. the result ───────────────────────────────────────────────
+// Once voting has closed and the winner is drawn, Aliana sends the result ONCE (api/_lib/lookVoteResult.js): the
+// winner their email, each other confirmed voter who asked to hear which look wins theirs. Never the unsubscribed,
+// never an unconfirmed entry. The mail is a stand-in: nothing is sent.
+
+const CY = "cy@example.com", DEE = "dee@example.com", EVE = "eve@example.com";
+const result = () => load("api/_lib/lookVoteResult.js");
+// The Unsubscribe links are sealed with the server's key: a made-up one for these tests, put back after.
+async function withKey(fn) {
+  const was = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = ["made", "up", "for", "tests"].join("-");
+  try { return await fn(); } finally { if (was === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = was; }
+}
+// Five entries: Ana, Bob and Dee vote V2 and asked to hear which look wins; Cy votes V1 and didn't ask; Eve never
+// confirms. Dee then unsubscribes, by her own link. Voting closes; Ana is drawn.
+async function votedAndClosed({ draw = true } = {}) {
+  const v = await vote();
+  const u = await load("api/_lib/unsubscribe.js");
+  const db = fakeDb({ Clients: [{ id: 1, name: "ana lucia testa", email: "Ana@Example.com" }] });
+  const mail = mailbox();
+  const entries = [[ANA, "v2", true], [BOB, "v2", true], [CY, "v1", false], [DEE, "v2", true], [EVE, "v3", true]];
+  for (const [email, look, news] of entries) await v.opLookVote(db, { email, look, adult: true, news }, mail, "https://fonkiart.test", OPEN);
+  for (const m of mail.sent.slice(0, 4)) await v.opLookVoteConfirm(db, { token: linkIn(m) }, OPEN);
+  await u.opUnsubscribe(db, { token: new URL(u.linkFor(DEE)).searchParams.get("unsubscribe") });
+  if (draw) await v.adminLookVoteDraw(db, CLOSED, (n) => [ANA, BOB, CY, DEE].map(sha).sort().indexOf(sha(ANA)) % n);
+  mail.sent.length = 0;
+  return { v, db, mail };
+}
+const resultBox = (calls, answers) => ({ adminAction: async (kind, payload) => { calls.push([kind, payload]); return typeof answers[kind] === "function" ? answers[kind](payload) : answers[kind]; } });
+const panel = async (answers, calls = []) => {
+  const lv = await load("src/lib/lookVote.js");
+  const LookVotes = await component("src/admin/LookVotes.jsx", { "../lib/adminDb": resultBox(calls, answers), "../lib/lookVote": lv });
+  const s = draw(LookVotes);
+  await settle();
+  return s;
+};
+const tally = (more) => ({ votes: { v1: 1, v2: 3, v3: 0 }, confirmed: 4, entries: 5, open: false, winner: { email: ANA, at: CLOSED.toISOString(), from: 4, erased: false }, ...more });
+
+test("the result: not before the close, not before the draw; the button is there, off, with its one-line reason", () => withKey(async () => {
+  const r = await result();
+  const lv = await load("src/lib/lookVote.js");
+  // Before the close: refused, nothing sent, nothing written.
+  const early = await votedAndClosed({ draw: false });
+  assert.deepEqual(await r.adminLookVoteResult(early.db, LAST_MINUTE), { ready: false, why: lv.RESULT_WAITS_CLOSE });
+  await assert.rejects(r.adminLookVoteResultSend(early.db, { count: 2 }, early.mail, LAST_MINUTE), (e) => e.status === 409 && e.message === lv.RESULT_WAITS_CLOSE);
+  // Closed, but nobody drawn yet: refused the same way.
+  assert.deepEqual(await r.adminLookVoteResult(early.db, CLOSED), { ready: false, why: lv.RESULT_WAITS_DRAW });
+  await assert.rejects(r.adminLookVoteResultSend(early.db, { count: 2 }, early.mail, CLOSED), (e) => e.status === 409 && e.message === lv.RESULT_WAITS_DRAW);
+  assert.equal(early.mail.sent.length, 0, "nothing sent");
+  assert.ok(!(r.RESULT_FILE in early.db.files), "nothing noted");
+  // The panel: the button is there, off, with the reason; it doesn't even ask the server.
+  for (const [v, why] of [[tally({ open: true, winner: null }), lv.RESULT_WAITS_CLOSE], [tally({ winner: null }), lv.RESULT_WAITS_DRAW]]) {
+    const calls = [];
+    const s = await panel({ "look-votes": v }, calls);
+    const [btn] = s.find((n) => n.type === "button" && n.children.join("") === "Send the result");
+    assert.ok(btn, "the action is shown");
+    assert.equal(btn.props.disabled, true, "and off");
+    assert.ok(s.text().includes(why), why);
+    assert.deepEqual(calls.map(([k]) => k), ["look-votes"], "who it goes to isn't asked before it can go");
+    s.close();
+  }
+}));
+
+test("the result: the winner gets the winner email, the others who asked get the result; the unsubscribed, the unconfirmed and those who didn't ask get nothing; once", () => withKey(async () => {
+  const r = await result();
+  const { db, mail } = await votedAndClosed();
+  const before = Object.fromEntries(Object.entries(db.files));
+  // What Admin sees first: the look, its share, how many, why the others don't get it, and the winner's name if the
+  // shop knows it (Admin -> Clients). No email.
+  const status = await r.adminLookVoteResult(db, CLOSED);
+  assert.deepEqual(status, { ready: true, look: "v2", share: 75, count: 2, voters: 1, skipped: { didNotAsk: 1, unsubscribed: 1 }, name: "Ana T." });
+  // The number changed since Admin counted: nothing goes.
+  assert.deepEqual(await r.adminLookVoteResultSend(db, { count: 5, name: "Ana T." }, mail, CLOSED), { sent: false, why: "count", count: 2 });
+  assert.equal(mail.sent.length, 0);
+  assert.ok(!(r.RESULT_FILE in db.files));
+  // Sent, on her press, with the name as she kept it (cut to first name and last initial whatever was typed).
+  const out = await r.adminLookVoteResultSend(db, { count: 2, name: "ana lucia testa" }, mail, later(CLOSED, 60));
+  assert.deepEqual([out.sent, out.count, out.failed, out.winner, out.noted], [true, 2, 0, true, true]);
+  assert.deepEqual(mail.sent.map((m) => m.to).sort(), [ANA, BOB], "the winner and Bob; never Cy (didn't ask), Dee (unsubscribed) or Eve (never confirmed)");
+  const won = mail.sent.find((m) => m.to === ANA);
+  assert.equal(won.subject, "You won the Fonkiart Giveaway");
+  assert.equal(won.replyTo, "support@fonkiart.com", "their reply reaches the shop's inbox");
+  assert.match(won.htmlContent, /You won the Giveaway/);
+  assert.match(won.htmlContent, /A mini baby florecita, an original by Aliana Fonseca, is yours\./);
+  assert.match(won.htmlContent, /reply to this email with your full name and your shipping address/);
+  assert.match(won.htmlContent, /Thank you/);
+  const told = mail.sent.find((m) => m.to === BOB);
+  assert.equal(told.subject, "V2 is the Fonkiart gallery's new look");
+  assert.match(told.htmlContent, /The winning look/);
+  assert.match(told.htmlContent, />V2</);
+  assert.match(told.htmlContent, /75%/);
+  assert.match(told.htmlContent, /The Giveaway's winner is Ana T\., who receives a mini baby florecita/);
+  assert.match(told.htmlContent, /Thank you for voting/);
+  assert.match(told.htmlContent, /Visit the collection/);
+  assert.doesNotMatch(told.htmlContent, /ana@|lucia|testa/i, "the winner: first name and last initial, nothing more");
+  assert.match(told.htmlContent, /https:\/\/fonkiart\.com\/\?unsubscribe=[A-Za-z0-9_-]{40,}/, "Bob's own Unsubscribe link");
+  const u = await load("api/_lib/unsubscribe.js");
+  assert.equal(u.emailOf(new URL(told.htmlContent.match(/https:\/\/fonkiart\.com\/\?unsubscribe=[A-Za-z0-9_-]+/)[0]).searchParams.get("unsubscribe")), BOB, "his, nobody else's");
+  for (const m of mail.sent) for (const [, size] of m.htmlContent.matchAll(/font-size:\s*([\d.]+)px/g)) assert.ok(+size >= 16, `${m.subject}: ${size}px`);
+  // One marker, holding nobody; the tally, the votes, the entries and the draw exactly as they were.
+  const note = JSON.parse(db.files[r.RESULT_FILE]);
+  assert.deepEqual(note, { started: later(CLOSED, 60).toISOString(), at: later(CLOSED, 60).toISOString(), look: "v2", share: 75, to: 2, sent: 2, failed: 0, winner: true });
+  assert.ok(!db.files[r.RESULT_FILE].includes("@") && !/ana/i.test(db.files[r.RESULT_FILE]));
+  assert.deepEqual(Object.fromEntries(Object.entries(db.files).filter(([f]) => f !== r.RESULT_FILE)), before, "nothing else written");
+  // A second send is refused, and nothing more goes.
+  await assert.rejects(r.adminLookVoteResultSend(db, { count: 2, name: "Ana T." }, mail, later(CLOSED, 61)), (e) => e.status === 409 && /goes once/.test(e.message));
+  assert.equal(mail.sent.length, 2);
+  const after = await r.adminLookVoteResult(db, later(CLOSED, 62));
+  assert.equal(after.ready, false);
+  assert.deepEqual([after.sent.sent, after.sent.to], [2, 2]);
+  // Admin -> Privacy knows the marker, and it holds nobody.
+  const { NOTES } = await load("api/_lib/erasePerson.js");
+  assert.match(NOTES[r.RESULT_FILE], /^holds nobody/);
+}));
+
+test("the result: the winner's own email is never refused by it; a tie, an erased winner or an unreadable list sends nothing", () => withKey(async () => {
+  const r = await result();
+  // No name known, and none typed: the voters read only that the winner was drawn and told.
+  const { db, mail } = await votedAndClosed();
+  db.tables.Clients = [];
+  assert.equal((await r.adminLookVoteResult(db, CLOSED)).name, "");
+  await r.adminLookVoteResultSend(db, { count: 2, name: "  " }, mail, CLOSED);
+  assert.match(mail.sent.find((m) => m.to === BOB).htmlContent, /The Giveaway's winner has been drawn and told by email/);
+  // Level on votes: no single look to announce.
+  const tie = await votedAndClosed();
+  tie.db.files[`look-vote-by/v1/${sha(BOB)}`] = "{}";
+  delete tie.db.files[`look-vote-by/v2/${sha(BOB)}`];
+  tie.db.files[`look-vote/${sha(BOB)}.json`] = JSON.stringify({ ...JSON.parse(tie.db.files[`look-vote/${sha(BOB)}.json`]), look: "v1" });
+  const level = await r.adminLookVoteResult(tie.db, CLOSED);
+  assert.deepEqual([level.ready, /V1 and V2 are level/.test(level.why)], [false, true], level.why);
+  await assert.rejects(r.adminLookVoteResultSend(tie.db, { count: 2 }, tie.mail, CLOSED), (e) => e.status === 409);
+  // The winner erased at their request (Admin -> Privacy): nothing can go from here.
+  const gone = await votedAndClosed();
+  gone.db.files["look-vote-draw.json"] = JSON.stringify({ ...JSON.parse(gone.db.files["look-vote-draw.json"]), email: "", hash: "", erased: true });
+  assert.match((await r.adminLookVoteResult(gone.db, CLOSED)).why, /erased at their request/);
+  // The "no more emails" list can't be read: nothing goes.
+  const blind = await votedAndClosed();
+  const list = blind.db.storage.from;
+  blind.db.storage.from = () => ({ ...list(), list: async (dir) => (dir === "unsub" ? { data: null, error: { statusCode: "500", message: "down" } } : list().list(dir)) });
+  assert.deepEqual(await quiet(() => r.adminLookVoteResult(blind.db, CLOSED)), { ready: false, why: r.NOT_READY });
+  await assert.rejects(quiet(() => r.adminLookVoteResultSend(blind.db, { count: 2 }, blind.mail, CLOSED)), (e) => e.status === 503);
+  assert.equal([tie, gone, blind].reduce((n, x) => n + x.mail.sent.length, 0), 0, "nothing sent in any of them");
+  assert.ok(![tie, gone, blind].some((x) => r.RESULT_FILE in x.db.files), "nothing noted");
+}));
+
+test("the result: Admin only. Without the admin login api/admin.js answers 401 and sends nothing", async () => {
+  const { issueAdminToken } = await load("api/_lib/adminToken.js");
+  const handler = (await load("api/admin.js")).default;
+  const env = { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: ["sb", "secret", "madeupfortests"].join("_"), ADMIN_PASSWORD: "test-only-admin-password", VITE_SUPABASE_URL: undefined, BREVO_API_KEY: undefined };
+  const keepEnv = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  const put = (vals) => { for (const [k, v] of Object.entries(vals)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } };
+  const keepFetch = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url) => {
+    asked.push(new URL(String(url)).pathname);
+    return new Response(JSON.stringify({ code: "PGRST205", message: "Could not find the table 'public.admin_auth' in the schema cache" }), { status: 404, headers: { "content-type": "application/json" } });
+  };
+  put(env);
+  try {
+    const call = async (authorization, body) => {
+      const res = { code: null, body: null, status(c) { res.code = c; return res; }, json(b) { res.body = b; return res; } };
+      await quiet(() => handler({ method: "POST", headers: authorization ? { authorization } : {}, body }, res));
+      return res;
+    };
+    for (const kind of ["look-vote-result", "look-vote-result-send"]) {
+      for (const auth of [null, "Bearer nope", `Bearer ${issueAdminToken("some other password")}`]) {
+        const res = await call(auth, { kind, count: 2, name: "Ana T." });
+        assert.deepEqual([res.code, res.body], [401, { error: { message: "Admin login required" } }], `${kind} with ${auth}`);
+      }
+    }
+    assert.ok(asked.length > 0 && asked.every((p) => p === "/rest/v1/admin_auth"), `only the admin login was read: ${asked.join(", ")}`);
+    // The control: with the login, the same door reaches the result, which waits for the close (voting is open now).
+    const ok = await call(`Bearer ${issueAdminToken(env.ADMIN_PASSWORD)}`, { kind: "look-vote-result-send", count: 2 });
+    assert.deepEqual([ok.code, ok.body], [409, { error: { message: (await load("src/lib/lookVote.js")).RESULT_WAITS_CLOSE } }]);
+    assert.ok(asked.every((p) => p === "/rest/v1/admin_auth"), "still nothing else read, and no email");
+    const admin = read("api/admin.js");
+    const gate = admin.indexOf("return res.status(401)");
+    assert.ok(gate > 0 && admin.indexOf('body.kind === "look-vote-result"') > gate && admin.indexOf('body.kind === "look-vote-result-send"') > gate, "after the admin gate");
+    const { STORE_OPS } = await load("api/_lib/storeOps.js");
+    assert.deepEqual(Object.keys(STORE_OPS).filter((k) => /result/.test(k)), [], "never a public action");
+  } finally {
+    globalThis.fetch = keepFetch;
+    put(keepEnv);
+  }
+});
+
+test("the panel: the look, how many will receive it, the winner's name to keep or change; Send asks once more in the page, then sends once", async () => {
+  const calls = [];
+  const s = await panel({
+    "look-votes": tally(),
+    "look-vote-result": { ready: true, look: "v2", share: 75, count: 2, voters: 1, skipped: { didNotAsk: 1, unsubscribed: 1 }, name: "Ana T." },
+    "look-vote-result-send": { sent: true, at: CLOSED.toISOString(), count: 2, failed: 0, winner: true, noted: true },
+  }, calls);
+  assert.deepEqual(calls.map(([k]) => k), ["look-votes", "look-vote-result"]);
+  assert.match(s.text(), /V2 won, with 75% of the votes\./);
+  assert.match(s.text(), /2 people will receive it: the winner, and 1 voter who asked to hear which look wins\./);
+  assert.match(s.text(), /Not sent to 1 who didn't ask to hear which look wins, nor to 1 who asked for no more emails\./);
+  const [name] = s.find((n) => n.type === "input" && n.props.id === "look-result-name");
+  assert.equal(name.props.value, "Ana T.", "the shop's own record of the name, offered");
+  s.type(name, "ana lucia testa");
+  assert.match(s.text(), /Voters read: “The Giveaway's winner is Ana T\.” First name and last initial only\./, "what voters will read, as she types");
+  s.press("Send the result");
+  assert.equal(calls.length, 2, "the first press only asks");
+  assert.match(s.text(), /Send the result to 2 people now\? It goes once, and can't be taken back\./);
+  assert.ok(s.has("Yes, send it") && s.has("Not yet"));
+  s.press("Not yet");
+  assert.ok(!s.has("Yes, send it"), "\"Not yet\" puts the question away");
+  s.press("Send the result");
+  const yes = s.button("Yes, send it");
+  yes.props.onClick(); yes.props.onClick(); // a double tap
+  await settle();
+  assert.deepEqual(calls.slice(2), [["look-vote-result-send", { count: 2, name: "ana lucia testa" }]], "sent once, with the count she saw");
+  assert.match(s.text(), /Sent\. 2 people received the result\. The winner has their email, and their reply comes to the shop's inbox\./);
+  assert.ok(!s.has("Send the result"), "nothing left to press");
+  s.close();
+  // Sent already (another day, another tab): it says when, and offers nothing.
+  const again = await panel({ "look-votes": tally(), "look-vote-result": { ready: false, why: "The result went on May 16, 2027. It goes once.", sent: { started: CLOSED.toISOString(), at: CLOSED.toISOString(), look: "v2", to: 2, sent: 2, failed: 0 } } });
+  assert.match(again.text(), /The result went on May 16, 2027\. It goes once\. 2 people received it\./);
+  assert.ok(!again.has("Send the result"));
+  again.close();
+  const css = read("src/giveaway.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.look-result-name \{[^}]*font-size:18px/);
+});

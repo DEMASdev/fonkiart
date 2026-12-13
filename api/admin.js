@@ -21,6 +21,7 @@ import { adminPins, adminPinsSet } from "./_lib/collectionPins.js";
 import { adminSeasons, adminSeasonsSet } from "./_lib/seasons.js";
 import { adminPayWays, adminPayWaysSet } from "./_lib/payOn.js";
 import { adminLookVotes, adminLookVoteDraw } from "./_lib/lookVote.js";
+import { adminLookVoteResult, adminLookVoteResultSend } from "./_lib/lookVoteResult.js";
 import { shipStatus, shipRates, shipBuy, shipsFromRead, shipsFromSet } from "./_lib/shipping.js";
 import { shippo } from "./_lib/shippo.js";
 
@@ -100,6 +101,9 @@ export default async function handler(req, res) {
     // The vote for the shop's look and its Giveaway (lookVote.js): the count, and the draw after the close.
     if (body.kind === "look-votes") return res.status(200).json(await adminLookVotes(db));
     if (body.kind === "look-vote-draw") return res.status(200).json(await adminLookVoteDraw(db));
+    // Then its result, once, on Aliana's press (lookVoteResult.js): who it would go to, and Send.
+    if (body.kind === "look-vote-result") return res.status(200).json(await adminLookVoteResult(db));
+    if (body.kind === "look-vote-result-send") return res.status(200).json(await adminLookVoteResultSend(db, body, { send }));
     // Orders -> "Ship this piece" (shipping.js): USPS, UPS and FedEx labels through Shippo, the prices first, only
     // for a paid order and once per order; Settings -> Ships from: the shop's own address for them.
     if (body.kind === "ship-status") return res.status(200).json(await shipStatus(db, body, { shippo }));

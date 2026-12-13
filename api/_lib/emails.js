@@ -8,7 +8,7 @@ import { statusLook } from "../../src/lib/orderStatus.js";
 import { SHOP_EMAIL } from "../../src/lib/shopEmail.js";
 import { SALES_TERMS } from "../../src/lib/salesTerms.js";
 import { priceOf, saleOf } from "../../src/lib/salePrice.js";
-import { CLOSES_WORDS } from "../../src/lib/lookVote.js";
+import { CLOSES_WORDS, PRIZE, lookName } from "../../src/lib/lookVote.js";
 
 // Every Fonkiart email, built on the server so a visitor can't choose the
 // recipient, subject or markup. Everything a visitor typed is escaped.
@@ -264,6 +264,42 @@ export function lookVoteConfirm({ link }) {
     + small(`Voting closes ${e(CLOSES_WORDS)}. One entry per email: to change your vote, enter again on fonkiart.com.`)
     + small("Didn't ask for this? Someone typed your email on fonkiart.com. Nothing counts unless this button is tapped, and you can ignore this email.")
     + signoff);
+}
+
+// The Giveaway's result (lookVoteResult.js), sent once from Admin -> Settings -> Vote & Giveaway after the draw.
+// look: "v2"; share: its share of the confirmed votes, a whole number. Both a random piece of Aliana's art.
+// To the winner: the prize is theirs, and a reply with their address brings it (the reply reaches the shop's inbox).
+export const giveawayWinnerSubject = () => "You won the Fonkiart Giveaway";
+export function giveawayWinner({ look, share }) {
+  return frame("You won the Giveaway",
+    p(`We are delighted to tell you that your entry was drawn in the Fonkiart Giveaway. ${e(PRIZE.charAt(0).toUpperCase() + PRIZE.slice(1))}, is yours.`)
+    + p("So that we can send it to you, simply reply to this email with your full name and your shipping address in the US. Shipping is on us.")
+    + p(`Thank you for helping choose the gallery's look. The votes are counted: ${e(lookName(look))} won, with ${e(share)}% of the votes.`)
+    + button(SITE, "Visit the gallery")
+    + small(`Questions? Reply to this email, or write to us at ${shopEmail}.`)
+    + signoff);
+}
+
+// To every other voter who asked to hear which look wins ("Email me which look wins"): the look, its share, the
+// winner by first name and last initial only (name: publicName's; "" when it isn't known: then nobody is named), and
+// the way back to the collection. Their own Unsubscribe link at the end, the shop's one "no more emails" list.
+export const giveawayResultSubject = (look) => `${lookName(look)} is the Fonkiart gallery's new look`;
+export function giveawayResult({ look, share, name, unsubscribe }) {
+  if (!/^https:\/\//.test(String(unsubscribe ?? ""))) throw new Error("the Giveaway's result needs its Unsubscribe link");
+  const foot = `<p style="margin:14px 0 0;font-size:16px;line-height:1.6;color:${C.ink};">You are receiving this because you asked to hear which look wins. <a href="${e(unsubscribe)}" style="color:${C.ink};text-decoration:underline;">Unsubscribe</a></p>`;
+  const winner = name
+    ? `The Giveaway's winner is ${e(name)}, who receives ${e(PRIZE)}. Congratulations, ${e(name.split(" ")[0])}.`
+    : `The Giveaway's winner has been drawn and told by email: ${e(PRIZE)} is theirs.`;
+  return frame("The gallery has chosen",
+    p("Thank you for voting. Every vote is counted, and the gallery has its new look:")
+    + `<div style="border:2px solid ${C.gold};padding:20px 22px;margin:0 0 22px;text-align:center;">`
+    + `<p style="margin:0 0 8px;font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:${C.muted};">The winning look</p>`
+    + `<p style="margin:0;font-family:${SERIF};font-size:48px;line-height:1.1;letter-spacing:.08em;color:${C.ink};">${e(lookName(look))}</p>`
+    + `<p style="margin:8px 0 0;font-size:17px;color:${C.ink};">chosen with <strong style="font-family:${SANS};color:${C.gold};">${e(share)}%</strong> of the votes</p></div>`
+    + p(winner)
+    + p("The collection is waiting for you, now in its new look.")
+    + button(SITE, "Visit the collection")
+    + signoff, undefined, foot);
 }
 
 // Track My Order (Andy, 2026-12-01): the orders go to the inbox, never onto the screen. orders: their

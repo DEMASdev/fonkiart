@@ -65,3 +65,21 @@
 .look-votes-winner { display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:2px solid #b8923f;margin-bottom:6px; }
 .look-votes-winner-eyebrow { font-size:16px;color:#8a6a20; }
 .look-votes-winner-email { font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:700;color:var(--ink);word-break:break-all; }
+/* "Send the result" (SendResult in src/admin/LookVotes.jsx): under the tally, set apart by a gold rule. */
+.look-result { margin-top:22px;padding-top:20px;border-top:1px solid #e8c97a; }
+.look-result-title { margin:0 0 12px;font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted); }
+.look-result-line { margin:0 0 16px;font-size:18px;line-height:1.5;color:var(--ink); }
+.look-result-line strong { font-family:'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;font-size:26px;color:#8a6a20;margin-right:4px; }
+.look-result-label { display:block;margin:0 0 6px;font-size:16px;color:var(--ink); }
+.look-result-name { display:block;width:100%;max-width:360px;box-sizing:border-box;min-height:48px;padding:10px 14px;margin:0 0 8px;font-size:18px;font-family:inherit;color:var(--ink);background:#fff;border:1px solid #e8c97a; }
+.look-result-name:focus-visible { outline:2px solid #b8923f;outline-offset:1px; }
+.look-result-count { margin:0 0 8px;font-size:17px;line-height:1.6;color:var(--ink); }
+.look-result-count strong { font-family:'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;font-size:24px;color:#8a6a20; }
+.look-result-ask { padding:16px 18px;border:2px solid #b8923f;margin-bottom:10px; }
+.look-result-ask-q { margin:0 0 14px;font-size:17px;line-height:1.6;color:var(--ink); }
+.look-result-ask-row { display:flex;flex-wrap:wrap;gap:12px; }
+.look-result-ask-row .btn-p, .look-result-ask-row .btn-s { min-height:48px;font-size:16px;flex:1 1 160px; }
+/* "Not yet" steps back: a quiet gold outline beside the rose "Yes, send it", so the one that sends is the one that shows. */
+.admin-wrap .look-result-ask-row .btn-s { background:#fff;color:#7a5c1a;border:1px solid #b8923f; }
+.admin-wrap .look-result-ask-row .btn-s:hover { background:#fff;color:#9c3a76;border-color:#df88b7; }
+.look-result-done { margin:0 0 6px;padding:14px 16px;border-left:3px solid #df88b7;font-size:17px;line-height:1.6;color:var(--ink); }

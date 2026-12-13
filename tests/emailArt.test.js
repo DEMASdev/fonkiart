@@ -214,6 +214,8 @@ test("the emails about no piece keep a random piece of Aliana's art, as before",
     "Welcome code, asked for again": T.welcomeAgain({ code: "FK-AAAA-BBBB", words: "15% off", verifyLink: null, unsubscribe: UNSUB }),
     "Welcome code, asked for again, used already": T.welcomeUsed(),
     "Giveaway entry, confirm (buyer)": T.lookVoteConfirm({ link: "https://fonkiart.com/?giveaway=x" }),
+    "Giveaway result, the winner (buyer)": T.giveawayWinner({ look: "v2", share: 46 }),
+    "Giveaway result, the voters (buyer)": T.giveawayResult({ look: "v2", share: 46, name: "Ana T.", unsubscribe: UNSUB }),
   };
   const eligible = new Set(ART.filter(a => a.image && !a.isChildren).map(a => a.title));
   for (const [name, html] of Object.entries(none)) {
@@ -388,7 +390,7 @@ test("the table: every email the server can build is either about its pieces or 
   const emails = Object.keys(T).filter(k => !helpers.has(k) && !k.endsWith("Subject")).sort();
   // unfinishedCoupon: about its pieces, big (its own test above). newArt: about its one piece, big, put in as it
   // is made, so the send leaves it as it is (tests/newArtEmail.test.js).
-  assert.deepEqual(emails, ["adminReset", "cardPaidShop", "contactBuyer", "contactStore", "couponGift", "customerReset", "inboundUnmatched", "inquiryBuyer",
+  assert.deepEqual(emails, ["adminReset", "cardPaidShop", "contactBuyer", "contactStore", "couponGift", "customerReset", "giveawayResult", "giveawayWinner", "inboundUnmatched", "inquiryBuyer",
     "inquiryStore", "invoiceApproved", "lookVoteConfirm", "newArt", "orderBuyer", "orderStore", "paymentReceived", "reminderStore", "requestReply", "requestReplyStore",
     "shipAddressShop", "shopTrouble", "trackOrders", "unfinishedCoupon", "welcomeAgain", "welcomeCoupon", "welcomeUsed"], "a new email? add it to this table and to ABOUT_ONE / ABOUT_PIECES or the no-piece list");
   assert.deepEqual(Object.keys(CE).filter(k => !k.endsWith("Subject")).sort(), ["bankFailed", "bankFailedShop", "cartPaidShop", "cartReceived"]);
