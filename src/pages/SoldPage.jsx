@@ -10,8 +10,9 @@ export default function SoldPage({ data, onShop }) {
   const [selected, setSelected] = useState(null);
   // The archive hangs like the shop: each collection on its own wall under its name, shown once (the owner,
   // 2026-12-09: "Repeated categories instead of pilling all in one"). Every card is the shop's sold card: the
-  // painting clean and in its own colours, the SOLD badge in its corner, the title and the old price on the white
-  // wall label under the picture (src/index.css, .card-over).
+  // painting clean and in its own colours, the SOLD badge in its corner, the title on the white wall label under the
+  // picture (src/index.css, .card-over), and "Request yours". No price, not even struck out (Aliana, 2026-12-10,
+  // "Option B please").
   const items = byCollection(data.items.filter(i => i.isSold), data.categories, data.items);
   return (
     <div>
@@ -33,7 +34,6 @@ export default function SoldPage({ data, onShop }) {
                       <div className="card-badge card-badge-sold" style={{top:10}}>Sold</div>
                       <div className="card-over" style={{cursor:"pointer"}}>
                         <div className="card-title">{item.title}</div>
-                        {item.price && <div className="card-price" style={{color:"#5b4a5c",textDecoration:"line-through"}}>${Number(item.price).toLocaleString()}</div>}
                         <RequestYours item={item} />
                       </div>
                     </div>

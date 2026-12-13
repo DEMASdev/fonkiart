@@ -27,7 +27,9 @@ const sizeOf = (d) => String(d).replace(/(\d)\s*[xX×]\s*(?=\d)/g, "$1 × ");
 
 // inCart + onCheckout: the piece is in the cart already, so its button goes to the checkout (Andy,
 // 2026-11-23: "once a item is clicked ( the shop buttom ) , the button of that item should be checkout !").
-export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onCheckout }) {
+// sold: the piece has found its home; a piece marked sold is treated so whoever opens it.
+export default function ArtworkModal({ item, onClose, onBuy, sold: soldNow, inCart, onCheckout }) {
+  const sold = !!soldNow || !!item.isSold;
   const allImages = (item.images?.length > 0) ? item.images : (item.image ? [item.image] : []);
   const count = allImages.length;
   const [imgIdx, setImgIdx] = useState(0);
@@ -95,7 +97,8 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
           <h2 id="art-window-title" className="modal-title">{item.title}</h2>
           <p className="modal-desc">{item.description || "Original work by Fonkiart."}</p>
           {(item.medium || item.dimensions) && <p className="modal-meta">{[item.medium, item.dimensions && sizeOf(item.dimensions)].filter(Boolean).join(" · ")}</p>}
-          {saleOf(item) !== null
+          {/* A sold piece shows no price at all (Aliana, 2026-12-10, "Option B please"): it has found its home. */}
+          {!sold && (saleOf(item) !== null
             ? <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}>
                 <div className="modal-price" style={{color:"#8a6a20",marginBottom:0}}>${saleOf(item).toLocaleString()}</div>
                 {item.price && <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:23,fontWeight:600,fontVariantNumeric:"lining-nums",color:"var(--muted)",textDecoration:"line-through"}}><span className="sr-only">Was </span>${Number(item.price).toLocaleString()}</div>}
@@ -103,7 +106,7 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
             : item.price
               ? <div className="modal-price">${Number(item.price).toLocaleString()}</div>
               : <div style={{ fontSize:16, color:"var(--muted)", letterSpacing:".08em", marginBottom:20 }}>Price on request — contact us</div>
-          }
+          )}
           {/* Klarna's "pay in 4" line (Andy, 2026-11-21), only for a piece that can be bought at a price */}
           {onBuy && !sold && cents > 0 && <KlarnaLine cents={cents} />}
           {onBuy && (<>
@@ -116,11 +119,11 @@ export default function ArtworkModal({ item, onClose, onBuy, sold, inCart, onChe
             <div style={{ background:"var(--cream)", border:"1px solid var(--border)", padding:"12px 16px", marginBottom:16 }}>
               <span style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:18, letterSpacing:".18em", textTransform:"uppercase", color:"var(--muted)" }}>This piece has found its home</span>
             </div>
-            {/* "Request yours": a one-of-a-kind version of it, painted for them (the owner, 2026-12-09) */}
+            {/* "Request yours": a one-of-a-kind version of it, painted for them (the owner, 2026-12-09). Since Aliana's
+                "Option B please" (2026-12-10) it is the one invitation: no price above it, no Contact line under it. */}
             <RequestYours item={item} inWindow />
             {/* "Get first look at Aliana's next piece": an email box (Andy, 2026-12-02, "120bm build it") */}
             <FirstLook piece={item.id} />
-            <p className="buy-note">Commission a similar original piece via the Contact page.</p>
           </>}
         </div>
       </div>

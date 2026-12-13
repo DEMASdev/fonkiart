@@ -211,7 +211,7 @@ test("a sold piece's window: under 'This piece has found its home', the invitati
   assert.deepEqual(order, ["span", "request-yours", "first-look"], "home, then the request, then the first look");
   const [ask] = sold.find((n) => n.type === "request-yours");
   assert.deepEqual([ask.props.item, ask.props.inWindow], [ROSY, true]);
-  assert.match(sold.text(), /Commission a similar original piece via the Contact page\./, "the line that was there stays");
+  assert.doesNotMatch(sold.text(), /Commission a similar original piece|Contact page/, "Option B (Aliana, 2026-12-10): 'Request yours' is the one invitation");
   const open = draw(Window, { item: FOR_SALE, onClose() {}, onBuy() {} });
   assert.equal(open.find((n) => n.type === "request-yours").length, 0);
 });

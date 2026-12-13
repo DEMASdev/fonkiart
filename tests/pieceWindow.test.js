@@ -43,7 +43,7 @@ test("the medium and the size on one line, 'Acrylic · 6 × 6', where the two lo
   d.close();
 });
 
-test("every word the window showed before is still there, for a piece for sale and a sold one (its first-look box and the commission line too)", async () => {
+test("every word the window showed before is still there for a piece for sale; a sold one keeps its words and first-look box, without its price or the Contact line (Option B, Aliana 2026-12-10)", async () => {
   const W = await Window();
   const d = draw(W, { item: LIME, onClose() {}, onBuy() {} });
   const words = d.text();
@@ -52,7 +52,7 @@ test("every word the window showed before is still there, for a piece for sale a
   assert.deepEqual(d.find((n) => n.type === "button" && String(n.props.className).startsWith("modal-thumb")).map((n) => n.props["aria-label"]), ["Picture 1 of 2", "Picture 2 of 2"], "the thumbnails stay");
   d.close();
   const sold = draw(W, { item: { ...LIME, isSold: true }, onClose() {}, sold: true });
-  assert.match(sold.text(), /Test Lime Thick acrylic on canvas \(test\)\. Acrylic · 6 × 6 \$ ?450 This piece has found its home FIRST LOOK BOX Commission a similar original piece via the Contact page\./);
+  assert.match(sold.text(), /Test Lime Thick acrylic on canvas \(test\)\. Acrylic · 6 × 6 This piece has found its home FIRST LOOK BOX$/);
   assert.equal(sold.find((n) => n.props.className === "buy-btn").length, 0, "a sold piece has no button to buy");
   sold.close();
   assert.doesNotMatch(read("src/components/ArtworkModal.jsx"), /\{item\.medium && <div>|\{item\.dimensions && <div>/, "no loose lines left");

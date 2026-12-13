@@ -47,7 +47,7 @@ async function pieceWindow(FirstLook) {
 
 // ── 1. where it shows ───────────────────────────────────────────
 
-test("only on a sold piece: on its card one quiet line under 'Request yours', 'Sold · First look …', that opens the piece; in its window the line, the box and the button, and the commission line stays", async () => {
+test("only on a sold piece: on its card one quiet line under 'Request yours', 'Sold · First look …', that opens the piece; in its window the line, the box and the button, and nothing after them (Option B, Aliana 2026-12-10)", async () => {
   const { mod, lib } = await firstLook();
   const Button = await component("src/components/ShopButton.jsx", { "./FirstLook": mod, "./RequestYours": { default: () => null } });
   const card = draw(Button, { item: SOLD, inCart: false, onAdd() {}, onAsk() {}, onCheckout() {} });
@@ -66,7 +66,8 @@ test("only on a sold piece: on its card one quiet line under 'Request yours', 'S
   const Window = await pieceWindow(mod.default);
   const sold = draw(Window, { item: SOLD, onClose() {}, sold: true });
   assert.deepEqual(sold.find((n) => n.type === "input").length, 1);
-  assert.match(sold.text(), new RegExp(`This piece has found its home ${INVITE} Notify me ${CONSENT} Commission a similar original piece via the Contact page\\.`), "in that order");
+  assert.match(sold.text(), new RegExp(`This piece has found its home ${INVITE} Notify me ${CONSENT}$`), "in that order, the box last");
+  assert.doesNotMatch(sold.text(), /Commission a similar|Contact page/, "the Contact line is gone");
   const [box] = sold.find((n) => n.type === "input");
   assert.deepEqual([box.props.type, box.props["aria-label"], box.props.autoComplete], ["email", "Your email", "email"]);
   const open = draw(Window, { item: FOR_SALE, onClose() {}, onBuy() {} });

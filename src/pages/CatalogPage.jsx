@@ -219,13 +219,14 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
                       {!item.isSold && item.isNew && <div className="card-badge card-badge-new" style={{top:saleOf(item)!==null?44:10}}>New</div>}
                       <div className="card-over">
                         <div className="card-title">{item.title}</div>
-                        {saleOf(item) !== null
+                        {/* sold: no price on its card (Aliana, 2026-12-10, "Option B please"); "Request yours" is its invitation */}
+                        {!item.isSold && (saleOf(item) !== null
                           ? <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
                               <span className="card-price" style={{marginBottom:0}}>${saleOf(item).toLocaleString()}</span>
                               {item.price && <span className="card-price-was">${Number(item.price).toLocaleString()}</span>}
                             </div>
                           : <div className="card-price">{item.price ? `$${Number(item.price).toLocaleString()}` : <span className="card-price-ask">Price on request</span>}</div>
-                        }
+                        )}
                         <ShopButton item={item} inCart={inCart(item)} onAdd={addToCart} onAsk={setPriceInquiry} onCheckout={onCheckout} />
                       </div>
                     </div>

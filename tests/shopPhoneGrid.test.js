@@ -162,8 +162,10 @@ test("the tile: whole art, title and price, pills, the shine and the heart; no S
     s4.props.onKeyDown({ key: "Enter", preventDefault() {} });
     assert.deepEqual(opened.slice(-2), [3, 4], "a tap, or Enter, opens that piece");
     const sold = slots(d, wallNamed(d, "Eat me not"))[0];
-    assert.equal(sold.props["aria-label"], "View Tart 41, $460, sold");
+    assert.equal(sold.props["aria-label"], "View Tart 41, sold", "sold: no price said (Aliana, 2026-12-10, \"Option B please\")");
     assert.deepEqual(d.find(has("card-badge"), tileOf(d, sold)).map((n) => d.text(n)), ["Sold"]);
+    assert.doesNotMatch(d.text(tileOf(d, sold)), /\$|Price on request/, "and none shown");
+    assert.equal(d.find(has("front-tile-price"), tileOf(d, sold)).length, 1, "its line keeps its room, empty, so the wall never jumps");
   });
 });
 

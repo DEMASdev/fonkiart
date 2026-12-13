@@ -28,8 +28,10 @@ import { FOUR, PAUSE_MS, STAGGER_MS, TURN_MS, frontWall, setAt, step, swipeOf, t
 const calmNow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hiddenNow = () => typeof document !== "undefined" && !!document.hidden;
 const money = (n) => `$${Number(n).toLocaleString()}`;
-// What a tile says to a screen reader: "View <title>, <price>".
+// What a tile says to a screen reader: "View <title>, <price>"; a sold piece names no price: "View <title>, sold"
+// (Aliana, 2026-12-10, "Option B please").
 const said = (item) => {
+  if (item.isSold) return `View ${item.title}, sold`;
   const sale = saleOf(item);
   const price = sale !== null ? (item.price ? `${money(sale)}, was ${money(item.price)}` : money(sale))
     : item.price ? money(item.price) : "Price on request";
@@ -176,7 +178,7 @@ function Slot({ show, ahead, delay, mine, onOpen }) {
   );
 }
 
-// The tile itself: the whole picture on a white square, never cropped; under it the title and the price.
+// The tile itself: the whole picture on a white square, never cropped; under it the title and the price (none once sold).
 function Tile({ t, role, delay, mine, onLoad, onStart, onDone }) {
   const { item, src } = t;
   const sale = saleOf(item);
@@ -194,7 +196,9 @@ function Tile({ t, role, delay, mine, onLoad, onStart, onDone }) {
       {!item.isSold && item.isNew && <div className={`card-badge card-badge-new${sale !== null ? " is-second" : ""}`}>New</div>}
       <div className="front-tile-words">
         <div className="front-tile-title">{item.title}</div>
-        {sale !== null
+        {/* Sold: no price (Aliana, 2026-12-10, "Option B please"). Its line keeps its room, empty, so every layer of a
+            turning wall stays the same height and nothing jumps (src/shopGrid.css). */}
+        {item.isSold ? <div className="front-tile-price" aria-hidden="true">{"\u00a0"}</div> : sale !== null
           ? <div className="front-tile-price">{money(sale)}{item.price && <span className="front-tile-was">{money(item.price)}</span>}</div>
           : <div className="front-tile-price">{item.price ? money(item.price) : <span className="front-tile-ask">Price on request</span>}</div>}
       </div>

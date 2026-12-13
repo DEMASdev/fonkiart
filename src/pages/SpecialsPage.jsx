@@ -34,10 +34,11 @@ export default function SpecialsPage({ data, addToCart, cart, onCheckout, onShop
                   <div className="card-over">
                     <div className="card-cat">{item.category}</div>
                     <div className="card-title">{item.title}</div>
-                    <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
+                    {/* sold: no price on its card (Aliana, 2026-12-10, "Option B please"); "Request yours" is its invitation */}
+                    {!item.isSold && <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
                       <div className="card-price">${saleOf(item).toLocaleString()}</div>
                       {item.price && <div className="card-price-was">${Number(item.price).toLocaleString()}</div>}
-                    </div>
+                    </div>}
                     <ShopButton item={item} inCart={inCart(item)} onAdd={addToCart} onCheckout={onCheckout} />
                   </div>
                 </div>
