@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { keep } from "../lib/keep";
 
-// The strip at the bottom until "Got it". It says only what is true (Andy, 2026-12-01, with the Privacy
+// The note at the foot of the page, under the footer and in the page itself (never over the shop: Andy,
+// 2026-12-10, "should be in the site not over and go off when hit ok"), until "Got it", which hides it for good. It says only what is true (Andy, 2026-12-01, with the Privacy
 // page): the cart and the page you were on stay in this browser, and Stripe's cookies stop fraud. Nothing
 // here remembers anyone's taste, so the strip no longer says so.
 // 2026-12-02 (Andy: "make sure NONE OF IT can bring us trouble"): it names the details kept here too

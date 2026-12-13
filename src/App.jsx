@@ -541,7 +541,6 @@ export default function App() {
           onSubmit={async (pw) => { const r = await storeCall("reset-set", { token: resetLink.token, password: pw }); setLoginNotice({ email: r.email, text: "Password changed. Sign in with your new password." }); }}
           onDone={() => { setResetLink(null); setLoginModal(true); }} />}
         {loginModal && <BuyerAuthModal initialEmail={loginNotice?.email} notice={loginNotice?.text} onClose={() => { setLoginModal(false); setLoginNotice(null); }}onAdminLogin={() => { setAdminAuthed(true); setPage("admin"); setLoginModal(false); setSidebarOpen(false); }} onClientLogin={(client) => { setCollectorsClient(client); setPage("collectors"); setLoginModal(false); setSidebarOpen(false); }} />}
-        <CookieBanner onPrivacy={() => goToPage("privacy")} />
         {invite && <GiveawayInvite current={lookNow()} onClose={(how) => { inviteSeen(how); setInvite(false); }} onRules={() => { inviteSeen("exploring"); setInvite(false); goToPage("giveaway"); }} />}
         {/* The welcome in the ticker: just before the strip, which it pauses while it shows (src/welcome.css). */}
         <WelcomeSplash user={user} client={collectorsClient} page={page} cartOpen={cartOpen} onOpen={openWelcomed} />
@@ -572,6 +571,8 @@ export default function App() {
         </main>
 
         <Footer settings={mergedData.settings} onTrackOrder={() => setTrackModal(true)} onCare={() => goToPage("care")} onPrivacy={() => goToPage("privacy")} onGiveaway={() => goToPage("giveaway")} />
+        {/* The cookie note lives IN the page, under the footer, never over the shop (Andy, 2026-12-10: "should be in the site not over and go off when hit ok"). */}
+        <CookieBanner onPrivacy={() => goToPage("privacy")} />
         <FloatingCart cart={cart} removeFromCart={removeFromCart} cartOpen={cartOpen} setCartOpen={setCartOpen} onView={setDeepModal} onViewCart={() => openCart(false)} />
         <MobileBottomNav page={page} setPage={goToPage} cartCount={cart.length} onCart={() => setCartOpen(true)} onAccount={goAccount} />
 

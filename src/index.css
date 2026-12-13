@@ -381,11 +381,12 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .footer-social a:hover { color:var(--accent); }
 
 /* ── COOKIE BANNER ── */
-.cookie-banner { position:fixed;bottom:0;left:var(--sidebar);right:0;background:var(--pink);border-top:2px solid var(--label);padding:14px 36px;display:flex;align-items:center;justify-content:center;gap:24px;z-index:450;flex-wrap:wrap; }
-.cookie-banner p { font-size:16px;color:var(--ink);line-height:1.55;margin:0;text-align:center; }
+/* In the page, under the footer: it never floats over the art (Andy, 2026-12-10: "not to be OVER the site"). */
+.cookie-banner { position:static;background:var(--white);border-top:1px solid var(--border);padding:18px 36px 22px;display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap; }
+.cookie-banner p { font-size:16px;color:var(--muted);line-height:1.55;margin:0;text-align:center; }
 .cookie-banner a { color:#6b2f63;text-decoration:underline;text-underline-offset:3px;font-weight:600; }
 .cookie-banner a:hover { text-decoration:underline; }
-@media(max-width:900px) { .cookie-banner { left:0;padding:14px 20px; } }
+@media(max-width:900px) { .cookie-banner { padding:16px 20px 20px; } }
 
 /* ── ADMIN ── */
 .admin-wrap { min-height:100vh;background:var(--cream);font-size:16px;font-family:'DM Sans',sans-serif; }
@@ -1075,7 +1076,6 @@ html:has(.modal-bg), html:has(.cart-drawer), html:has(.lock-scroll) { overflow:h
   .topbar-home-btn { min-height:44px; }
   .marquee-social { gap:18px;padding-right:max(10px, env(safe-area-inset-right, 0px)); }
   .marquee-social-icon { width:28px;height:28px;border-color:#fff; }
-  .cookie-banner { bottom:calc(60px + env(safe-area-inset-bottom, 0px)); }
 
   /* Catalog: search, sort and the result count wrap instead of pushing sideways. */
   .catalog-search-wrap { flex-wrap:wrap;gap:10px; }

@@ -160,6 +160,13 @@ test("the cookie strip says what is true, and leads to this page", async () => {
   const strip = read("src/components/CookieBanner.jsx");
   assert.match(strip, /const COOKIE_OK = "fonkiart-cookie-ok-2";/);
   assert.doesNotMatch(strip, /"fonkiart-cookie-ok"/);
+  // In the page, never over it (Andy, 2026-12-10: "should be in the site not over"): no fixed or sticky
+  // rule anywhere for the strip, and it sits after the footer in the page.
+  const css = read("src/index.css");
+  for (const rule of css.match(/\.cookie-banner[^{]*\{[^}]*\}/g)) assert.doesNotMatch(rule, /position:\s*(fixed|sticky)|bottom:/, rule);
+  const app = read("src/App.jsx");
+  assert.ok(app.indexOf("<CookieBanner") > app.indexOf("<Footer "), "the note comes after the footer");
+  assert.match(strip, /keep\.set\(COOKIE_OK,"1"\); setVisible\(false\)/, "Got it hides it for good (localStorage)");
   const [a] = b.find((n) => n.type === "a");
   a.props.onClick({ preventDefault() {} });
   assert.deepEqual(went, ["privacy"]);
