@@ -10,7 +10,7 @@
 // Control: the shop before this change (5da9f83) fails every test here but the computer's, which must hold on both.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { React, component, draw, part, read } from "./parts/screen.js";
+import { React, component, draw, part, read, motion } from "./parts/screen.js";
 
 const Stub = () => null;
 const Pic = (p) => ({ type: "img", props: { ...p } });
@@ -50,14 +50,16 @@ const page = async () => component("src/pages/CatalogPage.jsx", {
   "../components/EmptyShelf": { default: Stub }, "../components/FrontRoom": await room(),
 });
 
-// The shop as a phone (or a computer) sees it: its width, Reduce Motion, a hidden page, a screen that can say what
+// The shop as a phone (or a computer) sees it: its width, the footer's Animations switch turned off (calm) or the
+// device's Reduce Motion (device: it no longer counts), a hidden page, a screen that can say what
 // is on it. Its timers are counted, never run by themselves; the screen is closed and the world put back after.
-async function shop({ phone = true, calm = false, hidden = false, observer = null, props = {} } = {}, look) {
+async function shop({ phone = true, calm = false, device = false, hidden = false, observer = null, props = {} } = {}, look) {
+  const sw = await motion();
   const keep = { window: globalThis.window, document: globalThis.document, IO: globalThis.IntersectionObserver, set: globalThis.setTimeout, clear: globalThis.clearTimeout };
   const timers = [];
   opened = []; paging = null; scrolled = [];
   globalThis.window = {
-    matchMedia: (q) => ({ matches: q === "(max-width:900px)" ? phone : /reduced-motion/.test(q) ? calm : false, addEventListener() {}, removeEventListener() {} }),
+    matchMedia: (q) => ({ matches: q === "(max-width:900px)" ? phone : /reduced-motion/.test(q) ? device : false, addEventListener() {}, removeEventListener() {} }),
     scrollTo: (o) => scrolled.push(o),
   };
   globalThis.document = { hidden, addEventListener() {}, removeEventListener() {} };
@@ -66,6 +68,7 @@ async function shop({ phone = true, calm = false, hidden = false, observer = nul
   globalThis.clearTimeout = (id) => { if (timers[id - 1]) timers[id - 1].off = true; };
   const Page = await page();
   let d = null;
+  sw.setMotion(!calm);
   try {
     d = draw(Page, { data: { items: SHOP, settings: {}, categories: MENU }, pins: [], cart: [], addToCart() {}, onCheckout() {}, onContact() {}, ...props });
     d.timers = () => timers.filter((t) => !t.off);
@@ -73,6 +76,7 @@ async function shop({ phone = true, calm = false, hidden = false, observer = nul
     return await look(d);
   } finally {
     d?.close();
+    sw.setMotion(true);
     globalThis.setTimeout = keep.set; globalThis.clearTimeout = keep.clear;
     for (const [k, v] of [["window", keep.window], ["document", keep.document], ["IntersectionObserver", keep.IO]]) if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
   }
@@ -137,7 +141,11 @@ test("See all N works: only past four, the real count, opening the collection as
   });
   await shop({ calm: true }, (d) => {
     d.find(has("front-see-all"), wallNamed(d, "Minis"))[0].props.onClick();
-    assert.deepEqual(scrolled.at(-1), { top: 0, behavior: "auto" }, "Reduce Motion: no smooth scroll");
+    assert.deepEqual(scrolled.at(-1), { top: 0, behavior: "auto" }, "Animations off: no smooth scroll");
+  });
+  await shop({ device: true }, (d) => {
+    d.find(has("front-see-all"), wallNamed(d, "Minis"))[0].props.onClick();
+    assert.deepEqual(scrolled.at(-1), { top: 0, behavior: "smooth" }, "on, the device's Reduce Motion or not: it glides (Andy, 12-10)");
   });
 });
 
@@ -355,9 +363,10 @@ test("useful: the dots show the set and go to it; a swipe moves one set; a touch
   assert.match(css, /\.front-dot::before \{[^}]*border:1px solid #b8923f/, "the others: a gold hairline");
 });
 
-test("light on a phone: Reduce Motion, a hidden page, a wall off the screen, the keyboard inside it: no timer", async () => {
+test("light on a phone: Animations off, a hidden page, a wall off the screen, the keyboard inside it: no timer", async () => {
+  await shop({ device: true }, (d) => assert.equal(d.timers().length, 2, "control: on, each wall that turns has its timer, whatever the device's Reduce Motion says"));
   await shop({ calm: true }, (d) => {
-    assert.equal(d.timers().length, 0, "Reduce Motion: it never turns by itself");
+    assert.equal(d.timers().length, 0, "Animations off: it never turns by itself");
     const w = () => wallNamed(d, "Minis");
     dots(d, w())[1].props.onClick();
     assert.equal(setOn(d, w()), 1, "the dots still work");

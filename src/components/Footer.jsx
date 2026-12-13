@@ -1,4 +1,5 @@
 import { cartWays } from "../lib/payWays";
+import { setMotion, useMotion } from "../lib/motion";
 
 const SocialLink = ({ href, title, children }) => href ? (
   <a href={href} target="_blank" rel="noopener noreferrer" title={title}>{children}</a>
@@ -8,6 +9,7 @@ const SocialLink = ({ href, title, children }) => href ? (
 // own name for each in Admin -> Settings (cartWays, src/lib/payWays.js). No settings yet: neither, so a
 // badge never shows for a way the shop may not take. tests/payWays.test.js ("THE FOOTER") holds it.
 // Care & Delivery (src/pages/CarePage.jsx) sits beside Privacy (Andy, 2026-12-02); tests/care.test.js holds it.
+// Under the links, the one Animations switch (MotionSwitch, below).
 export default function Footer({ settings, onTrackOrder, onCare, onPrivacy, onGiveaway }) {
   const s = settings || {};
   const own = cartWays(settings);
@@ -51,9 +53,26 @@ export default function Footer({ settings, onTrackOrder, onCare, onPrivacy, onGi
             {/* The Giveaway's rules and its entry (src/pages/GiveawayPage.jsx), quiet, beside the others. */}
             {onGiveaway && <button className="track-order-btn" onClick={onGiveaway}>Giveaway</button>}
           </div>
+          <MotionSwitch />
           <div className="footer-copy">© {new Date().getFullYear()} Fonkiart · All rights reserved</div>
         </div>
       </div>
     </footer>
+  );
+}
+
+// The shop's one Animations switch (the owner, 2026-12-10: "there should be a toggle turn off animations and that's
+// it"), in the footer of every page and every look. On for every collector, whatever their device asks; a tap, Enter
+// or Space turns the snow, the Home window, the ribbon, the stars and the shine still at once, and this browser keeps
+// it for good (src/lib/motion.js). A screen reader hears "Animations, switch, on" (the On or Off beside it is for
+// the eye). Its look: index.css, "The Animations switch".
+function MotionSwitch() {
+  const on = useMotion();
+  return (
+    <button type="button" role="switch" aria-checked={on} className="motion-switch" onClick={() => setMotion(!on)}>
+      <span className="motion-switch-name">Animations</span>
+      <span className="motion-switch-track" aria-hidden="true"><span className="motion-switch-knob" /></span>
+      <span className="motion-switch-state" aria-hidden="true">{on ? "On" : "Off"}</span>
+    </button>
   );
 }

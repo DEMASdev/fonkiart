@@ -15,4 +15,5 @@
   .topbar:has(.look-icon) > .topbar-logo { position:static !important;transform:none !important;margin:0 auto; }
   html[data-look="v3"] .topbar:has(.look-icon) { grid-template-columns:auto minmax(0,1fr) auto; }
 }
-@media (prefers-reduced-motion:reduce) { .look-icon-gem { transition:none; } .look-icon:hover .look-icon-gem { transform:none; } }
+/* Animations off (the footer's switch, src/lib/motion.js): the gem holds still. */
+html[data-motion="off"] .look-icon-gem { transition:none; } html[data-motion="off"] .look-icon:hover .look-icon-gem { transform:none; }

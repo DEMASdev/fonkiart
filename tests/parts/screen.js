@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { transformWithOxc } from "vite";
 import * as salePrice from "../../src/lib/salePrice.js";
+import * as keepLib from "../../src/lib/keep.js";
 
 export const root = new URL("../../", import.meta.url);
 export const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -50,6 +51,8 @@ export async function part(file, given = {}) {
     if (!(from in all) && /^(\.\.?\/)+(lib\/)?byCollection(\.js)?$/.test(from)) all[from] = await import(new URL("src/lib/byCollection.js", root).href);
     // So is the shop's own Back (src/lib/shopBack.js): with no page name given, it never touches the history.
     if (!(from in all) && /^(\.\.?\/)+(lib\/)?shopBack(\.js)?$/.test(from)) all[from] = await import(new URL("src/lib/shopBack.js", root).href);
+    // So is the Animations switch (motion, below): on, unless a test turns it off.
+    if (!(from in all) && /^(\.\.?\/)+(lib\/)?motion(\.js)?$/.test(from)) all[from] = await motion();
   }
   const body = code.replace(/^import\s+"[^"]+\.css";?[ \t]*$/gm, "").replace(/^import\s+(.+?)\s+from\s+"([^"]+)";?[ \t]*$/gm, (line, names, from) => {
     // The shop's one price rule is pure (no screen, no network): it is always the real one, never a stand-in.
@@ -63,6 +66,10 @@ export async function part(file, given = {}) {
   return import(`data:text/javascript;charset=utf-8,${encodeURIComponent(body)}`);
 }
 export const component = async (file, given, name = "default") => (await part(file, given))[name];
+// The footer's Animations switch (src/lib/motion.js): the real one, standing on the stand-in React and the real keep,
+// and ONE for the whole test file, so every screen drawn sees the same switch. A test that turns it off turns it back on.
+let motionOnce = null;
+export const motion = () => (motionOnce ||= part("src/lib/motion.js", { "./keep": keepLib }));
 
 // Drawn, with its state kept between draws. A component of its own inside it keeps its own state (by its
 // place on the screen, and its key).

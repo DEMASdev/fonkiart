@@ -1,8 +1,8 @@
 // The buyer's own art, shining (Andy, 2026-11-24: "any art that is added to a cart should display the pic
 // nicely exciting even as the customer goes through checkout paying and finally paid and in their email ...
 // it's theirs is their baby should be booming shimmering glossy glamorous sparkly fun unique elegant").
-// The rules: the art is never cut or covered; nothing that shines takes a tap; all of it holds still for
-// someone who asked for less motion; a piece shines from the tap that adds it (never a cart that came
+// The rules: the art is never cut or covered; nothing that shines takes a tap; all of it holds still with
+// Animations off (the footer's switch); a piece shines from the tap that adds it (never a cart that came
 // back, never a sold piece) to the email; the stars fall only once it is paid. Screens drawn from the
 // live files, fake pieces, no browser.
 import { test, mock } from "node:test";
@@ -77,17 +77,20 @@ test("what moves, moves by transform and opacity alone: a phone paints nothing a
   for (const [, name, body] of names) for (const [, prop] of body.matchAll(/[{;]\s*([\w-]+)\s*:/g)) assert.match(prop, /^(transform|opacity)$/, `${name}: ${prop}`);
 });
 
-test("less motion asked for: every moving part holds still, the stars and the frame still there", () => {
-  const CALM = "@media (prefers-reduced-motion:reduce)";
-  const moving = ours.filter(([m, , b]) => m !== CALM && /animation\s*:/.test(b)).flatMap(([, sels]) => sels).filter((s) => OURS.test(s));
+test("Animations off (the footer's switch): every moving part holds still, the stars and the frame still there", () => {
+  // The calm rules hang on <html data-motion="off"> (src/lib/motion.js), never on the device's Reduce Motion.
+  const OFF = 'html[data-motion="off"] ';
+  const isOff = (sels) => sels.every((s) => s.startsWith(OFF));
+  const moving = ours.filter(([, sels, b]) => !isOff(sels) && /animation\s*:/.test(b)).flatMap(([, sels]) => sels).filter((s) => OURS.test(s));
   assert.ok(moving.length >= 8, moving.join(" "));
-  const calm = all.filter(([m, sels]) => m === CALM && sels.some((s) => OURS.test(s)));
+  const calm = all.filter(([m, sels]) => m === "" && isOff(sels)).map(([m, sels, b]) => [m, sels.map((s) => s.slice(OFF.length)), b]).filter(([, sels]) => sels.some((s) => OURS.test(s)));
+  assert.ok(!all.some(([m, sels]) => /prefers-reduced-motion/.test(m) && sels.some((s) => OURS.test(s))), "the device's Reduce Motion stops none of it (Andy, 12-10)");
   // Still: its animation off (or the short fade), or it isn't shown, or what holds it isn't.
   const still = (sel) => calm.some(([, sels, b]) => sels.some((s) => (s === sel && (/animation:\s*(none|joyCalm)/.test(b) || /display:\s*none/.test(b)))
     || (/display:\s*none/.test(b) && sel.startsWith(`${s}::`)) || (s === ".star-fall" && /display:\s*none/.test(b) && sel.startsWith(".star-fall"))
     || (s === ".shine-star" && /animation:\s*none/.test(b) && /\.shine-star/.test(sel))));
   for (const sel of moving) assert.ok(still(sel), `${sel} still moves`);
-  assert.equal(decl(of(".shine-star", CALM), "opacity"), "1", "the stars stay");
+  assert.equal(decl(calm.filter(([, sels]) => sels.includes(".shine-star")).map(([, , body]) => body).join(";"), "opacity"), "1", "the stars stay");
   assert.ok(!calm.some(([, sels, b]) => sels.includes(".shine") && /display:\s*none/.test(b)), "and the frame");
   assert.ok(!still(".no-such-part"), "control: a part nobody held still is caught");
 });

@@ -52,8 +52,8 @@ test("the words: the old fade out over the first half, the new in over the secon
   assert.match(CSS, /\.front-tile\.is-waiting \{ opacity:0; \}/);
   const wall = await part("src/lib/frontWall.js");
   assert.deepEqual([wall.FADE_MS, wall.STAGGER_MS, wall.TURN_MS], [700, 150, 4500]);
-  // Less motion, asked for: the words change at once too.
-  assert.match(CSS, /@media \(prefers-reduced-motion:reduce\) \{[^@]*\.front-tile:is\(\.is-entering,\.is-leaving\) :is\(\.front-tile-title,\.front-tile-price,\.card-badge\) \{ animation-duration:1ms;animation-delay:0ms !important; \}/);
+  // Animations off (the footer's switch): the words change at once too.
+  assert.match(CSS, /^html\[data-motion="off"\] \.front-tile:is\(\.is-entering,\.is-leaving\) :is\(\.front-tile-title,\.front-tile-price,\.card-badge\) \{ animation-duration:1ms;animation-delay:0ms !important; \}$/m);
 });
 
 test("on the wall: while a tile's new piece fades in, the old one is leaving, at the same moment; done, nothing is left leaving", async () => {

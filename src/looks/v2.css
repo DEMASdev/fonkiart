@@ -70,9 +70,9 @@ html[data-look="v2"] .v2-tile-img img { max-width:100%;max-height:100%;object-fi
 html[data-look="v2"] .v2-tile:hover .v2-tile-img { transform:translateY(-3px);box-shadow:0 10px 30px rgba(28,26,24,.08); }
 html[data-look="v2"] .v2-tile-label { font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--ink); }
 html[data-look="v2"] .v2-tile-desc { font-size:16px;color:var(--muted); }
-/* A phone has no hover: a tap must not leave a box lifted; and Reduce Motion lifts nothing. */
+/* A phone has no hover: a tap must not leave a box lifted; with Animations off (the footer's switch) it lifts at once, without gliding. */
 @media (hover:none) { html[data-look="v2"] :is(.v2-card:hover .v2-card-img, .v2-tile:hover .v2-tile-img) { transform:none;box-shadow:none; } }
-@media (prefers-reduced-motion:reduce) { html[data-look="v2"] :is(.v2-card-img, .v2-tile-img) { transition:none; } }
+html[data-look="v2"][data-motion="off"] :is(.v2-card-img, .v2-tile-img) { transition:none; }
 
 /* The shop on a computer: the cards on a fine grey line with more air. The phone keeps today's front room and tiles. */
 @media (min-width:901px) {

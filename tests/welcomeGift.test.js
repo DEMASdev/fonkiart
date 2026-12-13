@@ -239,7 +239,7 @@ test("the tab's place: the left end of the top ribbon, on every screen, so it is
   assert.ok(phone.includes(".gift-tab-chip"), "control: the phone's rules were read");
   assert.doesNotMatch(phone, /position|top:|left:/, "a phone: the same place");
   assert.match(index, /\.marquee-social \{\s*display:flex;[^}]*position:absolute;top:0;right:0;/, "the phone's social icons hold the ribbon's right end");
-  assert.match(css, /@media \(prefers-reduced-motion:reduce\) \{ \.gift-tab \{ animation:none; \} \.gift-tab-chip \{ transition:none; \} \}/);
+  assert.match(css, /^html\[data-motion="off"\] \.gift-tab \{ animation:none; \} html\[data-motion="off"\] \.gift-tab-chip \{ transition:none; \}$/m, "Animations off: still");
 });
 
 // ── the codes: one per person ──────────────────────────────────

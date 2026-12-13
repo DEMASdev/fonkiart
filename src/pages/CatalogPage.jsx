@@ -6,6 +6,7 @@ import ShopButton from "../components/ShopButton";
 import Pic from "../components/Pic";
 import { Stars } from "../components/Shine";
 import { keyPress } from "../lib/a11y";
+import { motionOn } from "../lib/motion";
 import EmptyShelf from "../components/EmptyShelf";
 import { sellPrice, saleOf } from "../lib/salePrice";
 import { byCollection, collectionWalls } from "../lib/byCollection";
@@ -27,7 +28,6 @@ const COLLECTION_EMPTY = { title: "New work for this collection is on its way.",
 // There, and only there, the "All" view with no search is the front room (src/components/FrontRoom.jsx).
 const PHONE = "(max-width:900px)";
 const phoneNow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
-const calmNow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function usePhone() {
   const [phone, setPhone] = useState(phoneNow);
   useEffect(() => {
@@ -165,7 +165,7 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
   const enter = (c) => { choose(c); setEntered((n) => n + 1); };
   useEffect(() => {
     if (!entered) return;
-    const smooth = calmNow() ? "auto" : "smooth";
+    const smooth = motionOn() ? "smooth" : "auto"; // Animations off (the footer's switch): it jumps, never glides
     const bar = shopTop.current?.querySelector?.(".cats"), tab = bar?.querySelector?.(".cat-tab.active");
     if (bar && tab) bar.scrollTo?.({ left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2, behavior: smooth });
     if (typeof window !== "undefined") window.scrollTo?.({ top: 0, behavior: smooth });

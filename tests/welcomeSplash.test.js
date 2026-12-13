@@ -4,12 +4,12 @@
 // src/welcome.css its look, and the seasons' engine (src/lib/seasonSky.js, celebrate) the balloons and stars.
 // What is held here: the name rules (whole name, first name only, none, all lowercase); never an email, whole or in
 // part; once a visit, each person; never the Admin; never during a payment or under a window, waiting for it instead;
-// Reduce Motion: the line alone; a tap opens their own room; ink words on the pink strip at 4.5:1 or better, 16px or
+// Animations off (the footer's switch): the line alone, whatever the device's Reduce Motion says; a tap opens their own room; ink words on the pink strip at 4.5:1 or better, 16px or
 // more; the balloons pink and gold only, all gone inside the 4 seconds. Each "never" has its control beside it, so a
 // test that cannot see is not mistaken for one that passes.
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { React, component, draw, read, load, settle, quiet } from "./parts/screen.js";
+import { React, component, draw, read, load, settle, quiet, motion } from "./parts/screen.js";
 
 const FAKE_OWNER = "owner@example.test"; // a stand-in for the shop's own address: the real one is never written here
 const MARIA = { id: "u-1001", email: "maria.lopez@example.test", created_at: "2025-01-05T10:00:00Z", user_metadata: { name: "Maria Lopez", role: "buyer" } };
@@ -73,8 +73,10 @@ test("when: never on the cart, its checkout or a payment page, under the cart dr
 });
 
 // ── the line in the strip ───────────────────────────────────────
-async function splash({ admin = false, calm = false, dom = null } = {}) {
+// off: the footer's Animations switch turned off · device: the device asks for Reduce Motion (it no longer counts).
+async function splash({ admin = false, off = false, device = false, dom = null } = {}) {
   const real = await welcome();
+  const sw = await motion();
   const kept = new Map(), said = [];
   const given = {
     react: React,
@@ -84,13 +86,14 @@ async function splash({ admin = false, calm = false, dom = null } = {}) {
     "../lib/welcome": real,
   };
   const was = { matchMedia: globalThis.matchMedia, document: globalThis.document, MutationObserver: globalThis.MutationObserver };
-  globalThis.matchMedia = (q) => ({ matches: calm && /reduce/.test(q), addEventListener() {}, removeEventListener() {} });
+  globalThis.matchMedia = (q) => ({ matches: device && /reduce/.test(q), addEventListener() {}, removeEventListener() {} });
+  sw.setMotion(!off);
   let watcher = null;
   if (dom) {
     globalThis.document = { body: {}, get hidden() { return !!dom.hidden; }, querySelector: (sel) => (dom.open && sel.includes("#art-window-title") ? {} : null), addEventListener() {}, removeEventListener() {} };
     globalThis.MutationObserver = class { constructor(fn) { watcher = fn; } observe() {} disconnect() {} };
   }
-  const restore = () => { for (const [k, v] of Object.entries(was)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } };
+  const restore = () => { sw.setMotion(true); for (const [k, v] of Object.entries(was)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } };
   const Splash = await component("src/components/WelcomeSplash.jsx", given);
   return { Splash, kept, said, real, restore, poke: () => watcher?.() };
 }
@@ -198,15 +201,15 @@ test("an account just made: 'Welcome, Maria Lopez'", async () => {
   });
 });
 
-test("Reduce Motion: the line alone for its 4 seconds, no balloons, no stars; control: balloons without it", async () => {
+test("Animations off: the line alone for its 4 seconds, no balloons, no stars; control: on, the balloons, even where the device asks for Reduce Motion", async () => {
   await withClock(async () => {
-    for (const calm of [true, false]) {
-      const { Splash, real, restore } = await splash({ calm });
+    for (const [off, device] of [[true, false], [false, true], [false, false]]) {
+      const { Splash, real, restore } = await splash({ off, device });
       try {
         const s = draw(Splash, { user: MARIA, page: "home" });
         mock.timers.tick(real.SETTLE_MS);
         assert.equal(s.text(), "Welcome back, Maria Lopez");
-        assert.equal(!!canvasOf(s), !calm, calm ? "less motion: no canvas at all" : "control: the balloons and stars");
+        assert.equal(!!canvasOf(s), !off, off ? "Animations off: no canvas at all" : device ? "on: the balloons and stars, Reduce Motion or not (Andy, 12-10)" : "control: the balloons and stars");
         mock.timers.tick(real.WELCOME_MS - 1);
         assert.ok(lineOf(s), "still there at 3.999 s");
         mock.timers.tick(1);
@@ -214,7 +217,11 @@ test("Reduce Motion: the line alone for its 4 seconds, no balloons, no stars; co
         s.close();
       } finally { restore(); }
     }
-    assert.doesNotMatch(read("src/welcome.css").replace(/\/\*[\s\S]*?\*\//g, "").match(/@media \(prefers-reduced-motion:reduce\) \{([\s\S]*)\}\s*$/)?.[1] || "x", /animation:(?!none)/, "less motion: the line does not move in");
+    const css = read("src/welcome.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const offRules = [...css.matchAll(/(?:^|\})\s*(html\[data-motion="off"\][^{]*)\{([^}]*)\}/g)];
+    assert.ok(offRules.some(([, sel]) => sel.includes(".welcome-line")), "control: the switch's rules are read");
+    for (const [, sel, body] of offRules) assert.doesNotMatch(body, /animation:(?!none)/, `Animations off: the line does not move in (${sel.trim()})`);
+    assert.doesNotMatch(css, /prefers-reduced-motion/, "the device's Reduce Motion is not asked");
   });
 });
 

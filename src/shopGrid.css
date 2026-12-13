@@ -60,9 +60,8 @@
 .front-see-all-words { padding-bottom:3px;border-bottom:1px solid #b8923f; }
 .front-see-all:focus-visible { outline:2px solid var(--ink);outline-offset:2px; }
 
-/* Less motion, asked for: the wall never turns by itself (FrontRoom.jsx); a dot or a swipe changes the set at once. */
-@media (prefers-reduced-motion:reduce) {
-  .front-tile.is-entering { animation-duration:1ms;animation-delay:0ms !important; }
-  .front-tile:is(.is-entering,.is-leaving) :is(.front-tile-title,.front-tile-price,.card-badge) { animation-duration:1ms;animation-delay:0ms !important; }
-  .front-dot::before { transition:none; }
-}
+/* Animations off (the footer's switch, src/lib/motion.js): the wall never turns by itself (FrontRoom.jsx); a dot or a
+   swipe changes the set at once. */
+html[data-motion="off"] .front-tile.is-entering { animation-duration:1ms;animation-delay:0ms !important; }
+html[data-motion="off"] .front-tile:is(.is-entering,.is-leaving) :is(.front-tile-title,.front-tile-price,.card-badge) { animation-duration:1ms;animation-delay:0ms !important; }
+html[data-motion="off"] .front-dot::before { transition:none; }

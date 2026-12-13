@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Pic from "./Pic";
 import { Stars } from "./Shine";
 import { keyPress } from "../lib/a11y";
+import { useMotion } from "../lib/motion";
 import { saleOf } from "../lib/salePrice";
 import { coverFor, knownCovers, loadCovers } from "../lib/collectionCovers";
 import { FOUR, PAUSE_MS, STAGGER_MS, TURN_MS, frontWall, setAt, step, swipeOf, tabOf, worksLine } from "../lib/frontWall";
@@ -14,8 +15,8 @@ import { FOUR, PAUSE_MS, STAGGER_MS, TURN_MS, frontWall, setAt, step, swipeOf, t
 // src/shopGrid.css. A computer and a search keep the shop's full cards (CatalogPage.jsx).
 //
 // Light on a phone: a wall turns only while it is on the screen, the page is in front and nobody is touching it or
-// moving through it with the keyboard; one timer per wall, nothing at all for a phone that asks for less motion
-// (there the dots and a swipe still move it). Each tile's next picture is loaded, unseen, a whole turn ahead, so it
+// moving through it with the keyboard; one timer per wall, nothing at all with Animations off (the footer's switch,
+// src/lib/motion.js: there the dots and a swipe still move it). Each tile's next picture is loaded, unseen, a whole turn ahead, so it
 // fades in over the one before: never a blank tile, never a jump. Its words never overlap: the old title and price
 // fade out over the first half of the cross-fade, the new ones in over the second (src/shopGrid.css).
 //
@@ -25,7 +26,6 @@ import { FOUR, PAUSE_MS, STAGGER_MS, TURN_MS, frontWall, setAt, step, swipeOf, t
 // Inside one collection on a phone (FrontShelf, below), its pieces hang as the same tiles, two across, every one of
 // them in view and nothing turning (the owner, 2026-12-10: "B · walls of four"); the shop's pager keeps its twelve.
 
-const calmNow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hiddenNow = () => typeof document !== "undefined" && !!document.hidden;
 const money = (n) => `$${Number(n).toLocaleString()}`;
 // What a tile says to a screen reader: "View <title>, <price>"; a sold piece names no price: "View <title>, sold"
@@ -48,7 +48,7 @@ export default function FrontRoom({ walls, categories, items, mine, onOpen, onEn
     loadCovers().then((c) => { if (on) setCovers(c); });
     return () => { on = false; };
   }, [covers]);
-  const [calm] = useState(calmNow);
+  const calm = !useMotion();
   const [hidden, setHidden] = useState(hiddenNow);
   useEffect(() => {
     if (typeof document === "undefined") return undefined;

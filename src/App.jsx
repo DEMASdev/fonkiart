@@ -77,6 +77,7 @@ import BuyerDashboard from "./pages/BuyerDashboard";
 import AdminPage from "./admin/AdminPage";
 import { sellPrice } from "./lib/salePrice";
 import { knownPins, loadPins } from "./lib/collectionPins";
+import { useMotion } from "./lib/motion";
 
 // Pages that only exist while their link (?thread= / ?invoice= / ?unsubscribe=) is in the address bar,
 // and the way back from a card payment on Stripe (?cart=FA-...&card=...), which is read once on arrival.
@@ -91,6 +92,8 @@ const BY_SIGN_IN_LINK = isSignInLink(window.location.hash);
 export default function App() {
   // The look this page is in (src/looks/looks.js): its own header and Home, or null for V1, the shop's own.
   const look = lookLoaded();
+  // The footer's Animations switch (src/lib/motion.js): off, the Home window hangs three still pieces.
+  const motion = useMotion();
   const [invoiceToken] = useState(() => new URLSearchParams(window.location.search).get("invoice"));
   const [invoiceShopView] = useState(() => readInvoiceParams(window.location.search).shopView);
   const [threadToken]  = useState(() => new URLSearchParams(window.location.search).get("thread"));
@@ -560,7 +563,7 @@ export default function App() {
         <MarqueeStrip settings={data.settings} setPage={goToPage} onCart={() => openCart(false)} />
 
         <main id="main" ref={main} tabIndex={-1}>
-        {page === "home"     && (look?.Home ? <look.Home setPage={goToPage} data={mergedData} onView={setDeepModal} /> : <HomePage setPage={goToPage} data={mergedData} onView={setDeepModal} />)}
+        {page === "home"     && (look?.Home ? <look.Home setPage={goToPage} data={mergedData} onView={setDeepModal} /> : <HomePage setPage={goToPage} data={mergedData} onView={setDeepModal} motion={motion} />)}
         {page === "catalog"  && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory={pendingCategory} key={pendingCategory || "all"} pageName="catalog" onContact={() => goToPage("contact")} />}
         {page === "artprints" && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory="Art Prints" key="artprints" pageName="artprints" onContact={() => goToPage("contact")} />}
         {page === "collections" && <CollectionsPage data={mergedData} setPage={goToPage} goToCategory={goToCategory} />}

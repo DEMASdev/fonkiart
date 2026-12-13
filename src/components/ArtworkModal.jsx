@@ -6,6 +6,7 @@ import KlarnaLine from "./KlarnaLine";
 import { priceCents } from "../lib/klarnaLine";
 import { Stars } from "./Shine";
 import { useDialog, keyPress } from "../lib/a11y";
+import { motionOn } from "../lib/motion";
 import { sellPrice, saleOf } from "../lib/salePrice";
 
 // A piece with several pictures swipes through them (Andy, 2026-12-09: "In phone version should be a
@@ -14,10 +15,10 @@ import { sellPrice, saleOf } from "../lib/salePrice";
 // does the moving (index.css, "a piece's pictures, to swipe"; the checkout's wall of several pieces
 // swipes the same way). The thumbnails, the ← → keys and a computer's side-scroll move the same row.
 // A tap opens the picture in view larger; a swipe never does. One picture: the window as it always was.
-const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 // The picture the row has in view, from how far it is scrolled; and the row moved to picture i.
 const inView = (row, count) => Math.max(0, Math.min(count - 1, Math.round(row.scrollLeft / (row.clientWidth || 1))));
-const slide = (row, i) => row?.scrollTo?.({ left: i * row.clientWidth, behavior: calm() ? "auto" : "smooth" });
+// Animations off (the footer's switch, src/lib/motion.js): it moves at once, never glides.
+const slide = (row, i) => row?.scrollTo?.({ left: i * row.clientWidth, behavior: motionOn() ? "smooth" : "auto" });
 // The piece's medium and size on one line, as a gallery's wall label sets them (the owner, 2026-12-09, of the window on
 // his phone: "organize it nicely in the phone tidy up more elegant professional put together less scrolling"):
 // "Acrylic · 6 × 6". The size as typed, only its "x" between two numbers set as a times sign; no unit is added.

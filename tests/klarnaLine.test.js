@@ -118,6 +118,7 @@ const ArtworkModal = await load("components/ArtworkModal.jsx", {
   "./KlarnaLine": { default: KlarnaLineStandIn }, "../lib/klarnaLine": klarna ?? {},
   // The keyboard's part (src/lib/a11y.js; tests/a11y.test.js runs it): nothing here is about it.
   "../lib/a11y": { useDialog: () => ({ current: null }), keyPress: () => ({}) },
+  "../lib/motion": { motionOn: () => true }, // the footer's Animations switch: tests/motionSwitch.test.js
 });
 const piece = (over = {}) => ({ id: "t1", title: "Test Tide", category: "Ocean", description: "A test piece.", medium: "Acrylic on canvas", dimensions: "24 × 36 in", image: "https://img.example.test/t.jpg", images: [], price: 1200, salePrice: null, ...over });
 // The piece's page as drawn: the row of things in its info panel, where the price is in that row,

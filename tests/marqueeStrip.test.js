@@ -187,6 +187,7 @@ test("12-09: a tap lands: no selecting a word or system callout, the strip's ful
   assert.match(link, /cursor:pointer;/);
   assert.doesNotMatch(link, /font-size|letter-spacing|text-transform|(?:^|;)\s*color:|padding/, "the words keep .marquee-item's look");
   assert.match(rule(".marquee-link:focus-visible"), /outline:2px solid #fff;outline-offset:-4px;box-shadow:inset 0 0 0 2px var\(--ink\);/);
-  assert.match(css, /@media \(prefers-reduced-motion:reduce\) \{ \.marquee-track \{ animation-play-state:paused; \} \}/, "Reduce Motion: the strip holds still");
-  assert.ok(css.indexOf("@media (prefers-reduced-motion:reduce) { .marquee-track") > css.indexOf("\n.marquee-track {"), "after the rule it overrides");
+  assert.match(css, /^html\[data-motion="off"\] \.marquee-track \{ animation-play-state:paused; \}$/m, "Animations off (the footer's switch): the strip holds still");
+  assert.ok(css.indexOf('html[data-motion="off"] .marquee-track') > css.indexOf("\n.marquee-track {"), "after the rule it overrides");
+  assert.doesNotMatch(css, /prefers-reduced-motion[^{]*\{[^@]*\.marquee-track/, "the device's Reduce Motion no longer stops it (Andy, 12-10)");
 });

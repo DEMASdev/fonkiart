@@ -176,7 +176,7 @@ test("larger, several pictures: one finger sideways goes to the next, the pictur
   d.close();
 });
 
-test("the CSS: the row is the browser's own scroll-snap, one page at a time, edge to edge; the pictures whole, the thumbnails below them; the slide-in holds still for less motion", () => {
+test("the CSS: the row is the browser's own scroll-snap, one page at a time, edge to edge; the pictures whole, the thumbnails below them; the slide-in holds still with Animations off", () => {
   const css = read("src/index.css").replace(/\/\*[\s\S]*?\*\//g, "");
   const rule = (sel) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, s]) => s.split(",").map((x) => x.trim()).includes(sel)).map(([, , b]) => b);
   const [row] = rule(".modal-row"), [slide] = rule(".modal-slide");
@@ -184,7 +184,7 @@ test("the CSS: the row is the browser's own scroll-snap, one page at a time, edg
   for (const want of [/overflow-x:auto/, /scroll-snap-type:x mandatory/, /overscroll-behavior-x:contain/, /scrollbar-width:none/, /width:calc\(100% \+ 48px\);margin:0 -24px/]) assert.match(row, want);
   for (const want of [/flex:0 0 100%/, /scroll-snap-align:center/, /scroll-snap-stop:always/, /align-items:center;justify-content:center/]) assert.match(slide, want);
   assert.ok(rule(".modal-img").every((b) => !/object-fit:\s*cover/.test(b)) && rule(".modal-img").some((b) => /object-fit:contain/.test(b)), "each picture whole");
-  assert.match(css, /@media \(prefers-reduced-motion:reduce\) \{ \.modal-zoom-img\.is-from-right, \.modal-zoom-img\.is-from-left \{ animation:none; \} \}/);
+  assert.match(css, /^html\[data-motion="off"\] \.modal-zoom-img\.is-from-right, html\[data-motion="off"\] \.modal-zoom-img\.is-from-left \{ animation:none; \}$/m, "Animations off: it is simply there");
   assert.match(rule(".modal-zoom-count")[0] || "", /font-size:16px/);
   assert.match(rule(".modal-gallery-wrap.is-many")[0] || "", /padding-bottom:88px/, "the thumbnails' tray (64px tall) below the art, not over it");
   assert.match(rule(".modal-thumbs")[0] || "", /position:absolute;bottom:0;[^}]*padding:6px 10px/, "the tray: 52px thumbnails + 6px above and below");

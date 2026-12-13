@@ -36,5 +36,6 @@ html[data-look="v3"] .gift-tab { height:calc(var(--marquee) - 1px); } /* the rib
   .gift-tab-chip { gap:6px;padding:0 12px 0 10px;letter-spacing:.08em; }
 }
 
-@media (prefers-reduced-motion:reduce) { .gift-tab { animation:none; } .gift-tab-chip { transition:none; } }
+/* Animations off (the footer's switch, src/lib/motion.js): the tab and its chip hold still. */
+html[data-motion="off"] .gift-tab { animation:none; } html[data-motion="off"] .gift-tab-chip { transition:none; }
 @media print { .gift-tab { display:none; } }

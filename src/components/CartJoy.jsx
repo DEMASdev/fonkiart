@@ -5,7 +5,7 @@ import Shine, { Star } from "./Shine";
 // The moment a piece goes in the cart: it comes up in its shining frame, stars burst out of it, and it
 // flies into the cart at the top of the shop. Two seconds, over everything, and it takes no taps, so it
 // is never in the way: the piece's button under it already says "Checkout". A screen reader hears the
-// words. For someone who asked for less motion it only appears and fades (index.css).
+// words. With Animations off (the footer's switch, src/lib/motion.js) it only appears and fades (index.css).
 export const JOY_MS = 2000;
 const BURST = Array.from({ length: 24 }, (_, n) => {
   const turn = (n / 24) * 2 * Math.PI, far = [1, .82, 1.14][n % 3];

@@ -110,9 +110,9 @@ html[data-look="v3"] .v3-card:hover .v3-card-img { border-color:var(--gold); }
 html[data-look="v3"] .v3-card-title { margin-top:8px;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);line-height:1.5;overflow-wrap:anywhere; }
 html[data-look="v3"] .v3-card-price { font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;letter-spacing:.02em;font-variant-numeric:lining-nums;color:#8a6a20; }
 html[data-look="v3"] .v3-card-price.is-ask { font-family:'DM Sans',sans-serif;font-size:16px;font-weight:400;letter-spacing:.06em; }
-/* A phone has no hover: a tap must not leave a frame lifted; and Reduce Motion lifts nothing. */
+/* A phone has no hover: a tap must not leave a frame lifted; with Animations off (the footer's switch) it lifts at once, without gliding. */
 @media (hover:none) { html[data-look="v3"] .v3-frame:hover { transform:none;box-shadow:none; } }
-@media (prefers-reduced-motion:reduce) { html[data-look="v3"] :is(.v3-frame, .v3-card-img) { transition:none; } }
+html[data-look="v3"][data-motion="off"] :is(.v3-frame, .v3-card-img) { transition:none; }
 
 /* The Collectors Club: her pale sign-up box, in our pink, inside a double gold line */
 html[data-look="v3"] .collectors-section { width:calc(100% - 32px);max-width:1040px;margin:72px auto 0;background:var(--v3-soft);border:1px solid var(--gold);

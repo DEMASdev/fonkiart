@@ -265,6 +265,6 @@ test("a click or a tap on a piece opens its window; with the keyboard too; the w
   const plain = draw(await home(), { data: art(FOR_SALE), setPage() {} });
   assert.ok(plain.find((n) => n.type === "img").every((n) => n.props.role === undefined && !n.props.onClick), "no window to open: the pictures are pictures, as before");
   plain.close();
-  assert.match(read("src/App.jsx"), /<HomePage setPage=\{goToPage\} data=\{mergedData\} onView=\{setDeepModal\} \/>/, "the shop gives Home its own piece window");
+  assert.match(read("src/App.jsx"), /<HomePage setPage=\{goToPage\} data=\{mergedData\} onView=\{setDeepModal\} motion=\{motion\} \/>/, "the shop gives Home its own piece window");
   assert.match(read("src/index.css"), /\.hero-panel img\[role="button"\] \{ cursor:pointer; \}/);
 });

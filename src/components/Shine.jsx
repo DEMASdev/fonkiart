@@ -4,7 +4,7 @@
 // elegant"). A frame of gold that turns pink and lilac as the light moves along it, a gleam that passes
 // over the glass, and little stars that twinkle on the frame. The art itself is never cut, covered or
 // coloured: the frame hugs it, whatever its shape. index.css ("The buyer's own art, shining") draws it;
-// it all holds still for someone whose phone or computer asks for less motion.
+// it all holds still with Animations off (the footer's switch, src/lib/motion.js).
 // The same frame in the buyer's emails: api/_lib/emails.js.
 const STAR = "M12 0c.8 7.2 4 10.9 12 12-8 1.1-11.2 4.8-12 12-.8-7.2-4-10.9-12-12 8-1.1 11.2-4.8 12-12Z";
 

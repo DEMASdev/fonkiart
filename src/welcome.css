@@ -22,9 +22,8 @@
 .welcome-line.is-leaving ~ .marquee-wrap .marquee-track,
 .welcome-line.is-leaving ~ .marquee-wrap .marquee-social { opacity:1; }
 @media (max-width:600px) { .welcome-line { font-size:19px;padding:0 14px; } }
-/* Less motion: the line alone, still for its 4 seconds (no balloons, no twinkle: WelcomeSplash draws none). */
-@media (prefers-reduced-motion:reduce) {
-  .welcome-line, .welcome-line.is-leaving { animation:none; }
-  .welcome-line ~ .marquee-wrap .marquee-track,
-  .welcome-line ~ .marquee-wrap .marquee-social { transition:none; }
-}
+/* Animations off (the footer's switch, src/lib/motion.js): the line alone, still for its 4 seconds (no balloons,
+   no twinkle: WelcomeSplash draws none). */
+html[data-motion="off"] .welcome-line, html[data-motion="off"] .welcome-line.is-leaving { animation:none; }
+html[data-motion="off"] .welcome-line ~ .marquee-wrap .marquee-track,
+html[data-motion="off"] .welcome-line ~ .marquee-wrap .marquee-social { transition:none; }

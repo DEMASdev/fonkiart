@@ -52,7 +52,7 @@ test("while the art is on its way: three soft resting frames in the pieces' own 
   const rule = (css.match(/^\.hero-rest \{([^}]*)\}/m) || [])[1] || "";
   assert.match(rule, /background:linear-gradient\(135deg,#eeeeee,#dddddd\)/, "the placeholder grey the window always meant to show");
   assert.match(rule, /animation:heroRest /, "a slow, soft breath while it waits");
-  assert.match(css, /@media \(prefers-reduced-motion:reduce\) \{ \.hero-rest \{ animation:none; \} \}/, "still for someone who asked for less motion");
+  assert.match(css, /^html\[data-motion="off"\] \.hero-rest \{ animation:none; \}$/m, "still with Animations off (the footer's switch)");
   p.close();
 });
 

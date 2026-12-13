@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { storeCall } from "../lib/store";
+import { motionOn } from "../lib/motion";
 import ThreadBubble from "../components/ThreadBubble";
 import Pic from "../components/Pic";
 import LoadAgain from "../components/LoadAgain";
@@ -87,8 +88,8 @@ export default function ThreadPage({ token, embedded = false, artworks = [] }) {
     const wait = firstScroll.current ? 700 : 0;
     firstScroll.current = false;
     const id = setTimeout(() => {
-      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      threadRef.current?.lastElementChild?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+      // Animations off (the footer's switch, src/lib/motion.js): it jumps to the last message, never glides.
+      threadRef.current?.lastElementChild?.scrollIntoView({ block: "center", behavior: motionOn() ? "smooth" : "auto" });
     }, wait);
     return () => clearTimeout(id);
   }, [count]);

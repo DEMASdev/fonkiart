@@ -53,7 +53,8 @@ const DAMAGE = "If your piece arrives damaged, email support@fonkiart.com with p
 
 test("the bottom of the site: Care & Delivery, between Track my order and Privacy, each doing its own thing", async () => {
   const taps = [];
-  const Footer = await component("src/components/Footer.jsx", { "../lib/payWays": payWays });
+  // The Animations switch has its own test (tests/motionSwitch.test.js): here it is simply on.
+  const Footer = await component("src/components/Footer.jsx", { "../lib/payWays": payWays, "../lib/motion": { useMotion: () => true, setMotion() {} } });
   const f = draw(Footer, { settings: {}, onTrackOrder: () => taps.push("track"), onCare: () => taps.push("care"), onPrivacy: () => taps.push("privacy") });
   const [links] = f.find((n) => n.props.className === "footer-links");
   assert.deepEqual(links.children.map((b) => [b.type, f.words(b)]), [["button", "Track my order"], ["button", NAME], ["button", "Privacy"]], "real buttons, each with a clear name");

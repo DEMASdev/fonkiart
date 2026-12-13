@@ -275,7 +275,7 @@ test("V2's header: the shop's own menu button, cart and account; the main rooms 
   assert.match(app, /<look\.Header page=\{page\} navVisible=\{mergedData\.settings\.navVisible\} go=\{goToPage\} menuButton=\{menuButton\} icons=\{topIcons\}/);
   assert.equal((app.match(/className="hamburger"/g) || []).length, 1, "one menu button in the code");
   assert.equal((app.match(/topbar-icon-btn topbar-cart/g) || []).length, 1, "one cart button in the code");
-  assert.match(app, /\{page === "home" {5}&& \(look\?\.Home \? <look\.Home setPage=\{goToPage\} data=\{mergedData\} onView=\{setDeepModal\} \/> : <HomePage setPage=\{goToPage\} data=\{mergedData\} onView=\{setDeepModal\} \/>\)\}/);
+  assert.match(app, /\{page === "home" {5}&& \(look\?\.Home \? <look\.Home setPage=\{goToPage\} data=\{mergedData\} onView=\{setDeepModal\} \/> : <HomePage setPage=\{goToPage\} data=\{mergedData\} onView=\{setDeepModal\} motion=\{motion\} \/>\)\}/);
 });
 
 // ── V3, on today's rules ────────────────────────────────────────────────────
