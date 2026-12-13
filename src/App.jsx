@@ -547,7 +547,7 @@ export default function App() {
         <MarqueeStrip settings={data.settings} setPage={goToPage} onCart={() => openCart(false)} />
 
         <main id="main" ref={main} tabIndex={-1}>
-        {page === "home"     && (look?.Home ? <look.Home setPage={goToPage} data={mergedData} onView={setDeepModal} /> : <HomePage setPage={goToPage} data={mergedData} />)}
+        {page === "home"     && (look?.Home ? <look.Home setPage={goToPage} data={mergedData} onView={setDeepModal} /> : <HomePage setPage={goToPage} data={mergedData} onView={setDeepModal} />)}
         {page === "catalog"  && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory={pendingCategory} key={pendingCategory || "all"} pageName="catalog" onContact={() => goToPage("contact")} />}
         {page === "artprints" && <CatalogPage data={mergedData} pins={pins} addToCart={addToCart} cart={cart} onCheckout={goCheckout} initialCategory="Art Prints" key="artprints" pageName="artprints" onContact={() => goToPage("contact")} />}
         {page === "collections" && <CollectionsPage data={mergedData} setPage={goToPage} goToCategory={goToCategory} />}

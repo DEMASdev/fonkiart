@@ -15,7 +15,8 @@ const NO_PICTURE = { id: 999, title: "Test No Picture", category: "Ocean", image
 const Pic = ({ src, alt }) => ({ type: "img", props: { src, alt } });
 const home = async () => component("src/pages/HomePage.jsx", {
   react: React, "../components/CollectorsSection": { default: () => null }, "../utils/hover": { mouseHover: () => ({}) },
-  "../components/Pic": { default: Pic }, "../lib/a11y": await part("src/lib/a11y.js"), "../lib/heroSlides": await load("src/lib/heroSlides.js"),
+  "../components/Pic": { default: Pic }, "../lib/a11y": await part("src/lib/a11y.js"), "../lib/img": await load("src/lib/img.js"),
+  "../lib/heroShow": await load("src/lib/heroShow.js"),
 });
 const classes = (n) => String(n.props.className || "").split(" ");
 const windowOf = (p) => { const [w] = p.find((n) => classes(n).includes("hero-right")); assert.ok(w, "the window (.hero-right) is drawn"); return w; };
@@ -55,7 +56,7 @@ test("while the art is on its way: three soft resting frames in the pieces' own 
   p.close();
 });
 
-test("the three stay the same for the whole visit: every draw, the collection read again, a piece's price changed", async (t) => {
+test("the three stay the same through every draw, the collection read again, a piece's price changed (they change only as the window turns, tests/heroShow.test.js)", async (t) => {
   const Home = await home();
   const random = t.mock.method(Math, "random", () => 0.4242);
   const p = draw(Home, { data: settingsOnly, setPage() {} });
@@ -103,8 +104,8 @@ test("pure where React needs it: the one random number is drawn in the useState 
   const page = read("src/pages/HomePage.jsx").replace(/^\s*\/\/.*$/gm, "");
   assert.equal(page.match(/Math\.random/g)?.length, 1, "one Math.random in the page's code");
   assert.match(page, /useState\(\(\) => Math\.floor\(Math\.random\(\) \* 0x100000000\)\)/, "drawn once a visit, in the initializer");
-  assert.match(page, /useMemo\(\(\) => heroSlides\(items, seed\), \[items, seed\]\)/, "chosen from the seed and the art that has arrived");
-  assert.doesNotMatch(read("src/lib/heroSlides.js").replace(/\/\/.*$/gm, ""), /Math\.random|Date\.now|new Date/, "the choosing is pure");
+  assert.match(page, /useMemo\(\(\) => heroShow\(items, seed\), \[items, seed\]\)/, "chosen from the seed and the art that has arrived");
+  for (const f of ["src/lib/heroSlides.js", "src/lib/heroShow.js"]) assert.doesNotMatch(read(f).replace(/\/\/.*$/gm, ""), /Math\.random|Date\.now|new Date/, `the choosing is pure (${f})`);
 });
 
 test("control: the window check sees the page before, where the three were chosen once from an empty list", async () => {

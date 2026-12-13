@@ -164,6 +164,21 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 .hero-panel:nth-child(1) { width:48%;height:78%;top:4%;left:2%;transform:rotate(-3deg);z-index:1; }
 .hero-panel:nth-child(2) { width:50%;height:82%;top:6%;left:26%;transform:rotate(1.5deg);z-index:3; }
 .hero-panel:nth-child(3) { width:48%;height:78%;top:4%;left:51%;transform:rotate(-2deg);z-index:2; }
+/* The window turns (Andy, 2026-12-10: "some nice elegant slides"; src/lib/heroShow.js): one frame at a time, its new
+   piece rising a little into place as the one before fades away, the way a gallery assistant turns the works. The old
+   picture stays whole until the new one has come in, so a frame is never blank. Not tied to Reduce Motion (Andy,
+   2026-12-10: "bypass the reduce motion just leave it active"); the page's one `motion` switch stops it. */
+.hero-panel img.is-coming { opacity:0; }
+.hero-panel img.is-in { animation:heroIn 1.6s cubic-bezier(.22,.61,.36,1) both; }
+.hero-panel img.hero-was { pointer-events:none; }
+.hero-panel img.is-going { animation:heroOut 1.6s ease-in-out both; }
+@keyframes heroIn { from { opacity:0;transform:translateY(14px) scale(.985); } to { opacity:1;transform:none; } }
+@keyframes heroOut { from { opacity:1;transform:none; } to { opacity:0;transform:translateY(-8px); } }
+.hero-panel img[role="button"] { cursor:pointer; }
+/* Fewer than three for sale: the ones there are, a pair side by side or one alone in the middle, never an empty frame. */
+.hero-right.is-one .hero-panel:nth-child(1) { width:56%;height:84%;top:5%;left:22%;transform:rotate(-1.5deg); }
+.hero-right.is-two .hero-panel:nth-child(1) { width:48%;height:80%;top:6%;left:3%;transform:rotate(-2.5deg); }
+.hero-right.is-two .hero-panel:nth-child(2) { width:48%;height:82%;top:4%;left:49%;transform:rotate(1.5deg); }
 /* While the art is on its way (on a first visit the shop's settings usually arrive before the collection), the
    window holds three soft frames in the pieces' own places, in the placeholder grey it always meant to show, so
    it is never an empty white box; each piece takes its frame's place as it arrives. Still for less motion. */
