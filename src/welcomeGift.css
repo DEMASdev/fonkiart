@@ -1,0 +1,40 @@
+/* "Get 15% OFF" (src/components/GiftTab.jsx): the Welcome Gift, always within reach until the email is given.
+   A gold tab pinned to the left end of the pink ribbon at the top of every page, a computer and a phone alike. The
+   ribbon is the one band always in view that holds nothing but its moving words: the tab never sits on the art, the
+   cart, the look medallion, the phone's bottom bar or a checkout. The ribbon's words slide under it and fade into
+   the pink. Ink words on the gold at 6.0:1 (on white under the pointer, 17:1), 16px and more, a fine white line
+   inside its edge like a seal. Over the ribbon; under the cart drawer, every window and the menu's veil.
+   (The phone's social icons hold the ribbon's right end, so the left end is the tab's on every screen.) */
+.gift-tab {
+  position:fixed;z-index:202;top:0;left:var(--sidebar);height:var(--marquee);
+  display:flex;align-items:center;
+  margin:0;padding:0 30px 0 10px;border:0;border-radius:0;
+  background:linear-gradient(to right, #df88b7 calc(100% - 26px), rgba(223,136,183,0));
+  cursor:pointer;-webkit-tap-highlight-color:transparent;
+  animation:giftTabIn .6s cubic-bezier(.22,.61,.36,1) both;
+}
+html[data-look="v3"] .gift-tab { height:calc(var(--marquee) - 1px); } /* the ribbon's gold line in V3 stays whole */
+.gift-tab-chip {
+  display:flex;align-items:center;gap:8px;height:30px;padding:0 15px 0 12px;
+  background:#b8923f;color:#1c1a18;border-radius:15px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.8), 0 2px 10px rgba(28,26,24,.16);
+  font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;line-height:1;white-space:nowrap;
+  transition:background .25s,box-shadow .25s;
+}
+.gift-tab-icon { flex-shrink:0;color:#1c1a18; }
+.gift-tab-pct { font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:700;letter-spacing:.02em;font-variant-numeric:lining-nums;text-transform:none; }
+.gift-tab:focus-visible { outline:none; }
+.gift-tab:focus-visible .gift-tab-chip { outline:2px solid #1c1a18;outline-offset:2px; }
+@media (hover:hover) {
+  .gift-tab:hover .gift-tab-chip { background:#fff;box-shadow:inset 0 0 0 1px #b8923f, 0 2px 12px rgba(28,26,24,.2); }
+}
+@keyframes giftTabIn { from { opacity:0;translate:-24px 0; } to { opacity:1;translate:0 0; } }
+
+/* A phone: the same tab, a little closer set, so the ribbon's words still have room before its icons. */
+@media (max-width:900px) {
+  .gift-tab { padding:0 22px 0 8px; }
+  .gift-tab-chip { gap:6px;padding:0 12px 0 10px;letter-spacing:.08em; }
+}
+
+@media (prefers-reduced-motion:reduce) { .gift-tab { animation:none; } .gift-tab-chip { transition:none; } }
+@media print { .gift-tab { display:none; } }

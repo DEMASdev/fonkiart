@@ -12,7 +12,11 @@ import { useDialog } from "../lib/a11y";
 // The code goes to the email, never onto this screen, and the words after sending are the same for
 // everyone (Andy, 2026-12-01, "fix yes of course !"; api/_lib/storeOps.js opWelcome): anyone can type
 // anyone's email.
-export default function WelcomeModal({ onClose, discount = 15, artworks = [], saving = false, onSignIn }) {
+// onDecline: "No, thank you" (Andy, 2026-12-10, "until someone clicks disregard"): the window stops opening by itself,
+// and the small "Get 15% OFF" tab stays until an email is given; the x alone only closes it for this visit.
+// onClaimed: the email was given and its code is on its way; neither the window nor the tab shows again here
+// (src/lib/welcomeGift.js).
+export default function WelcomeModal({ onClose, onDecline, onClaimed, discount = 15, artworks = [], saving = false, onSignIn }) {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -30,6 +34,7 @@ export default function WelcomeModal({ onClose, discount = 15, artworks = [], sa
     } catch(e) { console.error("Error:", e); setErr("Error: " + e.message); setLoading(false); return; } finally { going.current = false; }
     setLoading(false);
     setSubmitted(true);
+    onClaimed?.(); // given and sent: kept for good in this browser
   };
 
   // Unsold pieces first, SOLD ones to fill the rest, so the three boxes are always art (Andy, 2026-12-02:
@@ -74,6 +79,7 @@ export default function WelcomeModal({ onClose, discount = 15, artworks = [], sa
                   {loading ? "Sending…" : "Get My Coupon →"}
                 </button>
                 <p style={{ fontSize:16, color:"var(--muted)", textAlign:"center" }}>No spam. Unsubscribe anytime.{saving ? " We'll remember your cart with your email." : ""}</p>
+                <button type="button" className="welcome-decline" onClick={onDecline || onClose}>No, thank you</button>
               </>
             ) : (
               <>

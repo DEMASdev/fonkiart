@@ -30,6 +30,9 @@ import CartJoy from "./components/CartJoy";
 import SeasonalLayer from "./components/SeasonalLayer";
 import MobileBottomNav from "./components/MobileBottomNav";
 import WelcomeModal from "./components/WelcomeModal";
+import GiftTab from "./components/GiftTab";
+import { giftStatus, windowDue, invited, declined, claimed, onGift } from "./lib/welcomeGift";
+import { rememberedEmail, onRemembered } from "./lib/cartMemory";
 import CartMemory from "./components/CartMemory";
 import CartRemembered from "./components/CartRemembered";
 import AuthModal from "./components/AuthModal";
@@ -164,6 +167,15 @@ export default function App() {
     return () => document.removeEventListener("keydown", onKey);
   }, [sidebarOpen]);
   const [showWelcome, setShowWelcome] = useState(false);
+  // The Welcome Gift (src/lib/welcomeGift.js): never invited, invited, declined or claimed, kept for good in this
+  // browser. An email given in the window or the cart's 5-minute box (both send the code) is claimed, here or in
+  // another tab: from then on no window and no "Get 15% OFF" tab.
+  const [gift, setGift] = useState(() => giftStatus(rememberedEmail()));
+  useEffect(() => {
+    const look = () => setGift(giftStatus(rememberedEmail()));
+    const stopGift = onGift(look), stopEmail = onRemembered(look);
+    return () => { stopGift(); stopEmail(); };
+  }, []);
   const cartSaving = useCartSaving(); // is cart saving on (its SQL has run)? Only then does the site say a cart is saved
   const [cart, setCart] = useState(() => keptJson("fonkiart-cart", []));
   const [cartOpen, setCartOpen] = useState(false);
@@ -249,8 +261,9 @@ export default function App() {
     };
     init();
     loadArtworks();
-    if (!threadToken && !invoiceToken && !cardReturn && !unsubToken && !keepTab.get("fonkiart-welcome-seen")) {
-      setTimeout(() => setShowWelcome(true), 1500);
+    // Once a visit in each tab, until the email is given or "No, thank you" is chosen (src/lib/welcomeGift.js).
+    if (!threadToken && !invoiceToken && !cardReturn && !unsubToken && !keepTab.get("fonkiart-welcome-seen") && windowDue(giftStatus(rememberedEmail()), false)) {
+      setTimeout(() => { if (!windowDue(giftStatus(rememberedEmail()), !!keepTab.get("fonkiart-welcome-seen"))) return; setGift(invited()); setShowWelcome(true); }, 1500);
     }
   }, []);
 
@@ -529,7 +542,7 @@ export default function App() {
         </div>
         )}
 
-        {showWelcome && <WelcomeModal onClose={() => { setShowWelcome(false); keepTab.set("fonkiart-welcome-seen","1"); }} discount={mergedData.settings.couponDiscount ?? 15} artworks={mergedData.items} saving={cartSaving} onSignIn={user ? undefined : signInAs} />}
+        {showWelcome && <WelcomeModal onClose={() => { setShowWelcome(false); keepTab.set("fonkiart-welcome-seen","1"); }} onDecline={() => { setGift(declined()); setShowWelcome(false); keepTab.set("fonkiart-welcome-seen","1"); }} onClaimed={() => setGift(claimed())} discount={mergedData.settings.couponDiscount ?? 15} artworks={mergedData.items} saving={cartSaving} onSignIn={user ? undefined : signInAs} />}
         {authModal && <AuthModal user={user} onClose={() => setAuthModal(false)} artworks={mergedData.items} />}
         <CartMemory cart={cart} user={user} settings={mergedData.settings} quiet={LINK_PAGES.has(page)} saving={cartSaving} onSignIn={user ? undefined : signInAs} />
         {trackModal && <TrackOrderModal onClose={() => setTrackModal(false)} />}
@@ -575,6 +588,8 @@ export default function App() {
         <CookieBanner onPrivacy={() => goToPage("privacy")} />
         <FloatingCart cart={cart} removeFromCart={removeFromCart} cartOpen={cartOpen} setCartOpen={setCartOpen} onView={setDeepModal} onViewCart={() => openCart(false)} />
         <MobileBottomNav page={page} setPage={goToPage} cartCount={cart.length} onCart={() => setCartOpen(true)} onAccount={goAccount} />
+        {/* "Get 15% OFF" until the email is given (src/components/GiftTab.jsx): a tap opens the Welcome Gift. */}
+        <GiftTab status={gift} open={showWelcome} page={page} cartOpen={cartOpen} discount={mergedData.settings.couponDiscount ?? 15} onOpen={() => setShowWelcome(true)} />
 
         {deepModal && !deepPriceInquiry && (
           <ArtworkModal
