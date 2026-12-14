@@ -75,3 +75,36 @@ export function shipFromClient(client) {
   };
 }
 export const clientHasAddress = (client) => !!clean(client?.address);
+
+// The United States as the shop writes it: what the checkout and Admin show as the example, and what the
+// Shippo label code reads as the US (src/lib/shipLabel.js usCountry). Admin -> Orders' New Order starts a
+// new client's Country with it, so it is saved (Andy, 2026-12-14: "it doesn't have country !").
+export const US_COUNTRY = "USA";
+// The states, DC and the territories US mail serves, by code and by name.
+const US_STATES = {
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut",
+  DE: "Delaware", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa",
+  KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan",
+  MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire",
+  NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio",
+  OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota",
+  TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia",
+  WI: "Wisconsin", WY: "Wyoming", DC: "District of Columbia", PR: "Puerto Rico", VI: "Virgin Islands", GU: "Guam",
+  AS: "American Samoa", MP: "Northern Mariana Islands",
+};
+const plain = (value) => clean(value).toLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
+const US_STATE_WORDS = new Set(Object.entries(US_STATES).flatMap(([code, name]) => [code.toLowerCase(), plain(name)]));
+// "FL", "fl", "Florida", "Washington D.C." ... a US state, by code or by name.
+export const isUsState = (state) => US_STATE_WORDS.has(plain(state)) || plain(state) === "washington dc";
+
+// A shipping address with its Country filled in when it was left empty and the state is a US state
+// (the Add address pop-up, and an order saved from New Order). Anything else stays as it is.
+export function withUsCountry(fields) {
+  if (!fields || clean(fields.ship_country) || !isUsState(fields.ship_state)) return fields;
+  return { ...fields, ship_country: US_COUNTRY };
+}
+
+// The ship-to an order saved in Admin -> Orders' New Order takes from its client: the client's whole
+// address on file (or just typed, for a new client), their full name and phone. A client with no street
+// gives none, so the order's Add address pop-up still fills in from the client's record later.
+export const orderShipTo = (client) => (clientHasAddress(client) ? withUsCountry(shipFromClient(client)) : {});

@@ -2,7 +2,7 @@
 // not intuitive — rethink dig deeper — should have an orange flag saying needs address, also the
 // add button should be there and the shipped with carrier should be in a column"). The rules
 // behind that line live here, away from the screen, so tests/ordersPage.test.js can check them.
-import { SHIP_COLUMNS, hasShipAddress, shipFromClient, clientHasAddress } from "./shipAddress.js";
+import { SHIP_COLUMNS, hasShipAddress, shipFromClient, clientHasAddress, withUsCountry } from "./shipAddress.js";
 import { isPickup } from "./tracking.js";
 import { invoiceNumber } from "./invoiceNumber.js";
 
@@ -66,7 +66,8 @@ export function otherOrders(order, orders) {
 //  - the address (street, city, state, ZIP, country) as ONE block, never mixed from two places:
 //    this order's own if it has any of it; else the client's saved address (what "Use the
 //    client's saved address" copied); else their newest other order that has a street.
-// Anything not known stays empty, for the admin to fill in.
+// Anything not known stays empty, for the admin to fill in; but an empty Country with a US state reads
+// the US (Andy, 2026-12-14: "it doesn't have country !").
 // form: the seven columns, as text. from: what was filled in from elsewhere: client (the saved
 // record), and orders (the client's other orders used, newest first).
 export function shipPrefill(order, { client = null, orders = [] } = {}) {
@@ -95,7 +96,8 @@ export function shipPrefill(order, { client = null, orders = [] } = {}) {
     const o = others.find(hasShipAddress);
     if (o) { fromOrder(o); for (const column of BLOCK) form[column] = clean(o[column]); }
   }
-  return { form, from };
+  // Country empty and a US state: the US (withUsCountry), so it is not left "Needed".
+  return { form: withUsCountry(form), from };
 }
 
 // The fields still to fill in: required, and empty.

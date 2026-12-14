@@ -28,11 +28,14 @@ async function newOrderForm(tables, opts) {
   await press(t.screen, "+ Add Order");
   return t;
 }
+// The New Order boxes' grey examples read as examples ("e.g. Jane"), and Amount is typed (2026-12-14).
+const amountBox = (screen) => screen.find(n => n.type === "input" && n.props.type === "number")[0];
 const newClient = (screen) => {
   pick(screen, "__manual__");
-  screen.type(field(screen, "Jane"), "Bo");
-  screen.type(field(screen, "jane@email.com"), "bo@example.com");
+  screen.type(field(screen, "e.g. Jane"), "Bo");
+  screen.type(field(screen, "e.g. jane@email.com"), "bo@example.com");
   screen.type(field(screen, "Or type a custom item title"), "Test Piece");
+  screen.type(amountBox(screen), "350");
 };
 
 test("+ Add Order: an order that wasn't saved is said and the form stays; Save Order again saves it, and the new client once", async () => {
@@ -73,6 +76,7 @@ test("control: + Add Order for a client on the list saves once and closes", asyn
   const { db, screen } = await newOrderForm({ Orders: [], Clients: [ANA] });
   pick(screen, "ana@example.com");
   screen.type(field(screen, "Or type a custom item title"), "Test Piece");
+  screen.type(amountBox(screen), "350");
   await press(screen, "Save Order");
   assert.deepEqual(screen.alerts(), []);
   assert.deepEqual(db.rows.Orders.map(o => [o.client_email, o.item_title]), [["ana@example.com", "Test Piece"]]);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SHIP_FIELDS, shipFields } from "../lib/shipAddress";
+import { SHIP_FIELDS, shipFields, withUsCountry } from "../lib/shipAddress";
 import { neededFields, orderRef } from "../lib/orderRow";
 import ArtThumb from "./ArtThumb";
 
@@ -11,6 +11,8 @@ import ArtThumb from "./ArtThumb";
 //  - It opens filled in with everything already known (shipPrefill, src/lib/orderRow.js), says
 //    where that came from, and marks the required boxes still empty with "Needed".
 //  - The cursor starts in the first empty box.
+//  - Country left empty with a US state (code or name) fills in as the US, on leaving the State box and
+//    on Save (withUsCountry, src/lib/shipAddress.js).
 //  - Save checks it (shipFields) and hands it to onSave, which returns null once it is saved (the
 //    page then closes this) or what went wrong. Enter in a box saves too.
 //  - Cancel, Escape or a click outside close it without saving. Tab stays inside it.
@@ -49,7 +51,10 @@ export default function ShipAddressDialog({ order, art, prefill, clientName, bus
   const save = async (e) => {
     e.preventDefault();
     if (busy) return;
-    const { fields, problem } = shipFields(form);
+    // Country left empty with a US state: the US (withUsCountry), shown in its box.
+    const ready = withUsCountry(form);
+    if (ready !== form) setForm(ready);
+    const { fields, problem } = shipFields(ready);
     if (problem) {
       setErr(problem);
       box.current.querySelector(".is-needed input")?.focus();
@@ -96,7 +101,8 @@ export default function ShipAddressDialog({ order, art, prefill, clientName, bus
                   </span>
                   <input type={column === "ship_phone" ? "tel" : "text"} value={form[column]} autoComplete="off" spellCheck={false}
                     aria-required={required || undefined}
-                    onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [column]: v })); setErr(""); }} />
+                    onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [column]: v })); setErr(""); }}
+                    onBlur={column === "ship_state" ? () => setForm(withUsCountry) : undefined} />
                 </label>
               );
             })}

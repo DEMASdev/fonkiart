@@ -260,6 +260,16 @@
     {
       "file": "src/admin/OrdersTab.jsx",
       "table": "Orders",
+      "what": "...shipTo",
+      "why": "Save Order and Send Invoice: the client's address as the order's ship-to (src/lib/shipAddress.js orderShipTo): the ship_* fields",
+      "keysFrom": {
+        "file": "src/lib/shipAddress.js",
+        "anchor": "export function shipFromClient[\\s\\S]*?return"
+      }
+    },
+    {
+      "file": "src/admin/OrdersTab.jsx",
+      "table": "Orders",
       "what": "update(fields)",
       "why": "the ship-to dialog (src/admin/ShipAddressDialog.jsx): the ship_* fields",
       "keysFrom": {

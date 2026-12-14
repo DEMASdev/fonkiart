@@ -15,7 +15,7 @@ import { ShippingSoFar, ShipCostLine, ShipCostForm, CrLine, CrPanel } from "./Sh
 import { shipsCounted } from "../lib/shipCost";
 import { ORDER_STATUSES, isPaid, canMarkPaid, markPaidChoices, asksPaidMethod, statusChange, resendQuestion, paidPick, statusOptions } from "../lib/orderStatus";
 import { CARRIERS, NO_TRACKING, PICKUP_FIELDS, PICKUP_LABEL, isPickup, orderTracking, orderTrackingLink, hasTrackingSaved, carrierLabel, trackingFields, trackingSave, withNumber } from "../lib/tracking";
-import { hasShipAddress, shipLines } from "../lib/shipAddress";
+import { hasShipAddress, shipLines, orderShipTo, US_COUNTRY } from "../lib/shipAddress";
 import { needsAddress, shipShort, shipPrefill, orderRef, approvalNote, unfinishedCard, unfinishedThisWeek } from "../lib/orderRow";
 import { sellPrice } from "../lib/salePrice";
 // The id in `ask` while the "+ Add Order" form asks "Paid by:" (an order's own id otherwise).
@@ -46,7 +46,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const [clientUpdate, setClientUpdate] = useState({});
   const blank = { client_email:"", item_title:"", amount:"", status:"pending", notes:"" };
   const [form, setForm] = useState(blank);
-  const [manual, setManual] = useState({ first:"", last:"", email:"", phone:"", address:"", city:"", state:"", zip:"", country:"" });
+  const [manual, setManual] = useState({ first:"", last:"", email:"", phone:"", address:"", city:"", state:"", zip:"", country:US_COUNTRY });
   const invBlank = { client_email:"", client_name:"", item_title:"", amount:"", notes:"", due_date:"", zelle_contact:"", stripe_link:"", pay_zelle:true, pay_venmo:false, pay_cashapp:false, pay_stripe:false, newFirst:"", newLast:"", newEmail:"", newPhone:"", clientMode:"select" };
   const [inv, setInv] = useState(invBlank);
   const iv = (k,v) => setInv(x=>({...x,[k]:v}));
@@ -119,8 +119,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // The order whose "More" menu (Link, Resend, Delete) is open, or null.
   const [menuFor, setMenuFor] = useState(null);
   const menuRef = useRef(null);
-  const [invAmountHint, setInvAmountHint] = useState("350");
-  const [formAmountHint, setFormAmountHint] = useState("350");
+  const [invAmountHint, setInvAmountHint] = useState("e.g. 350");
+  const [formAmountHint, setFormAmountHint] = useState("e.g. 350");
 
   const fmtDate   = (iso) => iso ? new Date(iso).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}) : "";
 
@@ -183,6 +183,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       setInvErr("Please select a client and fill in Artwork/Item and Amount.");
       return;
     }
+    // A new client needs a First Name, as in Save Order: without one no client was saved and the order had no name.
+    if (inv.clientMode === "new" && !inv.newFirst.trim()) { setInvErr("Please fill in the new client's First Name."); return; }
     setInvSending(true); setInvSent("");
     let order = null;
     try {
@@ -194,7 +196,10 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       const token = crypto.randomUUID();
       const link = `${window.location.origin}/?invoice=${token}`;
       const methods = ["zelle","venmo","cashapp","stripe"].filter(m => inv[`pay_${m}`]).join(",");
+      // The ship-to: the address on file for a client on the list (a new client adds it on the invoice page).
+      const shipTo = orderShipTo(inv.clientMode === "new" ? null : clients.find(c=>c.email===inv.client_email));
       const { data: orderData, error: orderErr } = await supabase.from("Orders").insert([{
+        ...shipTo,
         client_email: email, client_name: name,
         item_title: inv.item_title, amount: Number(inv.amount),
         notes: inv.notes, due_date: inv.due_date || null,
@@ -247,6 +252,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       setAddErr(clientMode==="manual" ? "Please fill in the new client's First Name and Email, and Artwork / Item." : "Please pick a client and fill in Artwork / Item.");
       return;
     }
+    // The Amount, typed: the grey example in the box is not a price (an order saved without one had none).
+    if (String(form.amount ?? "").trim() === "" || !(Number(form.amount) >= 0)) { setAddErr("Please fill in the Amount (USD)."); return; }
     setAddBusy(true);
     try {
       if (clientMode==="manual") {
@@ -261,10 +268,13 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       }
       // paid_method only with Paid, once "Paid by:" was answered (statusChange); never empty.
       const { paid_method, ...rest } = form;
-      const { error } = await supabase.from("Orders").insert([{...rest, ...statusChange(form.status, paid_method), client_email:email}]);
+      // The ship-to, from the client (orderShipTo): a new client's address as typed, or the address on file with
+      // what was just filled in, so the order is not flagged "Needs address" (Andy, 2026-12-14).
+      const shipTo = orderShipTo(clientMode==="manual" ? { ...manual, name:`${manual.first} ${manual.last}`.trim() } : { ...selectedClient, ...clientUpdate });
+      const { error } = await supabase.from("Orders").insert([{...rest, ...statusChange(form.status, paid_method), ...shipTo, client_email:email}]);
       if (error) { setAddErr(`The order wasn't saved (${errText(error) || "unknown error"}). Please try again.`); return; }
       savedClient.current = "";
-      setForm(blank); setManual({first:"",last:"",email:"",phone:"",address:"",city:"",state:"",zip:"",country:""}); setSelectedClient(null); setClientUpdate({}); setAdding(false); setClientMode("select"); load();
+      setForm(blank); setManual({first:"",last:"",email:"",phone:"",address:"",city:"",state:"",zip:"",country:US_COUNTRY}); setSelectedClient(null); setClientUpdate({}); setAdding(false); setClientMode("select"); load();
       setAsk(a => a?.id === NEW_ORDER ? null : a);
     } finally { setAddBusy(false); }
   };
@@ -877,7 +887,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       {ordersRead && <ShippingSoFar orders={shop} costs={costs} state={costsState} crs={crs} crState={crState} />}
 
       {invSent && <div className="ok-msg" style={{marginBottom:12}}>{invSent}</div>}
-      {invErr && <p role="alert" style={{color:"#c0392b",fontSize:17,lineHeight:1.5,margin:"0 0 12px",overflowWrap:"anywhere"}}>⚠ {invErr}</p>}
+      {invErr && !sendingInvoice && <p role="alert" style={{color:"#c0392b",fontSize:17,lineHeight:1.5,margin:"0 0 12px",overflowWrap:"anywhere"}}>⚠ {invErr}</p>}
       {statusErr && <div className="warn-msg" role="alert" style={{marginBottom:12}}>⚠ {statusErr}</div>}
 
       {sendingInvoice && (
@@ -925,7 +935,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                   const it = catalog.find(i => String(i.id) === e.target.value);
                   if (it) {
                     iv("item_title", it.title);
-                    if (sellPrice(it) !== null) { iv("amount", String(sellPrice(it))); setInvAmountHint("350"); }
+                    if (sellPrice(it) !== null) { iv("amount", String(sellPrice(it))); setInvAmountHint("e.g. 350"); }
                     else { iv("amount", ""); setInvAmountHint("REQUEST — SET PRICE HERE"); }
                   }
                 }} style={{marginBottom:6}}>
@@ -987,6 +997,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
             </button>
             <p style={{color:"var(--muted)",margin:0}}>Nothing is charged automatically. Check your accounts for the money.</p>
           </div>
+          {/* While the form is open its message sits under Send Invoice, where the eye is (it sat above the form, out of sight). */}
+          {invErr && <p role="alert" style={{color:"#c0392b",fontSize:17,lineHeight:1.5,margin:"12px 0 0",overflowWrap:"anywhere"}}>⚠ {invErr}</p>}
         </div>
       )}
 
@@ -1016,18 +1028,18 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               {selectedClient && missingFields.length > 0 && (
                 <div style={{background:"#fff",border:"1px solid var(--border)",padding:"14px 16px",marginBottom:8}}>
                   <p style={{color:"var(--muted)",marginBottom:12}}>⚠ Some info is missing for this client. Fill in what you know:</p>
-                  {missingFields.includes("phone") && <div className="fld"><label>Phone</label><input type="tel" value={clientUpdate.phone||""} onChange={e=>cu("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>}
-                  {missingFields.includes("address") && <div className="fld"><label>Street Address</label><input value={clientUpdate.address||""} onChange={e=>cu("address",e.target.value)} placeholder="123 Main St" /></div>}
+                  {missingFields.includes("phone") && <div className="fld"><label>Phone</label><input type="tel" value={clientUpdate.phone||""} onChange={e=>cu("phone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>}
+                  {missingFields.includes("address") && <div className="fld"><label>Street Address</label><input value={clientUpdate.address||""} onChange={e=>cu("address",e.target.value)} placeholder="e.g. 123 Main St" /></div>}
                   {(missingFields.includes("city")||missingFields.includes("state")) && (
                     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                      {missingFields.includes("city") && <div className="fld"><label>City</label><input value={clientUpdate.city||""} onChange={e=>cu("city",e.target.value)} placeholder="Miami" /></div>}
-                      {missingFields.includes("state") && <div className="fld"><label>State</label><input value={clientUpdate.state||""} onChange={e=>cu("state",e.target.value)} placeholder="FL" /></div>}
+                      {missingFields.includes("city") && <div className="fld"><label>City</label><input value={clientUpdate.city||""} onChange={e=>cu("city",e.target.value)} placeholder="e.g. Miami" /></div>}
+                      {missingFields.includes("state") && <div className="fld"><label>State</label><input value={clientUpdate.state||""} onChange={e=>cu("state",e.target.value)} placeholder="e.g. FL" /></div>}
                     </div>
                   )}
                   {(missingFields.includes("zip")||missingFields.includes("country")) && (
                     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                      {missingFields.includes("zip") && <div className="fld"><label>ZIP Code</label><input value={clientUpdate.zip||""} onChange={e=>cu("zip",e.target.value)} placeholder="33101" /></div>}
-                      {missingFields.includes("country") && <div className="fld"><label>Country</label><input value={clientUpdate.country||""} onChange={e=>cu("country",e.target.value)} placeholder="USA" /></div>}
+                      {missingFields.includes("zip") && <div className="fld"><label>ZIP Code</label><input value={clientUpdate.zip||""} onChange={e=>cu("zip",e.target.value)} placeholder="e.g. 33101" /></div>}
+                      {missingFields.includes("country") && <div className="fld"><label>Country</label><input value={clientUpdate.country||""} onChange={e=>cu("country",e.target.value)} placeholder="e.g. USA" /></div>}
                     </div>
                   )}
                 </div>
@@ -1035,22 +1047,22 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               {clientMode==="manual" && (
                 <>
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                    <div className="fld"><label>First Name *</label><input value={manual.first} onChange={e=>m("first",e.target.value)} placeholder="Jane" /></div>
-                    <div className="fld"><label>Last Name</label><input value={manual.last} onChange={e=>m("last",e.target.value)} placeholder="Smith" /></div>
+                    <div className="fld"><label>First Name *</label><input value={manual.first} onChange={e=>m("first",e.target.value)} placeholder="e.g. Jane" /></div>
+                    <div className="fld"><label>Last Name</label><input value={manual.last} onChange={e=>m("last",e.target.value)} placeholder="e.g. Smith" /></div>
                   </div>
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                    <div className="fld"><label>Email *</label><input type="email" autoCapitalize="none" value={manual.email} onChange={e=>m("email",e.target.value)} placeholder="jane@email.com" /></div>
-                    <div className="fld"><label>Phone</label><input type="tel" value={manual.phone} onChange={e=>m("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>
+                    <div className="fld"><label>Email *</label><input type="email" autoCapitalize="none" value={manual.email} onChange={e=>m("email",e.target.value)} placeholder="e.g. jane@email.com" /></div>
+                    <div className="fld"><label>Phone</label><input type="tel" value={manual.phone} onChange={e=>m("phone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>
                   </div>
                   <p style={{letterSpacing:".14em",textTransform:"uppercase",color:"var(--muted)",margin:"12px 0 10px",borderBottom:"1px solid var(--border)",paddingBottom:8}}>Shipping Address</p>
-                  <div className="fld"><label>Street Address</label><input value={manual.address} onChange={e=>m("address",e.target.value)} placeholder="123 Main St" /></div>
+                  <div className="fld"><label>Street Address</label><input value={manual.address} onChange={e=>m("address",e.target.value)} placeholder="e.g. 123 Main St" /></div>
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                    <div className="fld"><label>City</label><input value={manual.city} onChange={e=>m("city",e.target.value)} placeholder="Miami" /></div>
-                    <div className="fld"><label>State</label><input value={manual.state} onChange={e=>m("state",e.target.value)} placeholder="FL" /></div>
+                    <div className="fld"><label>City</label><input value={manual.city} onChange={e=>m("city",e.target.value)} placeholder="e.g. Miami" /></div>
+                    <div className="fld"><label>State</label><input value={manual.state} onChange={e=>m("state",e.target.value)} placeholder="e.g. FL" /></div>
                   </div>
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                    <div className="fld"><label>ZIP Code</label><input value={manual.zip} onChange={e=>m("zip",e.target.value)} placeholder="33101" /></div>
-                    <div className="fld"><label>Country</label><input value={manual.country} onChange={e=>m("country",e.target.value)} placeholder="USA" /></div>
+                    <div className="fld"><label>ZIP Code</label><input value={manual.zip} onChange={e=>m("zip",e.target.value)} placeholder="e.g. 33101" /></div>
+                    <div className="fld"><label>Country</label><input value={manual.country} onChange={e=>m("country",e.target.value)} placeholder="e.g. USA" /></div>
                   </div>
                 </>
               )}
@@ -1065,7 +1077,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                   const it = catalog.find(i => String(i.id) === e.target.value);
                   if (it) {
                     f("item_title", it.title);
-                    if (sellPrice(it) !== null) { f("amount", String(sellPrice(it))); setFormAmountHint("350"); }
+                    if (sellPrice(it) !== null) { f("amount", String(sellPrice(it))); setFormAmountHint("e.g. 350"); }
                     else { f("amount", ""); setFormAmountHint("REQUEST — SET PRICE HERE"); }
                   }
                 }} style={{marginBottom:6}}>
@@ -1075,7 +1087,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                 <input value={form.item_title} onChange={e=>f("item_title",e.target.value)} placeholder="Or type a custom item title" />
               </div>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                <div className="fld"><label>Amount (USD)</label><input type="number" value={form.amount} onChange={e=>f("amount",e.target.value)} placeholder={formAmountHint} /></div>
+                <div className="fld"><label>Amount (USD) *</label><input type="number" value={form.amount} onChange={e=>f("amount",e.target.value)} placeholder={formAmountHint} /></div>
                 <div className="fld"><label>Status</label>
                   <select value={form.status} onChange={e=>pickNewOrderStatus(e.target.value)}>
                     {ORDER_STATUSES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
