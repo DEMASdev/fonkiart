@@ -11,6 +11,8 @@ import CouponAsk from "./CouponAsk";
 import CartsLeft from "./CartsLeft";
 import ShipAddressDialog from "./ShipAddressDialog";
 import ShipPanel from "./ShipPanel";
+import { ShippingSoFar, ShipCostLine, ShipCostForm } from "./ShipCost";
+import { shipsCounted } from "../lib/shipCost";
 import { ORDER_STATUSES, isPaid, canMarkPaid, markPaidChoices, asksPaidMethod, statusChange, resendQuestion, paidPick, statusOptions } from "../lib/orderStatus";
 import { CARRIERS, NO_TRACKING, PICKUP_FIELDS, PICKUP_LABEL, isPickup, orderTracking, orderTrackingLink, hasTrackingSaved, carrierLabel, trackingFields, trackingSave, withNumber } from "../lib/tracking";
 import { hasShipAddress, shipLines } from "../lib/shipAddress";
@@ -101,6 +103,13 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // "Ship this piece" (ShipPanel: USPS, UPS and FedEx labels, the prices first), open under these orders, by id.
   const [shipOpen, setShipOpen] = useState({});
   const toggleShip = (o) => setShipOpen(s => ({ ...s, [o.id]: !s[o.id] }));
+  // What each shipment really cost the shop (ShipCost.jsx, Andy 2026-12-14), Admin only: costs by order id, read for
+  // the whole list in ONE request (ship-costs); costsState "loading", "ok" or "failed"; costOpen: the orders whose
+  // "Shipping cost (USD)" form is open. costsAgain: read them again (after a label is bought).
+  const [costs, setCosts] = useState({});
+  const [costsState, setCostsState] = useState("loading");
+  const [costOpen, setCostOpen] = useState({});
+  const [costsAgain, setCostsAgain] = useState(0);
   // The order whose "More" menu (Link, Resend, Delete) is open, or null.
   const [menuFor, setMenuFor] = useState(null);
   const menuRef = useRef(null);
@@ -437,7 +446,15 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
 
   // "Shipping": the tick box while the order still has to go out (the money is in, or Shipped is
   // being answered), the tracking once it is saved, a quiet dash before the money is in.
-  const shippingCell = (o) => {
+  const shippingCell = (o) => (
+    <>
+      {shippingNow(o)}
+      {costsState === "ok" && shipsCounted(o, costs[o.id]) && (
+        <ShipCostLine cost={costs[o.id]} open={!!costOpen[o.id]} onOpen={() => setCostOpen(c => ({ ...c, [o.id]: !c[o.id] }))} />
+      )}
+    </>
+  );
+  const shippingNow = (o) => {
     const draft = track[o.id];
     const shipAsked = asking("ship", o.id) || asking("pickup", o.id);
     if (!draft && hasTrackingSaved(o)) {
@@ -674,7 +691,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     );
   };
   // The panel under an order: open only while one of its questions, forms, notes or messages is.
-  const panelOpen = (o) => ask?.id === o.id || !!shipOpen[o.id] || !!track[o.id] || !!shipNote[o.id] || !!trackNote[o.id] || !!couponNote[o.id] || (!!expanded[o.id] && !!o.notes);
+  const panelOpen = (o) => ask?.id === o.id || !!shipOpen[o.id] || !!costOpen[o.id] || !!track[o.id] || !!shipNote[o.id] || !!trackNote[o.id] || !!couponNote[o.id] || (!!expanded[o.id] && !!o.notes);
   const panel = (o) => {
     const notes = [shipNote[o.id], trackNote[o.id]].filter(Boolean);
     const sent = couponNote[o.id];
@@ -687,8 +704,15 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
         {asking("coupon", o.id) && couponAsk(o)}
         {shipOpen[o.id] && (
           <ShipPanel order={o} art={findArtwork(catalog, o.item_title)}
-            onLabel={(t) => setOrders(list => list.map(x => x.id === o.id ? { ...x, ...t } : x))}
+            onLabel={(t) => { if (t) setOrders(list => list.map(x => x.id === o.id ? { ...x, ...t } : x)); setCostsAgain(n => n + 1); }}
             onMarkShipped={() => { setShipOpen(s => ({ ...s, [o.id]: false })); shipByCarrier(o); }} />
+        )}
+        {costOpen[o.id] && (
+          <ShipCostForm order={o} cost={costs[o.id]} onClose={() => setCostOpen(c => ({ ...c, [o.id]: false }))}
+            onSaved={(cost) => {
+              setCosts(c => { const next = { ...c }; if (cost) next[o.id] = cost; else delete next[o.id]; return next; });
+              setCostOpen(c => ({ ...c, [o.id]: false }));
+            }} />
         )}
         {trackPanel(o)}
         {notes.map((note, i) => <p key={i} className={note.ok ? "track-ok" : "track-err"} role="status">{note.text}</p>)}
@@ -734,6 +758,18 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       .catch(e => { console.warn("coupon status:", e?.message || e); if (live) setCouponShop(s => s || { failed: true }); });
     return () => { live = false; };
   }, [showUnpaid, unpaidIds]);
+  // The shipping costs, for every paid order (paid, shipped, delivered): one request for the whole list, again when
+  // that list changes or a label is bought. Kept on the screen while it is read again; said when it can't be.
+  const paidIds = shop.filter(o => isPaid(o.status)).map(o => o.id).join(",");
+  useEffect(() => {
+    if (!ordersRead) return;
+    if (!paidIds) { setCosts({}); setCostsState("ok"); return; }
+    let live = true;
+    adminAction("ship-costs", { ids: paidIds.split(",") })
+      .then(r => { if (live) { setCosts(r?.costs && typeof r.costs === "object" ? r.costs : {}); setCostsState("ok"); } })
+      .catch(e => { console.warn("shipping costs:", e?.message || e); if (live) setCostsState(s => s === "ok" ? s : "failed"); });
+    return () => { live = false; };
+  }, [ordersRead, paidIds, costsAgain]);
   const statusCounts = { all:shop.length, ...Object.fromEntries(ORDER_STATUSES.map(([v]) => [v, 0])) };
   shop.forEach(o => { if (statusCounts[o.status] !== undefined) statusCounts[o.status]++; });
   // The red number on the Orders tab follows the Pending chip, at once (only once the orders were read).
@@ -812,6 +848,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
           <button className="btn-p" onClick={()=>{ setAdding(a=>!a); setSendingInvoice(false); setAddErr(""); }}>{adding?"Cancel":"+ Add Order"}</button>
         </div>
       </div>
+
+      {ordersRead && <ShippingSoFar orders={shop} costs={costs} state={costsState} />}
 
       {invSent && <div className="ok-msg" style={{marginBottom:12}}>{invSent}</div>}
       {invErr && <p role="alert" style={{color:"#c0392b",fontSize:17,lineHeight:1.5,margin:"0 0 12px",overflowWrap:"anywhere"}}>⚠ {invErr}</p>}

@@ -15,18 +15,26 @@
 // Kept in the server's private Storage, so no database change: the Ships-from address (ships-from.json), the last
 // prices seen for an order (ship-quotes/<order>.json) and its label (ship-labels/<order>.json: carrier, service,
 // tracking, the label's link, its cost, when it was bought).
+// And what each shipment really cost the shop, for Admin -> Orders' "Shipping so far" (Andy, 2026-12-14: "that cost
+// should be saved on each order ... the real shipping cost! but do not display to the client"): a label bought here
+// keeps its own cost in its label note, never typed; a piece sent any other way gets the cost Aliana types, in
+// ship-costs/<order>.json. Read and written only here, behind the admin sign-in; no buyer's response carries it.
 import { InputError } from "./errors.js";
-import { claimNote, readNote, removeNotes, writeNote } from "./systemNote.js";
+import { claimNote, listNotes, readNote, removeNotes, writeNote } from "./systemNote.js";
 import { PAID_STATUSES } from "./artworks.js";
 import { isHttpsLink } from "./adminOps.js";
 import { SHIP_CARRIERS, carrierKey, insuredFor, parcelOf, shipDefaults, shipsFromOf, usCountry } from "../../src/lib/shipLabel.js";
-import { TRACKING_NUMBER_RE } from "../../src/lib/tracking.js";
+import { PICKUP, TRACKING_NUMBER_RE } from "../../src/lib/tracking.js";
+import { LABEL_COST, costOf } from "../../src/lib/shipCost.js";
 
 export const FROM_NOTE = "ships-from.json";
 const LABELS_DIR = "ship-labels";
 const QUOTES_DIR = "ship-quotes";
+// What a shipment sent without a label bought here cost, typed in Admin (erasePerson.js deletes it with an order it deletes).
+export const COSTS_DIR = "ship-costs";
 const labelFile = (id) => `${LABELS_DIR}/${id}.json`;
 const quoteFile = (id) => `${QUOTES_DIR}/${id}.json`;
+export const costFile = (id) => `${COSTS_DIR}/${id}.json`;
 // Prices are bought within this long of being seen; after it, she asks for them again.
 const QUOTE_MS = 6 * 60 * 60 * 1000;
 // A buy that has not finished after this long ended without saying how (the server stopped): unsure.
@@ -246,4 +254,64 @@ export async function shipBuy(db, body = {}, { shippo, now = Date.now() }) {
     } else tracking = { tracking_carrier: rate.carrier, tracking_number: number, tracking_url: null };
   } else notice ||= "The label is bought. Its tracking number has a shape the order can't keep, so add it by hand with “Shipped with a carrier”.";
   return { label: labelView(label, now), tracking, notice };
+}
+
+// ── What shipping really cost: Admin -> Orders ─────────────────────────────────────────────────────────────────────
+// A label bought here: Shippo's rate amount, kept on the label when it was bought (shipBuy above). That amount is the
+// whole charge: Shippo's Rate object says its included_insurance_price "is already included in the amount", and the
+// signature is priced into the same rate (the rates are asked for with signature_confirmation on; pickRates shows
+// the signature as the difference from the same rate without it).
+const asCost = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? cents(v) : null);
+const MAX_ASKED = 5000;
+const AT_ONCE = 8;
+
+// ship-costs: body { ids: [order ids] }. ONE request for the whole list: the two folders are listed once each, and
+// only the notes of the orders asked for that are there are read. Answers { costs: { <order id>: { amount, source:
+// "label" | "hand", carrier?, service?, at } } }; an order with no cost is left out.
+export async function shipCosts(db, body = {}) {
+  if (!Array.isArray(body.ids) || body.ids.length > MAX_ASKED) throw new InputError("Which orders?");
+  const ids = [...new Set(body.ids.map(idOf))];
+  const named = (names) => new Set(names.filter((n) => n.endsWith(".json")).map((n) => n.slice(0, -5)));
+  const [labels, typed] = (await Promise.all([listNotes(db, LABELS_DIR), listNotes(db, COSTS_DIR)])).map(named);
+  const todo = ids.filter((id) => labels.has(id) || typed.has(id));
+  const costs = {};
+  for (let i = 0; i < todo.length; i += AT_ONCE) {
+    await Promise.all(todo.slice(i, i + AT_ONCE).map(async (id) => {
+      if (labels.has(id)) {
+        const label = await readNote(db, labelFile(id), { strict: true });
+        const amount = label.state === "bought" ? asCost(label.amount) : null;
+        if (amount !== null) {
+          costs[id] = { amount, source: "label", carrier: SHIP_CARRIERS[label.carrier] || null, service: words(label.service, 80) || null, at: label.boughtAt || null };
+          return;
+        }
+      }
+      if (typed.has(id)) {
+        const note = await readNote(db, costFile(id), { strict: true });
+        const amount = asCost(note.amount);
+        if (amount !== null) costs[id] = { amount, source: "hand", at: note.at || null };
+      }
+    }));
+  }
+  return { costs };
+}
+
+// ship-cost-set: body { orderId, amount }. Keeps what a paid order's shipping cost, typed in "Shipping cost (USD)"; an
+// empty amount takes it off. Refused for a pickup or hand delivery, and for an order whose label was bought here (its
+// cost is Shippo's own). Answers { cost } (null when taken off).
+export async function shipCostSet(db, body = {}, { now = Date.now() } = {}) {
+  const id = idOf(body.orderId);
+  const { amount, problem } = costOf(body.amount);
+  if (problem) throw new InputError(problem);
+  const order = await readOrder(db, id);
+  if (!PAID_STATUSES.has(order.status)) throw new InputError("A shipping cost is kept for a paid order.", 409);
+  if (order.tracking_carrier === PICKUP) throw new InputError("This one was picked up or delivered by hand, so it has no shipping cost.", 409);
+  const label = await readNote(db, labelFile(id), { strict: true });
+  if (label.state === "bought") throw new InputError(LABEL_COST, 409);
+  if (amount === null) {
+    await removeNotes(db, [costFile(id)]);
+    return { cost: null };
+  }
+  const at = new Date(now).toISOString();
+  await writeNote(db, costFile(id), { orderId: id, amount, currency: "USD", at }, "shipping cost");
+  return { cost: { amount, source: "hand", at } };
 }

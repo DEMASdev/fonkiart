@@ -22,7 +22,7 @@ import { adminSeasons, adminSeasonsSet } from "./_lib/seasons.js";
 import { adminPayWays, adminPayWaysSet } from "./_lib/payOn.js";
 import { adminLookVotes, adminLookVoteDraw } from "./_lib/lookVote.js";
 import { adminLookVoteResult, adminLookVoteResultSend } from "./_lib/lookVoteResult.js";
-import { shipStatus, shipRates, shipBuy, shipsFromRead, shipsFromSet } from "./_lib/shipping.js";
+import { shipStatus, shipRates, shipBuy, shipsFromRead, shipsFromSet, shipCosts, shipCostSet } from "./_lib/shipping.js";
 import { shippo } from "./_lib/shippo.js";
 
 export default async function handler(req, res) {
@@ -111,6 +111,10 @@ export default async function handler(req, res) {
     if (body.kind === "ship-buy") return res.status(200).json(await shipBuy(db, body, { shippo }));
     if (body.kind === "ships-from") return res.status(200).json(await shipsFromRead(db));
     if (body.kind === "ships-from-set") return res.status(200).json(await shipsFromSet(db, body));
+    // Orders -> what each shipment really cost, and "Shipping so far" (shipping.js): read for the whole list at once, and
+    // the cost of a piece sent another way, typed. Admin only: never on a buyer's page, email or feed.
+    if (body.kind === "ship-costs") return res.status(200).json(await shipCosts(db, body));
+    if (body.kind === "ship-cost-set") return res.status(200).json(await shipCostSet(db, body));
     return res.status(400).json({ error: { message: "Unknown request" } });
   } catch (e) {
     if (e instanceof InputError) return res.status(e.status).json({ error: { message: e.message } });

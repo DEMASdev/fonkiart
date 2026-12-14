@@ -13,7 +13,8 @@ import "./shipPanel.css";
 // one confirm. Everything is done on the server (api/_lib/shipping.js), which refuses an unpaid order whatever this
 // screen shows; here an unpaid order only says it ships once paid. The tracking goes onto the order; the collector
 // is emailed only through the order's own "Mark shipped" question, never by buying a label.
-// onLabel(tracking): the order's new tracking, to show in its row. onMarkShipped(): opens that question.
+// onLabel(tracking, label): the order's new tracking, to show in its row, and the label bought (its cost goes under
+// the order's shipping, ShipCost.jsx). onMarkShipped(): opens that question.
 const SIDES = [["length", "Length", "in"], ["width", "Width", "in"], ["height", "Height", "in"], ["weight", "Weight", "lb"]];
 const SIGNED_OUT = "Your Admin sign-in has ended. Sign in again in the box on the screen, then try again.";
 const UNREAD = "Shipping couldn't be read just now. Close this and open it again.";
@@ -80,7 +81,7 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
       const r = await adminAction("ship-buy", { orderId: order.id, rateId: chosen.id });
       setStatus((s) => ({ ...s, label: r.label }));
       setNotice(r.notice || "");
-      if (r.tracking) onLabel?.(r.tracking);
+      if (r.tracking || r.label?.state === "bought") onLabel?.(r.tracking || null, r.label?.state === "bought" ? r.label : null);
     } catch (e) {
       console.error("Ship buy:", e?.message || e);
       setErr(why(e, "The label couldn't be bought just now, and nothing was charged. Please try again."));

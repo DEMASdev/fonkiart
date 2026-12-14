@@ -358,6 +358,32 @@ test("a sale that can't be cleared, or a note that can't be rewritten: said, and
   assert.equal(stepOf(out, "orders").did, "2 orders deleted");
 });
 
+// A shipping cost typed in Admin -> Orders (ship-costs/<order>.json, tests/shipCost.test.js): it goes with an order
+// the erase deletes; a kept sale keeps it, as it keeps its label (ship-labels/); nobody else's is touched.
+test("a typed shipping cost: deleted with an order the erase deletes, kept with a kept sale; one that can't be deleted keeps its order", async () => {
+  const m = await erase();
+  const cost = (id) => JSON.stringify({ orderId: String(id), amount: 21.3, currency: "USD", at: ago(1) });
+  const costs = { "ship-costs/1203.json": cost(1203), "ship-costs/1201.json": cost(1201), "ship-costs/1300.json": cost(1300) };
+  const db = shop();
+  Object.assign(db.files, costs);
+  const { out } = await findAndErase(m, db);
+  assert.equal(out.complete, true, JSON.stringify(out.steps));
+  assert.equal(stepOf(out, "orders").did, "2 orders deleted");
+  assert.deepEqual(Object.keys(db.files).filter((f) => f.startsWith("ship-costs/")).sort(), ["ship-costs/1201.json", "ship-costs/1300.json"]);
+  assert.equal(db.files["ship-costs/1201.json"], costs["ship-costs/1201.json"], "the kept sale's cost, exactly as it was");
+  // Storage refuses: the order stays (so the erase can be run again), and it is said by name.
+  const stuck = shop({ fail: { "storage.remove": "Storage is down" } });
+  Object.assign(stuck.files, costs);
+  const again = await findAndErase(m, stuck);
+  assert.deepEqual([stepOf(again.out, "orders").ok, stepOf(again.out, "orders").did], [false, "Not done"]);
+  assert.match(stepOf(again.out, "orders").error, /shipping cost: .*Storage is down/);
+  assert.deepEqual(ids(stuck, "Orders"), [1201, 1202, 1203, 1204, 1300, 1301], "no order deleted while its cost stays");
+  // Control: with no cost typed, an order never touches Storage (the test above: storage down, orders still deleted).
+  const plain = shop();
+  await findAndErase(m, plain);
+  assert.equal(plain.log.some(([op, where, files]) => op === "remove" && where === "storage" && String(files).includes("ship-costs/")), false);
+});
+
 // ── 5. refusing, with nothing done ──────────────────────────────
 
 test("an order still under way stops it: nothing is erased, and Admin is told why", async () => {

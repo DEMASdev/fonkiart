@@ -1,0 +1,68 @@
+/* Admin -> Orders: "Shipping so far" and each order's shipping cost (src/admin/ShipCost.jsx). Admin only.
+   White, the shop's pink #df88b7 and gold #b8923f on the lines, ink words; gold WORDS in the deep gold #8a6a20 so they
+   read (5:1 on white). The figures in the Cormorant Garamond serif, as the order's money. Nothing under 16px, no
+   cream, sand or green. */
+.orders-tab .ship-sofar { position:relative;margin:0 0 24px;padding:22px 26px 20px;background:#fff;border:1px solid rgba(184,146,63,.45);border-radius:16px;box-shadow:0 10px 28px -22px rgba(91,74,92,.45);overflow:hidden; }
+.orders-tab .ship-sofar::before { content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#df88b7 0%,#df88b7 38%,#b8923f 100%); }
+.orders-tab .ship-sofar-head { display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin-bottom:14px; }
+.orders-tab .ship-sofar-title { margin:0;font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:500;letter-spacing:.02em;line-height:1.15;color:#1c1a18; }
+.orders-tab .ship-sofar-sub { margin:0;font-size:16px;line-height:1.5;color:#7a5f7c; }
+.orders-tab .ship-sofar-figs { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding:6px 0 2px;border-top:1px solid rgba(184,146,63,.35); }
+.orders-tab .ship-sofar-fig { display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 18px 6px;border-left:1px solid rgba(184,146,63,.35); }
+.orders-tab .ship-sofar-fig:first-child { padding-left:0;border-left:0; }
+.orders-tab .ship-sofar-fig dd { order:1;margin:0;font-family:'Cormorant Garamond',serif;font-size:38px;font-weight:600;line-height:1.05;font-variant-numeric:lining-nums tabular-nums;color:#1c1a18;overflow-wrap:anywhere; }
+.orders-tab .ship-sofar-fig dt { order:2;font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:#7a5f7c; }
+.orders-tab .ship-sofar-bar { order:3;display:block;height:4px;margin-top:10px;background:#f6dcea;border-radius:999px;overflow:hidden; }
+.orders-tab .ship-sofar-bar i { display:block;height:100%;background:#df88b7;border-radius:999px; }
+.orders-tab .ship-sofar-missing, .orders-tab .ship-sofar-done, .orders-tab .ship-sofar-note, .orders-tab .ship-sofar-err { margin:12px 0 0;font-size:16px;line-height:1.5; }
+.orders-tab .ship-sofar-missing { display:flex;align-items:baseline;gap:10px;color:#1c1a18; }
+.orders-tab .ship-sofar-dot { flex:none;width:10px;height:10px;border-radius:50%;background:#df88b7;box-shadow:0 0 0 4px rgba(223,136,183,.22);transform:translateY(-1px); }
+.orders-tab .ship-sofar-done { color:#5b4a5c; }
+.orders-tab .ship-sofar-tick { margin-right:8px;color:#8a6a20;font-weight:700; }
+.orders-tab .ship-sofar-note { color:#5b4a5c; }
+.orders-tab .ship-sofar-err { color:#c0392b; }
+
+/* Under an order's shipping: its cost, the label's own, or a quiet "No shipping cost yet" and Add cost. */
+.orders-tab .o-cost { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:10px;padding-top:8px;border-top:1px dashed rgba(184,146,63,.45);font-size:16px;line-height:1.45; }
+.orders-tab .o-cost-k { font-size:16px;color:#7a5f7c; }
+.orders-tab .o-cost-v { font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;line-height:1.1;font-variant-numeric:lining-nums;color:#1c1a18; }
+.orders-tab .o-cost-src { flex-basis:100%;font-size:16px;color:#8a6a20; }
+.orders-tab .o-cost-src::before { content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#b8923f;transform:translateY(-1px); }
+.orders-tab .o-cost-none { font-size:16px;font-style:italic;color:#7a5f7c; }
+
+/* "Shipping cost (USD)" on the order's panel. */
+.orders-tab .o-cost-form { display:flex;flex-direction:column;gap:8px;width:100%;max-width:640px; }
+.orders-tab .o-cost-label { font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:#7a5f7c; }
+.orders-tab .o-cost-row { display:flex;flex-wrap:wrap;align-items:center;gap:10px; }
+.orders-tab .o-cost-box { display:inline-flex;align-items:center;min-height:46px;padding:0 14px;background:#fff;border:1px solid #b8923f;border-radius:10px; }
+.orders-tab .o-cost-box:focus-within { border-color:#df88b7;box-shadow:0 0 0 3px rgba(223,136,183,.25); }
+.orders-tab .o-cost-box em { font-style:normal;font-family:'Cormorant Garamond',serif;font-size:24px;color:#8a6a20;margin-right:6px; }
+.orders-tab .o-cost-box input { width:120px;padding:8px 0;font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:600;font-variant-numeric:lining-nums;color:#1c1a18;background:transparent;border:0;outline:none; }
+.orders-tab .o-cost-save, .orders-tab .o-cost-cancel { min-height:46px;padding:8px 22px;font-family:inherit;font-size:16px;letter-spacing:.06em;border-radius:999px;cursor:pointer;transition:background .15s,border-color .15s; }
+.orders-tab .o-cost-save { color:#1c1a18;background:#df88b7;border:1px solid #df88b7; }
+.orders-tab .o-cost-save:hover:not(:disabled) { background:#e9a9cb;border-color:#b8923f; }
+.orders-tab .o-cost-cancel { color:#1c1a18;background:#fff;border:1px solid rgba(184,146,63,.6); }
+.orders-tab .o-cost-cancel:hover:not(:disabled) { border-color:#df88b7; }
+.orders-tab .o-cost-save:disabled, .orders-tab .o-cost-cancel:disabled { opacity:.6;cursor:default; }
+.orders-tab .o-cost-save:focus-visible, .orders-tab .o-cost-cancel:focus-visible { outline:3px solid #df88b7;outline-offset:2px; }
+.orders-tab .o-cost-hint { margin:0;font-size:16px;line-height:1.5;color:#5b4a5c;max-width:60ch; }
+
+@media (max-width: 700px) {
+  .orders-tab .ship-sofar { padding:20px 16px 16px;margin-bottom:18px; }
+  .orders-tab .ship-sofar-title { font-size:26px; }
+  .orders-tab .ship-sofar-figs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .orders-tab .ship-sofar-fig { padding:12px 0 8px 14px; }
+  .orders-tab .ship-sofar-fig:nth-child(odd) { padding-left:0;border-left:0; }
+  .orders-tab .ship-sofar-fig:nth-child(n+3) { border-top:1px solid rgba(184,146,63,.35); }
+  .orders-tab .ship-sofar-fig dd { font-size:32px; }
+  .orders-tab .o-cost-row > .o-cost-box { flex:1 1 100%; }
+  .orders-tab .o-cost-box input { flex:1 1 auto;width:auto;min-width:0; }
+  .orders-tab .o-cost-save, .orders-tab .o-cost-cancel { flex:1 1 0; }
+}
+
+/* Touch screens and narrow ones: the site sets every text box to 16px (index.css, so iOS never zooms in). The
+   price stays in the larger serif, which iOS also never zooms; the selector outweighs that rule on purpose. */
+@media (pointer:coarse), (max-width:900px) {
+  .orders-tab .o-cost-box input.o-cost-input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]) { font-size:22px !important; }
+  .orders-tab .o-cost-box em { font-size:22px; }
+}

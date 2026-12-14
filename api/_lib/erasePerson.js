@@ -3,7 +3,7 @@ import { InputError } from "./errors.js";
 import { ADMIN_EMAIL, isMissingTable } from "./adminSecret.js";
 import { findAuthUser } from "./customerReset.js";
 import { lowerEmail, onlyTheirs, withEmail } from "./sameEmail.js";
-import { readNote, removeNotes, writeNote } from "./systemNote.js";
+import { listNotes, readNote, removeNotes, writeNote } from "./systemNote.js";
 // Admin's own reader of the "said no" list (Leads uses it too): who on a list asked for no more coupons.
 import { unsubscribedLeads } from "./leadsCoupon.js";
 import { EMAIL_ONLY_KINDS, emailOnlyFile } from "./emailOnly.js";
@@ -11,6 +11,8 @@ import { joinedFile } from "./newArtEmail.js";
 import { DRAW_FILE as LOOK_DRAW, forgetWinner, lookVoteNotesOf } from "./lookVote.js";
 import { invoiceNumber } from "./invoiceNumber.js";
 import { PAID_STATUSES } from "./artworks.js";
+// Where a typed shipping cost is kept for an order (Admin -> Orders): it goes with an order the erase deletes.
+import { COSTS_DIR, costFile } from "./shipping.js";
 // The same rules as Admin -> Orders, imported, never copied.
 import { cartRef, unfinishedCard } from "../../src/lib/orderRow.js";
 import { SHOP_EMAIL } from "../../src/lib/shopEmail.js";
@@ -81,6 +83,7 @@ export const NOTES = {
   "ships-from.json": "holds nobody: the shop's own Ships-from address for its shipping labels",
   "ship-quotes/": "holds no email or name: the last label prices seen for an order, by the order's number (shipping.js)",
   "ship-labels/": "holds no email or name: the label bought for an order, by the order's number: carrier, tracking number, cost and Shippo's link to the label (the label itself, kept at Shippo, shows the address it went to); kept with the sale (shipping.js)",
+  "ship-costs/": "holds no email or name: what shipping an order cost the shop, typed in Admin when it went without a label bought here, by the order's number (shipping.js); kept with the sale, deleted with an order the erase deletes",
   "look-vote/": "their Giveaway entry and vote for the shop's look (lookVote.js): their EMAIL, deleted",
   "look-vote-by/": "their confirmed vote, one marker per look: a fingerprint of the email, deleted",
   "look-vote-draw.json": "the Giveaway's draw: the winner's EMAIL, taken out (that the draw happened stays)",
@@ -321,7 +324,19 @@ export async function personErase(db, body, { now = new Date() } = {}) {
     }
     return rows.length ? `${n(done, "sale", "sales")} kept, name and contact erased` : "Nothing there";
   });
-  await step(steps, "orders", "Orders never paid", async () => deleteIds(db, "Orders", unread(g.orders).filter(o => orderFate(o, now).delete).map(o => o.id), ["order", "orders"]));
+  await step(steps, "orders", "Orders never paid", async () => {
+    const ids = unread(g.orders).filter(o => orderFate(o, now).delete).map(o => o.id);
+    // A shipping cost typed for one of them goes first, so a note that can't be deleted leaves its order to be found
+    // and erased again (only when there is one: an order with none never touches Storage).
+    if (ids.length) {
+      const typed = new Set(await listNotes(db, COSTS_DIR));
+      const files = ids.filter(id => typed.has(`${id}.json`)).map(costFile);
+      if (files.length) {
+        try { await removeNotes(db, files); } catch (e) { throw partly(`shipping cost: ${e?.message || e}`, "Not done"); }
+      }
+    }
+    return deleteIds(db, "Orders", ids, ["order", "orders"]);
+  });
   await step(steps, "requests", "Messages to the shop", async () => {
     const reqIds = unread(g.requests).map(r => r.id);
     const msgIds = unread(g.messages).map(m => m.id);

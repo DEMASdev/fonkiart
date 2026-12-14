@@ -318,18 +318,25 @@ async function admin(fn) {
     put(keepEnv);
   }
 }
-const KINDS = ["ship-status", "ship-rates", "ship-buy", "ships-from", "ships-from-set"];
+// And Orders' shipping costs (2026-12-14, tests/shipCost.test.js): the read for the list, and the one typed by hand.
+const KINDS = ["ship-status", "ship-rates", "ship-buy", "ships-from", "ships-from-set", "ship-costs", "ship-cost-set"];
 
 test("Admin's sign-in guards every shipping op: no token, 401 and nothing done; signed in with no key, 503 'Shipping is not connected yet.'", async () => {
   await admin(async ({ call, reached, secret }) => {
     for (const kind of KINDS) {
-      const res = await call({ body: { kind, orderId: 41, rateId: "rate-usps-priority-01", parcel: PARCEL, from: FROM } });
+      const res = await call({ body: { kind, orderId: 41, rateId: "rate-usps-priority-01", parcel: PARCEL, from: FROM, ids: [41], amount: "24.10" } });
       assert.deepEqual([kind, res.code, res.body], [kind, 401, { error: { message: "Admin login required" } }]);
     }
     const { issueAdminToken } = await load("api/_lib/adminToken.js");
     const res = await call({ headers: { authorization: `Bearer ${issueAdminToken(secret)}` }, body: { kind: "ship-rates", orderId: 41, parcel: PARCEL } });
     assert.deepEqual([res.code, res.body], [503, { error: { message: "Shipping is not connected yet." } }]);
     assert.ok(!reached.some((h) => /goshippo/i.test(h)), `never Shippo: ${[...new Set(reached)]}`);
+    // Control: signed in, the shipping costs are reached (no key needed: they never ask Shippo). Nothing kept yet,
+    // so none; an order that isn't there is said.
+    const costs = await call({ headers: { authorization: `Bearer ${issueAdminToken(secret)}` }, body: { kind: "ship-costs", ids: [41] } });
+    assert.deepEqual([costs.code, costs.body], [200, { costs: {} }]);
+    const typed = await call({ headers: { authorization: `Bearer ${issueAdminToken(secret)}` }, body: { kind: "ship-cost-set", orderId: 41, amount: "24.10" } });
+    assert.deepEqual([typed.code, typed.body], [404, { error: { message: "That order isn't there any more." } }]);
   });
   const code = read("api/admin.js");
   const gate = code.indexOf("Admin login required");
@@ -343,11 +350,12 @@ test("only Admin reaches shipping: the buyer's checkout gains no shipping charge
   });
   const all = [...walk("api"), ...walk("src")];
   const using = (re) => all.filter((f) => re.test(read(f))).sort();
-  assert.deepEqual(using(/from "[./]*(_lib\/)?shipping(\.js)?"/), ["api/admin.js"]);
+  // Admin's router, and Admin -> Privacy's erase (it deletes a typed shipping cost with an order it deletes).
+  assert.deepEqual(using(/from "[./]*(_lib\/)?shipping(\.js)?"/), ["api/_lib/erasePerson.js", "api/admin.js"]);
   assert.deepEqual(using(/from "[./]*(_lib\/)?shippo(\.js)?"/), ["api/admin.js"]);
   assert.deepEqual(using(/from "\.\/ShipPanel"/), ["src/admin/OrdersTab.jsx"]);
   assert.deepEqual(using(/from "\.\/ShipsFrom"/), ["src/admin/SettingsForm.jsx"]);
-  assert.deepEqual(using(/shipLabel(\.js)?"/), ["api/_lib/shipping.js", "src/admin/ShipPanel.jsx", "src/admin/ShipsFrom.jsx"]);
+  assert.deepEqual(using(/shipLabel(\.js)?"/), ["api/_lib/shipping.js", "src/admin/ShipCost.jsx", "src/admin/ShipPanel.jsx", "src/admin/ShipsFrom.jsx"]);
   const BUYER = ["src/pages/CartPage.jsx", "src/pages/InvoicePage.jsx", "src/pages/CardReturnPage.jsx", "api/_lib/cartCheckout.js", "api/_lib/stripe.js", "api/store.js", "api/_lib/storeOps.js", "api/_lib/emails.js", "api/_lib/cartEmails.js"];
   for (const f of BUYER) {
     assert.doesNotMatch(read(f), /shippo|postage|label cost|shipping (fee|cost|charge)(?! at checkout)|shipping_options|shipping_rate|ship-rates|ship-buy/i, `${f}: no shipping charge, no shipping words`);
