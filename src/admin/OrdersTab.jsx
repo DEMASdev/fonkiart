@@ -11,7 +11,7 @@ import CouponAsk from "./CouponAsk";
 import CartsLeft from "./CartsLeft";
 import ShipAddressDialog from "./ShipAddressDialog";
 import ShipPanel from "./ShipPanel";
-import { ShippingSoFar, ShipCostLine, ShipCostForm } from "./ShipCost";
+import { ShippingSoFar, ShipCostLine, ShipCostForm, CrLine, CrPanel } from "./ShipCost";
 import { shipsCounted } from "../lib/shipCost";
 import { ORDER_STATUSES, isPaid, canMarkPaid, markPaidChoices, asksPaidMethod, statusChange, resendQuestion, paidPick, statusOptions } from "../lib/orderStatus";
 import { CARRIERS, NO_TRACKING, PICKUP_FIELDS, PICKUP_LABEL, isPickup, orderTracking, orderTrackingLink, hasTrackingSaved, carrierLabel, trackingFields, trackingSave, withNumber } from "../lib/tracking";
@@ -110,6 +110,12 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const [costsState, setCostsState] = useState("loading");
   const [costOpen, setCostOpen] = useState({});
   const [costsAgain, setCostsAgain] = useState(0);
+  // "From Costa Rica" (ShipCost.jsx CrLine, Andy 2026-12-14), Admin only: by order id, read for the whole list in ONE
+  // request (ship-cr), again when an order's status or tracking changes (an order that goes out is kept with its
+  // figure then); crOpen: the orders whose box-and-quote panel is open.
+  const [crs, setCrs] = useState({});
+  const [crState, setCrState] = useState("loading");
+  const [crOpen, setCrOpen] = useState({});
   // The order whose "More" menu (Link, Resend, Delete) is open, or null.
   const [menuFor, setMenuFor] = useState(null);
   const menuRef = useRef(null);
@@ -452,6 +458,9 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       {costsState === "ok" && shipsCounted(o, costs[o.id]) && (
         <ShipCostLine cost={costs[o.id]} open={!!costOpen[o.id]} onOpen={() => setCostOpen(c => ({ ...c, [o.id]: !c[o.id] }))} />
       )}
+      {crState === "ok" && crs[o.id] && (
+        <CrLine cr={crs[o.id]} open={!!crOpen[o.id]} onOpen={() => setCrOpen(c => ({ ...c, [o.id]: !c[o.id] }))} />
+      )}
     </>
   );
   const shippingNow = (o) => {
@@ -691,7 +700,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     );
   };
   // The panel under an order: open only while one of its questions, forms, notes or messages is.
-  const panelOpen = (o) => ask?.id === o.id || !!shipOpen[o.id] || !!costOpen[o.id] || !!track[o.id] || !!shipNote[o.id] || !!trackNote[o.id] || !!couponNote[o.id] || (!!expanded[o.id] && !!o.notes);
+  const panelOpen = (o) => ask?.id === o.id || !!shipOpen[o.id] || !!costOpen[o.id] || (!!crOpen[o.id] && !!crs[o.id]) || !!track[o.id] || !!shipNote[o.id] || !!trackNote[o.id] || !!couponNote[o.id] || (!!expanded[o.id] && !!o.notes);
   const panel = (o) => {
     const notes = [shipNote[o.id], trackNote[o.id]].filter(Boolean);
     const sent = couponNote[o.id];
@@ -713,6 +722,10 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               setCosts(c => { const next = { ...c }; if (cost) next[o.id] = cost; else delete next[o.id]; return next; });
               setCostOpen(c => ({ ...c, [o.id]: false }));
             }} />
+        )}
+        {crOpen[o.id] && crs[o.id] && (
+          <CrPanel order={o} cr={crs[o.id]} onClose={() => setCrOpen(c => ({ ...c, [o.id]: false }))}
+            onSaved={(cr) => { setCrs(c => ({ ...c, [o.id]: cr })); setCrOpen(c => ({ ...c, [o.id]: false })); }} />
         )}
         {trackPanel(o)}
         {notes.map((note, i) => <p key={i} className={note.ok ? "track-ok" : "track-err"} role="status">{note.text}</p>)}
@@ -770,6 +783,18 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       .catch(e => { console.warn("shipping costs:", e?.message || e); if (live) setCostsState(s => s === "ok" ? s : "failed"); });
     return () => { live = false; };
   }, [ordersRead, paidIds, costsAgain]);
+  // "From Costa Rica", for every order that ships (all but a pickup or hand delivery): one request for the whole list,
+  // again when one's status or tracking changes, or a label is bought.
+  const crKey = shop.filter(o => !isPickup(o)).map(o => `${o.id}:${o.status}:${hasTrackingSaved(o) ? 1 : 0}`).join(",");
+  useEffect(() => {
+    if (!ordersRead) return;
+    if (!crKey) { setCrs({}); setCrState("ok"); return; }
+    let live = true;
+    adminAction("ship-cr", { ids: crKey.split(",").map(k => k.split(":")[0]) })
+      .then(r => { if (live) { setCrs(r?.cr && typeof r.cr === "object" ? r.cr : {}); setCrState("ok"); } })
+      .catch(e => { console.warn("from Costa Rica:", e?.message || e); if (live) setCrState(s => s === "ok" ? s : "failed"); });
+    return () => { live = false; };
+  }, [ordersRead, crKey, costsAgain]);
   const statusCounts = { all:shop.length, ...Object.fromEntries(ORDER_STATUSES.map(([v]) => [v, 0])) };
   shop.forEach(o => { if (statusCounts[o.status] !== undefined) statusCounts[o.status]++; });
   // The red number on the Orders tab follows the Pending chip, at once (only once the orders were read).
@@ -849,7 +874,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
         </div>
       </div>
 
-      {ordersRead && <ShippingSoFar orders={shop} costs={costs} state={costsState} />}
+      {ordersRead && <ShippingSoFar orders={shop} costs={costs} state={costsState} crs={crs} crState={crState} />}
 
       {invSent && <div className="ok-msg" style={{marginBottom:12}}>{invSent}</div>}
       {invErr && <p role="alert" style={{color:"#c0392b",fontSize:17,lineHeight:1.5,margin:"0 0 12px",overflowWrap:"anywhere"}}>⚠ {invErr}</p>}

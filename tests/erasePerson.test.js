@@ -384,6 +384,25 @@ test("a typed shipping cost: deleted with an order the erase deletes, kept with 
   assert.equal(plain.log.some(([op, where, files]) => op === "remove" && where === "storage" && String(files).includes("ship-costs/")), false);
 });
 
+test("a From Costa Rica note: deleted with an order the erase deletes, kept with a kept sale; one that can't be deleted keeps its order", async () => {
+  const m = await erase();
+  const note = (id) => JSON.stringify({ orderId: String(id), box: { key: "medium" }, estimate: { economy: 185, priority: 217.9 }, quote: { carrier: "dhl", amount: 96.4 }, keptAt: ago(1), keptWhen: "saved" });
+  const crs = { "ship-cr/1203.json": note(1203), "ship-cr/1201.json": note(1201), "ship-cr/1300.json": note(1300) };
+  const db = shop();
+  Object.assign(db.files, crs);
+  const { out } = await findAndErase(m, db);
+  assert.equal(out.complete, true, JSON.stringify(out.steps));
+  assert.equal(stepOf(out, "orders").did, "2 orders deleted");
+  assert.deepEqual(Object.keys(db.files).filter((f) => f.startsWith("ship-cr/")).sort(), ["ship-cr/1201.json", "ship-cr/1300.json"]);
+  assert.equal(db.files["ship-cr/1201.json"], crs["ship-cr/1201.json"], "the kept sale's note, exactly as it was");
+  const stuck = shop({ fail: { "storage.remove": "Storage is down" } });
+  Object.assign(stuck.files, crs);
+  const again = await findAndErase(m, stuck);
+  assert.deepEqual([stepOf(again.out, "orders").ok, stepOf(again.out, "orders").did], [false, "Not done"]);
+  assert.match(stepOf(again.out, "orders").error, /Storage is down/);
+  assert.deepEqual(ids(stuck, "Orders"), [1201, 1202, 1203, 1204, 1300, 1301], "no order deleted while its note stays");
+});
+
 // ── 5. refusing, with nothing done ──────────────────────────────
 
 test("an order still under way stops it: nothing is erased, and Admin is told why", async () => {

@@ -11,8 +11,9 @@ import { joinedFile } from "./newArtEmail.js";
 import { DRAW_FILE as LOOK_DRAW, forgetWinner, lookVoteNotesOf } from "./lookVote.js";
 import { invoiceNumber } from "./invoiceNumber.js";
 import { PAID_STATUSES } from "./artworks.js";
-// Where a typed shipping cost is kept for an order (Admin -> Orders): it goes with an order the erase deletes.
-import { COSTS_DIR, costFile } from "./shipping.js";
+// Where a typed shipping cost, and the "From Costa Rica" figure, are kept for an order (Admin -> Orders): they go with an
+// order the erase deletes.
+import { COSTS_DIR, CR_DIR, costFile, crFile } from "./shipping.js";
 // The same rules as Admin -> Orders, imported, never copied.
 import { cartRef, unfinishedCard } from "../../src/lib/orderRow.js";
 import { SHOP_EMAIL } from "../../src/lib/shopEmail.js";
@@ -84,6 +85,7 @@ export const NOTES = {
   "ship-quotes/": "holds no email or name: the last label prices seen for an order, by the order's number (shipping.js)",
   "ship-labels/": "holds no email or name: the label bought for an order, by the order's number: carrier, tracking number, cost and Shippo's link to the label (the label itself, kept at Shippo, shows the address it went to); kept with the sale (shipping.js)",
   "ship-costs/": "holds no email or name: what shipping an order cost the shop, typed in Admin when it went without a label bought here, by the order's number (shipping.js); kept with the sale, deleted with an order the erase deletes",
+  "ship-cr/": "holds no email or name: what an order would cost to send from Costa Rica (its box, FedEx's estimate, a DHL or FedEx quote typed in Admin), by the order's number (shipping.js); kept with the sale, deleted with an order the erase deletes",
   "look-vote/": "their Giveaway entry and vote for the shop's look (lookVote.js): their EMAIL, deleted",
   "look-vote-by/": "their confirmed vote, one marker per look: a fingerprint of the email, deleted",
   "look-vote-draw.json": "the Giveaway's draw: the winner's EMAIL, taken out (that the draw happened stays)",
@@ -326,11 +328,14 @@ export async function personErase(db, body, { now = new Date() } = {}) {
   });
   await step(steps, "orders", "Orders never paid", async () => {
     const ids = unread(g.orders).filter(o => orderFate(o, now).delete).map(o => o.id);
-    // A shipping cost typed for one of them goes first, so a note that can't be deleted leaves its order to be found
-    // and erased again (only when there is one: an order with none never touches Storage).
+    // A shipping cost typed for one of them, and its "From Costa Rica" note, go first, so a note that can't be deleted
+    // leaves its order to be found and erased again (only when there is one: an order with none never touches Storage).
     if (ids.length) {
-      const typed = new Set(await listNotes(db, COSTS_DIR));
-      const files = ids.filter(id => typed.has(`${id}.json`)).map(costFile);
+      const files = [];
+      for (const [dir, file] of [[COSTS_DIR, costFile], [CR_DIR, crFile]]) {
+        const there = new Set(await listNotes(db, dir));
+        files.push(...ids.filter(id => there.has(`${id}.json`)).map(file));
+      }
       if (files.length) {
         try { await removeNotes(db, files); } catch (e) { throw partly(`shipping cost: ${e?.message || e}`, "Not done"); }
       }

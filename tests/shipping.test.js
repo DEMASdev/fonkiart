@@ -319,7 +319,7 @@ async function admin(fn) {
   }
 }
 // And Orders' shipping costs (2026-12-14, tests/shipCost.test.js): the read for the list, and the one typed by hand.
-const KINDS = ["ship-status", "ship-rates", "ship-buy", "ships-from", "ships-from-set", "ship-costs", "ship-cost-set"];
+const KINDS = ["ship-status", "ship-rates", "ship-buy", "ships-from", "ships-from-set", "ship-costs", "ship-cost-set", "ship-cr", "ship-cr-set"];
 
 test("Admin's sign-in guards every shipping op: no token, 401 and nothing done; signed in with no key, 503 'Shipping is not connected yet.'", async () => {
   await admin(async ({ call, reached, secret }) => {

@@ -47,6 +47,68 @@
 .orders-tab .o-cost-save:focus-visible, .orders-tab .o-cost-cancel:focus-visible { outline:3px solid #df88b7;outline-offset:2px; }
 .orders-tab .o-cost-hint { margin:0;font-size:16px;line-height:1.5;color:#5b4a5c;max-width:60ch; }
 
+/* "From Costa Rica" (ShipCost.jsx CrLine): under the US cost, quieter, on a pink dashed rule. The figure in the serif;
+   the estimate's words in plum; a figure kept with the order carries a small gold diamond. */
+.orders-tab .o-cr { display:flex;flex-direction:column;gap:2px;margin-top:10px;padding-top:8px;border-top:1px dashed rgba(223,136,183,.6);font-size:16px;line-height:1.4; }
+.orders-tab .o-cr-k { font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:#7a5f7c; }
+.orders-tab .o-cr-main { display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px; }
+.orders-tab .o-cr-v { font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;line-height:1.15;font-variant-numeric:lining-nums;color:#1c1a18; }
+.orders-tab .o-cr-what { font-size:16px;color:#5b4a5c; }
+.orders-tab .o-cr[data-from="quote"] .o-cr-what { color:#8a6a20; }
+.orders-tab .o-cr[data-from="none"] .o-cr-what { font-style:italic;color:#7a5f7c; }
+.orders-tab .o-cr-more { font-size:16px;color:#7a5f7c; }
+.orders-tab .o-cr-foot { display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin-top:2px; }
+.orders-tab .o-cr-kept { font-size:16px;font-style:italic;color:#7a5f7c; }
+.orders-tab .o-cr-kept.is-on { font-style:normal;color:#8a6a20; }
+.orders-tab .o-cr-kept.is-on::before, .orders-tab .cr-kept.is-on .cr-kept-mark { content:"";display:inline-block;width:8px;height:8px;margin-right:8px;background:#b8923f;transform:translateY(-1px) rotate(45deg); }
+
+/* The order's "From Costa Rica" panel (CrPanel): the box, FedEx's estimate, a real quote, the rule that keeps it. */
+.orders-tab .cr-panel { display:flex;flex-direction:column;gap:18px;width:100%;max-width:1120px;padding:4px 0 2px; }
+.orders-tab .cr-cols { display:grid;grid-template-columns:minmax(0,1fr);gap:22px; }
+.orders-tab .cr-col { display:flex;flex-direction:column;gap:18px;min-width:0; }
+@media (min-width: 1000px) {
+  .orders-tab .cr-cols { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:36px; }
+  .orders-tab .cr-col-quote { padding-left:36px;border-left:1px solid rgba(223,136,183,.35); }
+}
+.orders-tab .cr-head { display:flex;flex-direction:column;gap:2px;padding-bottom:12px;border-bottom:1px solid rgba(223,136,183,.45); }
+.orders-tab .cr-title { margin:0;font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:500;line-height:1.15;color:#1c1a18; }
+.orders-tab .cr-sub { margin:0;font-size:16px;line-height:1.5;color:#7a5f7c; }
+.orders-tab .cr-block { display:flex;flex-direction:column;gap:8px; }
+.orders-tab .cr-label { margin:0;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:#7a5f7c; }
+.orders-tab .cr-box-now { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;font-size:16px; }
+.orders-tab .cr-box-name { font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;color:#1c1a18; }
+.orders-tab .cr-box-size { font-size:16px;color:#5b4a5c;font-variant-numeric:lining-nums; }
+.orders-tab .cr-box-from { font-size:16px;font-style:italic;color:#8a6a20; }
+.orders-tab .cr-boxes { display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:4px; }
+.orders-tab .cr-box { display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;padding:12px 14px;font-family:inherit;text-align:left;color:#1c1a18;background:#fff;border:1px solid rgba(184,146,63,.55);border-radius:12px;cursor:pointer;transition:border-color .15s,box-shadow .15s; }
+.orders-tab .cr-box:hover:not(:disabled) { border-color:#df88b7; }
+.orders-tab .cr-box.is-on { border-color:#df88b7;box-shadow:0 0 0 2px #df88b7 inset; }
+.orders-tab .cr-box .cr-box-name { font-size:21px; }
+.orders-tab .cr-box-est { font-size:16px;color:#8a6a20; }
+.orders-tab .cr-box:focus-visible, .orders-tab .cr-carrier:focus-visible { outline:3px solid #df88b7;outline-offset:2px; }
+.orders-tab .cr-figs { display:flex;flex-wrap:wrap;gap:6px 36px;margin:0; }
+.orders-tab .cr-fig { display:flex;flex-direction:column;gap:0; }
+.orders-tab .cr-fig dd { order:1;margin:0;font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:600;line-height:1.1;font-variant-numeric:lining-nums;color:#1c1a18; }
+.orders-tab .cr-fig dt { order:2;font-size:16px;color:#5b4a5c; }
+.orders-tab .cr-why { margin:0;font-size:16px;line-height:1.55;color:#5b4a5c;max-width:66ch; }
+.orders-tab .cr-why a { color:#7a5b14;text-decoration-color:rgba(122,91,20,.35);text-underline-offset:3px; }
+.orders-tab .cr-quote-row { display:flex;flex-wrap:wrap;align-items:center;gap:10px; }
+.orders-tab .cr-carriers { display:inline-flex;gap:8px; }
+.orders-tab .cr-carrier { min-height:46px;min-width:92px;padding:8px 18px;font-family:inherit;font-size:16px;letter-spacing:.06em;color:#1c1a18;background:#fff;border:1px solid rgba(184,146,63,.6);border-radius:999px;cursor:pointer; }
+.orders-tab .cr-carrier.is-on { background:#fbe7f1;border-color:#df88b7;box-shadow:0 0 0 1px #df88b7 inset; }
+.orders-tab .cr-hint { margin:0;font-size:16px;line-height:1.5;color:#5b4a5c;max-width:62ch; }
+.orders-tab .cr-actions { display:flex;flex-wrap:wrap;align-items:center;gap:10px; }
+.orders-tab .cr-kept { display:flex;align-items:baseline;margin:0;padding:12px 14px;background:#fdf3f8;border-radius:10px;font-size:16px;line-height:1.5;color:#5b4a5c; }
+.orders-tab .cr-kept.is-on { color:#1c1a18; }
+.orders-tab .cr-kept-mark { flex:none; }
+
+/* "Shipping so far": the same orders, priced from Costa Rica. */
+.orders-tab .ship-sofar-cr { margin-top:14px;padding-top:12px;border-top:1px dashed rgba(223,136,183,.6); }
+.orders-tab .ship-sofar-cr-line { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:0; }
+.orders-tab .ship-sofar-cr-k { font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:#7a5f7c; }
+.orders-tab .ship-sofar-cr-v { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:600;line-height:1.1;font-variant-numeric:lining-nums;color:#1c1a18; }
+.orders-tab .ship-sofar-cr-sub { margin:2px 0 0;font-size:16px;line-height:1.5;color:#5b4a5c; }
+
 @media (max-width: 700px) {
   .orders-tab .ship-sofar { padding:20px 16px 16px;margin-bottom:18px; }
   .orders-tab .ship-sofar-title { font-size:26px; }
@@ -58,6 +120,12 @@
   .orders-tab .o-cost-row > .o-cost-box { flex:1 1 100%; }
   .orders-tab .o-cost-box input { flex:1 1 auto;width:auto;min-width:0; }
   .orders-tab .o-cost-save, .orders-tab .o-cost-cancel { flex:1 1 0; }
+  .orders-tab .cr-boxes { grid-template-columns:minmax(0,1fr); }
+  .orders-tab .cr-quote-row > .o-cost-box { flex:1 1 100%; }
+  .orders-tab .cr-carriers { flex:1 1 100%; }
+  .orders-tab .cr-carrier { flex:1 1 0; }
+  .orders-tab .cr-actions .o-cost-save, .orders-tab .cr-actions .o-cost-cancel { flex:1 1 0; }
+  .orders-tab .cr-fig dd { font-size:28px; }
 }
 
 /* Touch screens and narrow ones: the site sets every text box to 16px (index.css, so iOS never zooms in). The

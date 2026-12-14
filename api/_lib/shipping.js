@@ -19,13 +19,17 @@
 // should be saved on each order ... the real shipping cost! but do not display to the client"): a label bought here
 // keeps its own cost in its label note, never typed; a piece sent any other way gets the cost Aliana types, in
 // ship-costs/<order>.json. Read and written only here, behind the admin sign-in; no buyer's response carries it.
+// And what the same order would cost to send from Costa Rica (Andy, 2026-12-14: "We do want to know the cost of shipping
+// from CR!! For admin to know only and each order to save separately ( $ this much if shipped from CR ) be it using dhl
+// or fedex"): FedEx's 2026 estimate for its box, and the real DHL or FedEx quote Aliana types, kept per order in
+// ship-cr/<order>.json once it is saved or the order goes out (the freeze: src/lib/shipCost.js). Admin only, the same.
 import { InputError } from "./errors.js";
 import { claimNote, listNotes, readNote, removeNotes, writeNote } from "./systemNote.js";
 import { PAID_STATUSES } from "./artworks.js";
 import { isHttpsLink } from "./adminOps.js";
-import { SHIP_CARRIERS, carrierKey, insuredFor, parcelOf, shipDefaults, shipsFromOf, usCountry } from "../../src/lib/shipLabel.js";
-import { PICKUP, TRACKING_NUMBER_RE } from "../../src/lib/tracking.js";
-import { LABEL_COST, costOf } from "../../src/lib/shipCost.js";
+import { PRESETS, SHIP_CARRIERS, carrierKey, insuredFor, parcelOf, shipDefaults, shipsFromOf, usCountry } from "../../src/lib/shipLabel.js";
+import { PICKUP, TRACKING_NUMBER_RE, isPickup } from "../../src/lib/tracking.js";
+import { LABEL_COST, costOf, crEstimate, crGoneOut, crQuoteOf } from "../../src/lib/shipCost.js";
 
 export const FROM_NOTE = "ships-from.json";
 const LABELS_DIR = "ship-labels";
@@ -236,6 +240,8 @@ export async function shipBuy(db, body = {}, { shippo, now = Date.now() }) {
     state: "bought", orderId: id, carrier: rate.carrier, service: rate.service, trackingNumber: number, labelUrl: t.label_url,
     amount: rate.amount, currency: "USD", insured: quote.insured ?? null, signature: !!quote.signature,
     transaction: typeof t.object_id === "string" ? t.object_id : null, rate: rateId, boughtAt: at,
+    // The box it went in, for its "From Costa Rica" estimate (the same box, priced from there).
+    parcel: parcelOf(quote.parcel).parcel ?? null,
   };
   let notice = null;
   try {
@@ -314,4 +320,154 @@ export async function shipCostSet(db, body = {}, { now = Date.now() } = {}) {
   const at = new Date(now).toISOString();
   await writeNote(db, costFile(id), { orderId: id, amount, currency: "USD", at }, "shipping cost");
   return { cost: { amount, source: "hand", at } };
+}
+
+// ── From Costa Rica: Admin -> Orders ───────────────────────────────────────────────────────────────────────────────
+// Each order's note (ship-cr/<order>.json) holds the figure KEPT with it: { orderId, box: { key, name, length, width,
+// height, weight, from: "chosen" | "label" | "piece" }, estimate (crEstimate, or null for an address FedEx prices in
+// another zone), quote: { carrier, amount, at } | null, keptAt, keptWhen: "saved" | "shipped" }. An order with no note
+// isn't kept yet: its estimate is worked out on each read, by the current price list (the rule: src/lib/shipCost.js).
+// erasePerson.js deletes the note with an order it deletes.
+export const CR_DIR = "ship-cr";
+export const crFile = (id) => `${CR_DIR}/${id}.json`;
+const CR_NOTE = "Costa Rica estimate";
+// FedEx prices the United States in zone B (crShipRates.js); Puerto Rico and the other territories are other zones.
+const OTHER_ZONE = /^(pr|vi|gu|as|mp|um|puerto rico|(us |u\.s\. )?virgin islands|guam|american samoa|northern mariana islands)$/i;
+const inZoneB = (o) => !!usCountry(o?.ship_country || "US") && !OTHER_ZONE.test(String(o?.ship_state ?? "").trim());
+const AT_A_TIME = 200;
+
+const presetBox = (key, from) => {
+  const p = PRESETS.find((x) => x.key === key);
+  return p ? { key: p.key, name: p.name, length: p.length, width: p.width, height: p.height, weight: p.weight, from } : null;
+};
+// The box a label bought here went in: kept on the label since 2026-12-14, else the prices it was bought from.
+async function labelBox(db, id, label) {
+  if (label?.state !== "bought") return null;
+  let parcel = parcelOf(label.parcel).parcel;
+  if (!parcel && typeof label.rate === "string") {
+    const quote = await readNote(db, quoteFile(id));
+    if (quote?.rates?.[label.rate]) parcel = parcelOf(quote.parcel).parcel;
+  }
+  return parcel ? { key: "label", name: "The label's box", ...parcel, from: "label" } : null;
+}
+const isCrNote = (n) => !!n && typeof n === "object" && !!n.box && typeof n.box === "object" && typeof n.keptAt === "string";
+const okQuote = (q) => !!q && typeof q === "object" && asCost(q.amount) !== null && (q.carrier === "dhl" || q.carrier === "fedex");
+// The note (or the live figure) as Admin -> Orders reads it. labelBox: offered as a choice when a label was bought.
+const crView = (n, label) => ({
+  box: n.box,
+  estimate: n.estimate && typeof n.estimate === "object" ? n.estimate : null,
+  quote: okQuote(n.quote) ? { carrier: n.quote.carrier, amount: asCost(n.quote.amount), at: n.quote.at || null } : null,
+  kept: n.keptAt ? { at: n.keptAt, when: n.keptWhen === "shipped" ? "shipped" : "saved" } : null,
+  labelBox: label || null,
+});
+// The box an order's estimate starts from: the label's, else the usual one for its piece (shipDefaults: a print, the
+// tube; anything else, Medium).
+const startBox = (label, art) => label || presetBox(shipDefaults(art).preset, "piece");
+
+async function ordersById(db, ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += AT_A_TIME) {
+    const { data, error } = await db.from("Orders").select("id,item_title,status,ship_country,ship_state,tracking_carrier,tracking_number,tracking_url").in("id", ids.slice(i, i + AT_A_TIME));
+    if (error) throw new Error(`Orders: ${error.message || error}`);
+    out.push(...(data || []));
+  }
+  return out;
+}
+// The pieces, by exact title (as artFor): a title two pieces share is no one piece (null).
+async function piecesByTitle(db, titles) {
+  const pieces = new Map();
+  const list = [...new Set(titles.filter((t) => typeof t === "string" && t.trim()))];
+  for (let i = 0; i < list.length; i += AT_A_TIME) {
+    const { data, error } = await db.from("Artworks").select("title,category").in("title", list.slice(i, i + AT_A_TIME));
+    if (error) { console.warn("ship-cr: couldn't read the pieces, so each starts in the Medium box:", error.message || error); return pieces; }
+    for (const a of data || []) pieces.set(a.title, pieces.has(a.title) ? null : a);
+  }
+  return pieces;
+}
+
+// ship-cr: body { ids: [order ids] }. ONE request for the whole list. Answers { cr: { <order id>: { box, estimate,
+// quote, kept, labelBox } } }; a pickup or hand delivery (no shipping at all) is left out. An order that has gone out
+// and isn't kept yet is kept now, with this list's figure (a note claimed once: two tabs at once keep one).
+export async function shipCr(db, body = {}, { now = Date.now() } = {}) {
+  if (!Array.isArray(body.ids) || body.ids.length > MAX_ASKED) throw new InputError("Which orders?");
+  const ids = [...new Set(body.ids.map(idOf))];
+  if (!ids.length) return { cr: {} };
+  const named = (names) => new Set(names.filter((n) => n.endsWith(".json")).map((n) => n.slice(0, -5)));
+  const [orders, [kept, labels]] = await Promise.all([
+    ordersById(db, ids),
+    Promise.all([listNotes(db, CR_DIR), listNotes(db, LABELS_DIR)]).then((l) => l.map(named)),
+  ]);
+  const shipping = orders.filter((o) => !isPickup(o));
+  const pieces = await piecesByTitle(db, shipping.filter((o) => !kept.has(String(o.id))).map((o) => o.item_title));
+  const at = new Date(now).toISOString();
+  const cr = {};
+  for (let i = 0; i < shipping.length; i += AT_ONCE) {
+    await Promise.all(shipping.slice(i, i + AT_ONCE).map(async (o) => {
+      const id = String(o.id);
+      const label = labels.has(id) ? await readNote(db, labelFile(id), { strict: true }) : null;
+      const box = await labelBox(db, id, label);
+      let note = kept.has(id) ? await readNote(db, crFile(id), { strict: true }) : null;
+      if (!isCrNote(note)) {
+        const start = startBox(box, pieces.get(o.item_title));
+        const live = { orderId: id, box: start, estimate: inZoneB(o) ? crEstimate(start) : null, quote: null };
+        note = null;
+        if (crGoneOut(o, label?.state === "bought")) {
+          const keep = { ...live, keptAt: at, keptWhen: "shipped" };
+          try {
+            note = (await claimNote(db, crFile(id), keep, CR_NOTE)) === "taken" ? await readNote(db, crFile(id), { strict: true }) : keep;
+            if (!isCrNote(note)) note = null;
+          } catch (e) {
+            console.warn(`ship-cr: order ${id}: its estimate couldn't be kept just now (it is shown, and kept on the next read):`, e?.message || e);
+            note = null;
+          }
+        }
+        cr[id] = crView(note || live, box);
+        return;
+      }
+      cr[id] = crView(note, box);
+    }));
+  }
+  return { cr };
+}
+
+// ship-cr-set: body { orderId, box?: a preset's key or "label", quote?: { carrier: "dhl" | "fedex", amount } | null }.
+// Saves either or both, and keeps the order's figure: a box chosen prices it again by the current list (she asked);
+// a quote alone leaves the kept estimate exactly as it was. An empty amount (or quote: null) takes the quote off.
+// Refused for a pickup or hand delivery. Answers { cr }.
+export async function shipCrSet(db, body = {}, { now = Date.now() } = {}) {
+  const id = idOf(body.orderId);
+  const wantsBox = body.box !== undefined && body.box !== null, wantsQuote = body.quote !== undefined;
+  if (!wantsBox && !wantsQuote) throw new InputError("Choose a box or type a quote.");
+  let quote = null;
+  if (wantsQuote && body.quote !== null) {
+    const q = typeof body.quote === "object" ? crQuoteOf(body.quote.carrier, body.quote.amount) : { problem: "Type the quote in dollars, like 98.00." };
+    if (q.problem) throw new InputError(q.problem);
+    quote = q.quote;
+  }
+  if (wantsBox && body.box !== "label" && !presetBox(body.box)) throw new InputError("Which box?");
+  const order = await readOrder(db, id);
+  if (isPickup(order)) throw new InputError("This one was picked up or delivered by hand, so it has no shipping to price.", 409);
+  const label = await readNote(db, labelFile(id), { strict: true });
+  const fromLabel = await labelBox(db, id, label);
+  const had = await readNote(db, crFile(id), { strict: true });
+  const was = isCrNote(had) ? had : null;
+  const at = new Date(now).toISOString();
+  let box = was?.box, estimate = was ? was.estimate ?? null : null, keptAt = was?.keptAt, keptWhen = was?.keptWhen;
+  if (wantsBox) {
+    box = body.box === "label" ? fromLabel : presetBox(body.box, "chosen");
+    if (!box) throw new InputError("This order has no label bought here, so it has no label box to choose.", 409);
+  }
+  if (wantsBox || !was) {
+    box ||= startBox(fromLabel, await artFor(db, order.item_title));
+    estimate = inZoneB(order) ? crEstimate(box) : null;
+    keptAt = at;
+    keptWhen = "saved";
+  }
+  const next = {
+    orderId: id, box, estimate,
+    quote: wantsQuote ? (quote ? { ...quote, at } : null) : (okQuote(was?.quote) ? was.quote : null),
+    keptAt, keptWhen,
+  };
+  await writeNote(db, crFile(id), next, CR_NOTE);
+  return { cr: crView(next, fromLabel) };
 }

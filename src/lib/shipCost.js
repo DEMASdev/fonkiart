@@ -9,8 +9,12 @@
 //   - "label": a label bought in Admin (Orders -> Ship this piece). Its cost is Shippo's rate amount, the whole price
 //     the shop pays for it: Shippo puts the insurance and the signature asked for INSIDE that amount. Never typed.
 //   - "hand": a piece sent any other way; Aliana types what it cost, and may correct it.
+// And what the same order would cost to send from Costa Rica (Andy, 2026-12-14: "We do want to know the cost of
+// shipping from CR!! For admin to know only and each order to save separately ( $ this much if shipped from CR ) be it
+// using dhl or fedex"): FedEx's own 2026 prices (src/lib/crShipRates.js), or the real quote Aliana types. Below.
 import { isPaid } from "./orderStatus.js";
 import { hasTrackingSaved, isPickup } from "./tracking.js";
+import { CR_RATES } from "./crShipRates.js";
 
 export const MAX_SHIP_COST = 5000;
 export const LABEL_COST = "This order's label was bought here, so its cost is Shippo's own charge and can't be changed by hand.";
@@ -64,4 +68,99 @@ export function shippingSoFar(orders, costs = {}) {
     average: counted ? cents(total / counted) : null,
     sales, share: counted && sales > 0 ? total / sales : null,
   };
+}
+
+// ── From Costa Rica ────────────────────────────────────────────────────────────────────────────────────────────────
+// Each order's "From Costa Rica" figure, for Admin only, beside what it cost from the US:
+//   - the ESTIMATE: FedEx International Economy and International Priority from Costa Rica to the United States, by
+//     FedEx's 2026 price list (crShipRates.js, each number's page written there), for the order's box. Before fuel and
+//     area surcharge: neither has a figure FedEx publishes for it, so neither is guessed.
+//   - a real QUOTE: what DHL or FedEx actually quoted, typed by Aliana. When there is one, it is the figure that counts;
+//     the estimate stays beside it, smaller.
+// KEPT (the freeze): until an order goes out, its estimate follows the current price list. It is kept with the order,
+// in its own private note, never priced again, from the first of: Aliana saves a box or a quote for it, or the order
+// has gone out (Shipped or Delivered, tracking saved, or a label bought here). After that only Aliana choosing another
+// box prices it again, by the list in force that day. A newer price list never changes a kept figure.
+export const CR_CARRIERS = { dhl: "DHL", fedex: "FedEx" };
+const INCH_CM = 2.54;
+const POUND_KG = 0.45359237;
+const HALF_KILOS_UP_TO = 20.5;
+// Up to the next step (0.5 kg, or a whole kilo); the tiny 1e-9 keeps 2.0000000001 (a float's dust) at 2.
+const upTo = (x, step) => Math.ceil(x / step - 1e-9) * step;
+const kilos = (n) => Math.round(n * 1000) / 1000;
+
+// The weight FedEx bills a box at (pages 30 and 31): the greater of its real weight, up to the next weight in the
+// table, and its dimensional weight (L x W x H in centimetres / 5,000), up to the next whole kilo; above 20.5 kg, whole
+// kilos. parcel: inches and pounds, as the shop's boxes are. null when it isn't a box.
+export function billedKg(parcel, divisor = CR_RATES.divisor) {
+  const [l, w, h, lb] = ["length", "width", "height", "weight"].map((k) => Number(parcel?.[k]));
+  if (![l, w, h, lb].every((n) => Number.isFinite(n) && n > 0)) return null;
+  const actualKg = lb * POUND_KG;
+  const dimKg = (l * INCH_CM) * (w * INCH_CM) * (h * INCH_CM) / divisor;
+  let billed = Math.max(upTo(actualKg, 0.5), upTo(dimKg, 1));
+  if (billed > HALF_KILOS_UP_TO) billed = upTo(billed, 1);
+  return { actualKg: kilos(actualKg), dimKg: kilos(dimKg), billedKg: billed };
+}
+
+// One service's price for a billed weight: the table's own row up to 20.5 kg, then its band's rate x the whole weight.
+export function crPrice(service, kg) {
+  if (!(kg > 0) || !service) return null;
+  if (kg <= HALF_KILOS_UP_TO) return service.upTo[Math.round(kg / 0.5) - 1] ?? null;
+  const band = service.perKg.find((b) => kg >= b.from && (b.to == null || kg <= b.to));
+  return band ? cents(band.usd * kg) : null;
+}
+
+// The estimate for a box: { list, effective, actualKg, dimKg, billedKg, economy, priority }, or null.
+export function crEstimate(parcel, rates = CR_RATES) {
+  const w = billedKg(parcel, rates.divisor);
+  if (!w) return null;
+  const economy = crPrice(rates.services.economy, w.billedKg), priority = crPrice(rates.services.priority, w.billedKg);
+  if (economy === null || priority === null) return null;
+  return { list: rates.id, effective: rates.effective, ...w, economy, priority };
+}
+// The price list an estimate came from, when it is the one this shop knows (for its name and link), else null.
+export const crList = (id) => (id === CR_RATES.id ? CR_RATES : null);
+
+// What she typed for a real quote: { quote: { carrier, amount } }, { quote: null } for an empty box (no quote), or
+// { problem } in words.
+export function crQuoteOf(carrier, typed) {
+  if (!String(typed ?? "").trim()) return { quote: null };
+  if (!Object.hasOwn(CR_CARRIERS, carrier)) return { problem: "Choose DHL or FedEx." };
+  const { amount, problem } = costOf(typed);
+  if (problem) return { problem: problem.replace("Type what this one shipment cost.", "Type what this one quote is.") };
+  return { quote: { carrier, amount } };
+}
+
+// The order has gone out, so its Costa Rica figure is kept: Shipped or Delivered, its tracking saved, or a label bought
+// here. Never a pickup or hand delivery (it has no shipping at all).
+export const crGoneOut = (order, labelBought = false) =>
+  !!order && !isPickup(order) && (!!labelBought || order.status === "shipped" || order.status === "delivered" || hasTrackingSaved(order));
+
+// The figure that counts for an order (cr: as the server answers it): her quote when there is one, else FedEx Economy's
+// estimate. { amount, from: "quote" | "estimate", carrier? } or null.
+export function crFigure(cr) {
+  const q = cr?.quote;
+  if (q && costAmount(q) !== null && Object.hasOwn(CR_CARRIERS, q.carrier)) return { amount: q.amount, from: "quote", carrier: q.carrier };
+  const e = cr?.estimate?.economy;
+  return typeof e === "number" && Number.isFinite(e) && e > 0 ? { amount: e, from: "estimate" } : null;
+}
+
+// "Shipping so far"'s Costa Rica line: THE SAME orders that have a US cost there, each by the figure that counts.
+// { orders, total, us (those orders' US cost), quotes (how many by a real quote), times (total / us) }.
+export function crSoFar(orders, costs = {}, crs = {}) {
+  let n = 0, total = 0, us = 0, quotes = 0;
+  for (const o of Array.isArray(orders) ? orders : []) {
+    const cost = costs?.[o?.id];
+    const amount = costAmount(cost);
+    if (amount === null || !shipsCounted(o, cost)) continue;
+    const f = crFigure(crs?.[o.id]);
+    if (!f) continue;
+    n++;
+    total += f.amount;
+    us += amount;
+    if (f.from === "quote") quotes++;
+  }
+  total = cents(total);
+  us = cents(us);
+  return { orders: n, total, us, quotes, times: n && us > 0 ? total / us : null };
 }

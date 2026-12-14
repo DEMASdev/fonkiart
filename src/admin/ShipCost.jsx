@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { adminAction } from "../lib/adminDb";
-import { costAmount, costOf, shippingSoFar } from "../lib/shipCost";
-import { money } from "../lib/shipLabel";
+import { CR_CARRIERS, costAmount, costOf, crEstimate, crFigure, crList, crQuoteOf, crSoFar, shippingSoFar } from "../lib/shipCost";
+import { PRESETS, money } from "../lib/shipLabel";
 import "./shipCost.css";
 
 // Admin -> Orders: what shipping really costs the shop (Andy, 2026-12-14: "for now we pay shipping, we WANT to know
@@ -13,12 +13,30 @@ import "./shipCost.css";
 //   - ShipCostLine: under an order's shipping: its cost, "Label bought here" (Shippo's own charge, never typed), or a
 //     quiet "No shipping cost yet" with Add cost.
 //   - ShipCostForm: "Shipping cost (USD)" on the order's panel, for a piece sent any other way; it can be corrected.
+// And "From Costa Rica" (Andy, 2026-12-14: "We do want to know the cost of shipping from CR!! For admin to know only and
+// each order to save separately ( $ this much if shipped from CR ) be it using dhl or fedex"), the same way:
+//   - CrLine: under each order's shipping: what it would cost from Costa Rica (FedEx's 2026 estimate, or her real
+//     quote with the estimate beside it, smaller), and whether that figure is kept with the order yet.
+//   - CrPanel: on the order's panel: the box for the estimate, the estimate itself and where it comes from, a real DHL
+//     or FedEx quote, and the rule that keeps it.
+//   - ShippingSoFar's last line: the same orders, priced from Costa Rica.
 const SIGNED_OUT = "Your Admin sign-in has ended. Sign in again in the box on the screen, then try again.";
 const percent = (share) => `${(share * 100).toFixed(1).replace(/\.0$/, "")}%`;
 
-// costs: { <order id>: cost } as the server answers; state: "loading", "ok" or "failed".
-export function ShippingSoFar({ orders, costs, state }) {
+const day = (iso, year = true) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(year && { year: "numeric" }) });
+};
+const kilos = (n) => `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 1 })} kg`;
+const boxWords = (b) => `${b.length} × ${b.width} × ${b.height} in, ${b.weight} lb`;
+const BEFORE = "before fuel and area surcharge";
+const times = (x) => (x >= 1 ? `about ${x.toFixed(1).replace(/\.0$/, "")} times their US cost` : `about ${Math.round(x * 100)}% of their US cost`);
+
+// costs: { <order id>: cost } as the server answers; state: "loading", "ok" or "failed". crs, crState: the same for
+// "From Costa Rica".
+export function ShippingSoFar({ orders, costs, state, crs, crState }) {
   const s = shippingSoFar(orders, costs || {});
+  const c = crSoFar(orders, costs || {}, crs || {});
   const figures = [
     ["Orders shipped", String(s.shipped)],
     ["Spent on shipping", s.counted ? money(s.total) : "—"],
@@ -55,6 +73,21 @@ export function ShippingSoFar({ orders, costs, state }) {
               {s.missing === 1 ? "1 shipped order has no cost yet. Add it on the order below." : `${s.missing} shipped orders have no cost yet. Add each on its order below.`}</p>
           ) : (
             <p className="ship-sofar-done"><span className="ship-sofar-tick" aria-hidden="true">✓</span>Every shipped order has its cost.</p>
+          )}
+          {crState === "failed" ? (
+            <p className="ship-sofar-note">The Costa Rica figures couldn't be read just now. Open Orders again in a moment.</p>
+          ) : crState === "ok" && c.orders > 0 && (
+            <div className="ship-sofar-cr">
+              <p className="ship-sofar-cr-line">
+                <span className="ship-sofar-cr-k">{c.orders === 1 ? "The same order from Costa Rica" : `The same ${c.orders} orders from Costa Rica`}</span>{" "}
+                <span className="ship-sofar-cr-v">{money(c.total)}</span>
+              </p>
+              <p className="ship-sofar-cr-sub">
+                {c.quotes === c.orders ? (c.orders === 1 ? "By its real quote" : "Every one by its real quote")
+                  : `FedEx Economy est., ${BEFORE}${c.quotes ? ` · ${c.quotes} of ${c.orders} by a real quote` : " · no real quote typed yet"}`}
+                {c.times !== null && ` · ${times(c.times)}`}
+              </p>
+            </div>
           )}
         </>
       )}
@@ -128,6 +161,164 @@ export function ShipCostForm({ order, cost, onSaved, onClose }) {
       </div>
       <p className="o-cost-hint">What the shop paid to send this piece: postage, insurance and any extras. Kept with the order for you; the collector never sees it.</p>
       {err && <p className="track-err" role="alert">⚠ {err}</p>}
+    </div>
+  );
+}
+
+// ── From Costa Rica ────────────────────────────────────────────────────────────────────────────────────────────────
+// Under an order's shipping. cr: the server's ({ box, estimate, quote, kept, labelBox }); open: its panel is open.
+export function CrLine({ cr, open, onOpen }) {
+  const f = crFigure(cr), e = cr?.estimate;
+  return (
+    <div className={`o-cr${cr?.kept ? " is-kept" : ""}`} data-from={f?.from || "none"}>
+      <span className="o-cr-k">From Costa Rica</span>
+      <span className="o-cr-main">
+        {f && <span className="o-cr-v">{money(f.amount)}</span>}{f && " "}
+        <span className="o-cr-what">{f?.from === "quote" ? `${CR_CARRIERS[f.carrier]} quote` : f ? "FedEx Economy est." : "No FedEx estimate for this address"}</span>
+      </span>
+      {e && (
+        <span className="o-cr-more">
+          {f?.from === "quote" ? `FedEx Economy est. ${money(e.economy)}, ${BEFORE}` : `Priority ${money(e.priority)} · ${BEFORE}`}
+        </span>
+      )}
+      <span className="o-cr-foot">
+        <span className={`o-cr-kept${cr?.kept ? " is-on" : ""}`}>{cr?.kept ? `Kept since ${day(cr.kept.at, false)}` : "Kept when it ships"}</span>{" "}
+        <button className="tap o-link o-cr-btn" aria-expanded={!!open} onClick={onOpen}>{cr?.quote ? "Edit quote" : "Box & quote"}</button>
+      </span>
+    </div>
+  );
+}
+
+// On the order's panel: the box, the estimate and where it comes from, a real quote, and the rule that keeps it.
+// onSaved(cr): what the server kept; onClose().
+export function CrPanel({ order, cr, onSaved, onClose }) {
+  const had = cr?.quote || null;
+  const boxes = [...(cr?.labelBox ? [cr.labelBox] : []), ...PRESETS.map((p) => ({ ...p, from: "chosen" }))];
+  const [pick, setPick] = useState(cr?.box?.key || "medium");
+  const [choosing, setChoosing] = useState(false);
+  const [carrier, setCarrier] = useState(had?.carrier || "");
+  const [text, setText] = useState(had ? had.amount.toFixed(2) : "");
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const same = pick === cr?.box?.key;
+  const box = same ? cr.box : boxes.find((b) => b.key === pick) || cr?.box;
+  // No estimate at all: FedEx prices the address in another zone. Else the saved estimate for the saved box (as it was
+  // kept, never priced again), or, for another box, what it comes to by the current list.
+  const away = !cr?.estimate;
+  const est = away ? null : same ? cr.estimate : crEstimate(box);
+  const list = crList(est?.list);
+  const save = async (removing) => {
+    if (busy) return;
+    const payload = { orderId: order.id };
+    if (!same) payload.box = pick;
+    if (removing) payload.quote = null;
+    else if (text.trim()) {
+      const q = crQuoteOf(carrier, text);
+      if (q.problem) { setErr(q.problem); return; }
+      payload.quote = q.quote;
+    } else if (had) payload.quote = null;
+    if (!("box" in payload) && !("quote" in payload)) payload.quote = null;
+    setBusy(removing ? "remove" : "save");
+    setErr("");
+    try {
+      const r = await adminAction("ship-cr-set", payload);
+      onSaved(r?.cr ?? cr);
+    } catch (e) {
+      setBusy("");
+      setErr(e?.signedOut ? SIGNED_OUT : e?.message || "It couldn't be saved just now. Please try again.");
+    }
+  };
+  const from = { chosen: "chosen by you", piece: "the usual box for this piece" }[box?.from] || "";
+  const id = `cr-quote-${order.id}`;
+  return (
+    <div className="cr-panel">
+      <div className="cr-head">
+        <p className="cr-title">From Costa Rica</p>
+        <p className="cr-sub">What this piece would cost to send from Costa Rica to the collector. Only you see this.</p>
+      </div>
+
+      <div className="cr-cols">
+        <div className="cr-col">
+          <div className="cr-block">
+            <p className="cr-label">Box for the estimate</p>
+            <div className="cr-box-now">
+              <span className="cr-box-name">{box?.name}</span>{" "}
+              <span className="cr-box-size">{box ? boxWords(box) : ""}</span>{" "}
+              {same && from && <span className="cr-box-from">{from}</span>}{" "}
+              <button className="tap o-link cr-box-change" aria-expanded={choosing} onClick={() => setChoosing((v) => !v)} disabled={!!busy}>{choosing ? "Done" : "Change box"}</button>
+            </div>
+            {choosing && (
+              <div className="cr-boxes" role="radiogroup" aria-label="Box for the estimate">
+                {boxes.map((b) => {
+                  const e = away ? null : b.key === cr?.box?.key ? cr.estimate : crEstimate(b);
+                  return (
+                    <button key={b.key} type="button" role="radio" aria-checked={pick === b.key} data-box={b.key} className={`cr-box${pick === b.key ? " is-on" : ""}`}
+                      onClick={() => { setPick(b.key); setErr(""); }} disabled={!!busy}>
+                      <span className="cr-box-name">{b.name}</span>
+                      <span className="cr-box-size">{boxWords(b)}</span>
+                      <span className="cr-box-est">{e ? `${kilos(e.billedKg)} billed · ${money(e.economy)} Economy` : "No FedEx estimate"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="cr-block cr-est">
+            <p className="cr-label">FedEx's estimate</p>
+            {est ? (
+              <>
+                <dl className="cr-figs">
+                  <div className="cr-fig"><dt>International Economy</dt><dd>{money(est.economy)}</dd></div>
+                  <div className="cr-fig"><dt>International Priority</dt><dd>{money(est.priority)}</dd></div>
+                </dl>
+                <p className="cr-why">
+                  Billed at {kilos(est.billedKg)}: the greater of {kilos(est.actualKg)} on the scale and {kilos(est.dimKg)} by its size, rounded up as FedEx does.
+                  {" "}From {list ? <a href={list.source} target="_blank" rel="noopener noreferrer">FedEx's 2026 Costa Rica price list</a> : "FedEx's price list"}
+                  {", "}in force from {day(`${est.effective}T12:00:00Z`)}. An estimate, {BEFORE}.
+                </p>
+              </>
+            ) : (
+              <p className="cr-why">FedEx prices this address in another zone, so there is no estimate here. A real quote is the figure that counts.</p>
+            )}
+          </div>
+        </div>
+
+        <div className="cr-col cr-col-quote">
+          <div className="cr-block">
+            <label className="cr-label" htmlFor={id}>A real quote (USD)</label>
+            <div className="cr-quote-row">
+              <span className="cr-carriers" role="radiogroup" aria-label="Quoted by">
+                {Object.entries(CR_CARRIERS).map(([k, name]) => (
+                  <button key={k} type="button" role="radio" aria-checked={carrier === k} className={`cr-carrier${carrier === k ? " is-on" : ""}`}
+                    onClick={() => { setCarrier(k); setErr(""); }} disabled={!!busy}>{name}</button>
+                ))}
+              </span>
+              <span className="o-cost-box">
+                <em aria-hidden="true">$</em>
+                <input id={id} className="o-cost-input cr-quote-input" type="text" inputMode="decimal" autoComplete="off" placeholder="0.00" value={text} disabled={!!busy}
+                  onChange={(e) => { setText(e.target.value); setErr(""); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(false); } }} />
+              </span>
+            </div>
+            <p className="cr-hint">When DHL or FedEx quotes this shipment, type it here: it becomes the Costa Rica figure, with FedEx's estimate beside it.</p>
+          </div>
+
+          <div className="cr-actions">
+            <button className="tap o-cost-save" onClick={() => save(false)} disabled={!!busy}>{busy === "save" ? "Saving…" : "Save"}</button>
+            <button className="tap o-cost-cancel" onClick={onClose} disabled={!!busy}>Cancel</button>
+            {had && <button className="tap o-link o-cost-remove" onClick={() => save(true)} disabled={!!busy}>{busy === "remove" ? "Removing…" : "Remove quote"}</button>}
+          </div>
+          {err && <p className="track-err" role="alert">⚠ {err}</p>}
+
+          <p className={`cr-kept${cr?.kept ? " is-on" : ""}`}>
+            <span className="cr-kept-mark" aria-hidden="true" />
+            {cr?.kept
+              ? `Kept with this order since ${day(cr.kept.at)}${cr.kept.when === "shipped" ? ", when it went out" : ""}. A newer FedEx price list never changes it; only choosing another box prices it again.`
+              : "Until this order goes out, its estimate follows FedEx's current price list. It is kept with the order when it ships, or as soon as you save here."}
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
