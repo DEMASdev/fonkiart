@@ -10,11 +10,12 @@
 //  6. The draw: Admin only, after the close only, once.
 //  7. Admin -> Privacy erases the entry, the vote and the winner's email.
 //  8. The buyer's word is "Giveaway": the other word appears nowhere a buyer can read.
+//  2b. Each look's button shows its picture (Andy, 2026-12-14, "287a Yes, add pictures"): framed, whole, named.
 // FAKE data only: every email is made up; the database, Storage and the mail are stand-ins, nothing is sent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { part, component, draw, read, load, settle, quiet } from "./parts/screen.js";
 
 const OPEN = new Date("2026-12-10T15:00:00Z");
@@ -166,7 +167,8 @@ test("the entry form: the look you are in chosen already, the 18+ tick asked for
   const calls = [];
   const Form = await component("src/components/GiveawayForm.jsx", { "../lib/store": { storeCall: async (op, p) => { calls.push([op, p]); return { sent: true }; } }, "../lib/lookVote": lv });
   const f = draw(Form, { current: "v2", now: () => OPEN.getTime() });
-  const radio = (l) => f.find((n) => n.props.role === "radio" && n.children.join("") === l)[0];
+  const nameOf = (n) => n.children.filter((c) => typeof c === "object" && c.props.className === "giveaway-look-name").map((c) => c.children.join("")).join("");
+  const radio = (l) => f.find((n) => n.props.role === "radio" && nameOf(n) === l)[0];
   assert.equal(radio("V2").props["aria-checked"], true, "the look you are in");
   f.type(f.find((n) => n.type === "input" && n.props.type === "email")[0], ANA);
   f.press("Enter the Giveaway");
@@ -185,6 +187,88 @@ test("the entry form: the look you are in chosen already, the 18+ tick asked for
   assert.match(shut.text(), /^Voting has closed\./);
   assert.deepEqual(shut.buttons(), []);
   shut.close();
+});
+
+// ── 2b. the pictures on the look buttons ────────────────────────
+// The top of the home page in each look on a phone (tools/look-pictures.mjs takes them), on its button, so a collector
+// who never stepped to V3 still votes for a look, not a name.
+const PICS = ["v1", "v2", "v3"].map((l) => [l, `public/looks/${l}.webp`]);
+// A WebP's own size, from its header (lossy "VP8 ", lossless "VP8L" or extended "VP8X").
+function webpSize(buf) {
+  assert.equal(buf.toString("ascii", 0, 4), "RIFF"); assert.equal(buf.toString("ascii", 8, 12), "WEBP");
+  const kind = buf.toString("ascii", 12, 16);
+  if (kind === "VP8X") return [1 + buf.readUIntLE(24, 3), 1 + buf.readUIntLE(27, 3)];
+  if (kind === "VP8 ") return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+  if (kind === "VP8L") { const b = buf.readUInt32LE(21); return [1 + (b & 0x3fff), 1 + ((b >> 14) & 0x3fff)]; }
+  throw new Error(`not a WebP picture (${kind})`);
+}
+
+test("each look's button shows its picture, framed and whole, named \"The V1 look\" for a screen reader, the name under it", async () => {
+  const lv = await load("src/lib/lookVote.js");
+  const Form = await component("src/components/GiveawayForm.jsx", { "../lib/store": { storeCall: async () => ({ sent: true }) }, "../lib/lookVote": lv });
+  const f = draw(Form, { current: "v2", now: () => OPEN.getTime() });
+  const radios = f.find((n) => n.props.role === "radio");
+  assert.equal(radios.length, 3, "three looks");
+  for (const [i, [l]] of PICS.entries()) {
+    const r = radios[i];
+    const [pic, name] = r.children;
+    assert.equal(pic.type, "img", `${l}: the picture first`);
+    assert.deepEqual([pic.props.src, pic.props.alt, pic.props.className], [`/looks/${l}.webp`, `The ${l.toUpperCase()} look`, "giveaway-look-pic"]);
+    assert.deepEqual([pic.props.width, pic.props.height], [360, 482], `${l}: its size given, so nothing jumps while it arrives`);
+    assert.deepEqual([name.type, name.props.className, name.children.join(""), name.props["aria-hidden"]], ["span", "giveaway-look-name", l.toUpperCase(), "true"], `${l}: the name under it`);
+    assert.equal(r.children.length, 2, `${l}: the picture and its name, nothing else`);
+  }
+  f.close();
+  // On the page: a gold hairline round each picture, the whole picture (contain, never cover), three across.
+  const css = read("src/giveaway.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = (sel) => (css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.]/g, "\\.")} \\{([^}]*)\\}`)) || [])[1] || "";
+  assert.match(rule(".giveaway-look-pic"), /object-fit:contain/);
+  assert.doesNotMatch(css, /object-fit:\s*cover/);
+  assert.match(rule(".giveaway-look-pic"), /outline:1px solid #b8923f/, "the gold hairline");
+  assert.match(rule(".giveaway-look-pic"), /aspect-ratio:360 \/ 482/, "the box keeps the picture's own shape");
+  assert.match(rule(".giveaway-looks"), /display:flex/);
+  assert.match(rule(".giveaway-look"), /flex:1 1 0;min-width:0/, "three equal, side by side");
+  assert.match(rule(".giveaway-look.is-on"), /background:#b8923f/, "the one chosen turns gold, as before");
+});
+
+test("choosing a look by its picture: the one tapped is chosen, the others not, and the entry carries it", async () => {
+  const lv = await load("src/lib/lookVote.js");
+  const calls = [];
+  const Form = await component("src/components/GiveawayForm.jsx", { "../lib/store": { storeCall: async (op, p) => { calls.push([op, p]); return { sent: true }; } }, "../lib/lookVote": lv });
+  const f = draw(Form, { current: "v3", now: () => OPEN.getTime() });
+  const chosen = () => f.find((n) => n.props.role === "radio").map((n) => [n.children[0].props.alt, n.props["aria-checked"], / is-on$/.test(n.props.className)]);
+  assert.deepEqual(chosen(), [["The V1 look", false, false], ["The V2 look", false, false], ["The V3 look", true, true]], "the look you are in");
+  f.find((n) => n.props.role === "radio")[0].props.onClick();
+  assert.deepEqual(chosen(), [["The V1 look", true, true], ["The V2 look", false, false], ["The V3 look", false, false]], "V1 tapped");
+  f.type(f.find((n) => n.type === "input" && n.props.type === "email")[0], BOB);
+  f.find((n) => n.type === "input" && n.props.type === "checkbox")[0].props.onChange({ target: { checked: true } });
+  f.press("Enter the Giveaway");
+  await settle();
+  assert.deepEqual(calls, [["look-vote", { email: BOB, look: "v1", adult: true, news: false }]]);
+  assert.match(f.text(), /Its link counts your vote for V1 ?\./);
+  f.close();
+});
+
+test("the three pictures are there: WebP, 360 x 482, each under 25 KB, and the tool that takes them says how", () => {
+  const CAP = 25 * 1024;
+  for (const [l, file] of PICS) {
+    const at = new URL(`../${file}`, import.meta.url);
+    const bytes = statSync(at).size;
+    assert.ok(bytes > 2 * 1024, `${file}: a real picture (${bytes} bytes)`);
+    assert.ok(bytes < CAP, `${file}: ${bytes} bytes, under ${CAP}`);
+    assert.deepEqual(webpSize(readFileSync(at)), [360, 482], `${l}: 360 x 482`);
+  }
+  // Three different pictures, not one copied three times.
+  const sums = PICS.map(([, file]) => crypto.createHash("sha256").update(readFileSync(new URL(`../${file}`, import.meta.url))).digest("hex"));
+  assert.equal(new Set(sums).size, 3);
+  // The controls: the size check reads a real header, and refuses what is not a WebP.
+  assert.deepEqual(webpSize(Buffer.from("RIFF\0\0\0\0WEBPVP8X\0\0\0\0\0\0\0\0\x67\x01\0\xe1\x01\0", "latin1")), [360, 482]);
+  assert.throws(() => webpSize(Buffer.from("\x89PNG\r\n\x1a\n\0\0\0\0WEBP", "latin1")));
+  const tool = read("tools/look-pictures.mjs");
+  assert.match(tool, /public\/looks\/v1\.webp, v2\.webp\s*\/\/ and v3\.webp/);
+  assert.match(tool, /node tools\/look-pictures\.mjs http:\/\/localhost:4173/);
+  assert.match(tool, /const CAP = 25 \* 1024;/);
+  assert.match(read("src/components/GiveawayForm.jsx"), /tools\/look-pictures\.mjs/);
 });
 
 // ── 3–5. the server ─────────────────────────────────────────────

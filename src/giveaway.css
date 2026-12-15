@@ -20,9 +20,14 @@
 .giveaway-form { display:flex;flex-direction:column;gap:12px;text-align:left;margin:0 0 14px; }
 .giveaway-label { margin:0;font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;letter-spacing:.08em;color:#8a6a20; }
 .giveaway-input { width:100%;min-height:48px;border:1px solid #b8923f;padding:11px 14px;font-family:'DM Sans',sans-serif;font-size:16px;color:var(--ink);background:#fff;border-radius:0; }
+/* The three looks, each a small framed picture of its home page on a phone with its name under it (tools/look-pictures.mjs
+   takes them): three across on a phone, the whole picture always (contain, never cut), a gold hairline round it. The one
+   chosen turns gold, as before, and its frame thickens to a ring. */
 .giveaway-looks { display:flex;gap:10px; }
-.giveaway-look { flex:1;min-height:48px;background:#fff;border:1px solid #b8923f;cursor:pointer;font-family:'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;font-size:20px;font-weight:700;letter-spacing:.06em;color:#8a6a20; }
-.giveaway-look.is-on { background:#b8923f;color:var(--ink); }
+.giveaway-look { flex:1 1 0;min-width:0;min-height:48px;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:5px 5px 4px;background:#fff;border:1px solid #b8923f;cursor:pointer;font-family:'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;font-size:20px;font-weight:700;letter-spacing:.06em;color:#8a6a20; }
+.giveaway-look.is-on { background:#b8923f;color:var(--ink);box-shadow:0 0 0 1px #b8923f; }
+.giveaway-look-pic { display:block;width:100%;height:auto;aspect-ratio:360 / 482;object-fit:contain;background:#fff;outline:1px solid #b8923f;outline-offset:-1px;pointer-events:none; }
+.giveaway-look-name { display:block;line-height:1.2;text-align:center; }
 .giveaway-tick { display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:8px 0;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.45;color:var(--ink);cursor:pointer; }
 .giveaway-tick input { width:22px;height:22px;margin:0;flex-shrink:0;accent-color:#b8923f; }
 .giveaway-err { margin:0;font-size:16px;color:#c0392b; }

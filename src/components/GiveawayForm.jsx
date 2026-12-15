@@ -7,7 +7,13 @@ import { CHECK_EMAIL, CLOSED_WORDS, VOTE_LOOKS, lookName, voteOpen } from "../li
 // "18+ and in the US" tick and one line to hear which look wins. The same form in the invitation
 // (GiveawayInvite.jsx) and on the rules page (src/pages/GiveawayPage.jsx). The vote counts once the email's link is
 // tapped (api/_lib/lookVote.js); the screen says the same words whoever's email it is. After the close: one line.
+// Each look's button carries its picture (Andy, 2026-12-14, "287a Yes, add pictures"): the top of the home page in
+// that look on a phone, public/looks/<look>.webp, taken by tools/look-pictures.mjs, so a collector sees the look
+// they vote for. The name under it stays the button's own; the picture's words name it for a screen reader.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const lookPicture = (look) => `/looks/${look}.webp`;
+// The picture's size (tools/look-pictures.mjs): 390 x 522 of the page, at 360 x 482.
+const PIC_W = 360, PIC_H = 482;
 const NOT_SENT = "We couldn't send that just now. Please try again.";
 
 export default function GiveawayForm({ current = "v1", onEntered, now = Date.now }) {
@@ -56,7 +62,10 @@ export default function GiveawayForm({ current = "v1", onEntered, now = Date.now
       <p className="giveaway-label" id="giveaway-look">Your favourite look</p>
       <div className="giveaway-looks" role="radiogroup" aria-labelledby="giveaway-look">
         {VOTE_LOOKS.map((l) => (
-          <button key={l} type="button" role="radio" aria-checked={l === look} className={`giveaway-look${l === look ? " is-on" : ""}`} onClick={() => setLook(l)}>{lookName(l)}</button>
+          <button key={l} type="button" role="radio" aria-checked={l === look} className={`giveaway-look${l === look ? " is-on" : ""}`} onClick={() => setLook(l)}>
+            <img className="giveaway-look-pic" src={lookPicture(l)} alt={`The ${lookName(l)} look`} width={PIC_W} height={PIC_H} decoding="async" />
+            <span className="giveaway-look-name" aria-hidden="true">{lookName(l)}</span>
+          </button>
         ))}
       </div>
       <label className="giveaway-tick">
