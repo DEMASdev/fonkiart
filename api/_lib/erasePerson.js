@@ -13,7 +13,7 @@ import { invoiceNumber } from "./invoiceNumber.js";
 import { PAID_STATUSES } from "./artworks.js";
 // Where a typed shipping cost, and the "From Costa Rica" figure, are kept for an order (Admin -> Orders): they go with an
 // order the erase deletes.
-import { COSTS_DIR, CR_DIR, costFile, crFile } from "./shipping.js";
+import { COSTS_DIR, CR_DIR, costFile, crFile, eraseLabelCopies } from "./shipping.js";
 // The same rules as Admin -> Orders, imported, never copied.
 import { cartRef, unfinishedCard } from "../../src/lib/orderRow.js";
 import { SHOP_EMAIL } from "../../src/lib/shopEmail.js";
@@ -83,7 +83,8 @@ export const NOTES = {
   "pay-ways.json": "holds nobody: the shop's own ways to pay (Zelle, Venmo, Cash App, PayPal) switched off at checkout, and the shop's own PayPal the collectors send to",
   "ships-from.json": "holds nobody: the shop's own Ships-from address for its shipping labels",
   "ship-quotes/": "holds no email or name: the last label prices seen for an order, by the order's number (shipping.js)",
-  "ship-labels/": "holds no email or name: the label bought for an order, by the order's number: carrier, tracking number, cost and Shippo's link to the label (the label itself, kept at Shippo, shows the address it went to); kept with the sale (shipping.js)",
+  "ship-labels/": "holds no email or name: the label bought for an order, by the order's number: carrier, tracking number, cost and Shippo's link to the label (the label itself, kept at Shippo, shows the address it went to); kept with the sale, marked so the shop's copy (ship-label-pdfs/) is never fetched again (shipping.js)",
+  "ship-label-pdfs/": "the shop's own copy of a shipping label bought here, a PDF by the order's number: it shows their NAME and ADDRESS; DELETED by the erase, with a kept sale and a deleted order alike (shipping.js eraseLabelCopies)",
   "ship-costs/": "holds no email or name: what shipping an order cost the shop, typed in Admin when it went without a label bought here, by the order's number (shipping.js); kept with the sale, deleted with an order the erase deletes",
   "ship-cr/": "holds no email or name: what an order would cost to send from Costa Rica (its box, FedEx's estimate, a DHL or FedEx quote typed in Admin), by the order's number (shipping.js); kept with the sale, deleted with an order the erase deletes",
   "look-vote/": "their Giveaway entry and vote for the shop's look (lookVote.js): their EMAIL, deleted",
@@ -258,7 +259,7 @@ function describe(g) {
   const kept = g.orders.error ? g.orders : { rows: g.orders.rows.filter(o => fate(o).keep) };
   const gone = g.orders.error ? g.orders : { rows: g.orders.rows.filter(o => fate(o).delete) };
   add("sales", "Sales (paid and sent)", "blank", kept, orderLine,
-    "Kept for taxes: the piece, amount, date, how it was paid, the state, ZIP and country it went to, and the tracking. Their name, email, phone, street and city are erased, and the invoice link they were emailed stops opening.");
+    "Kept for taxes: the piece, amount, date, how it was paid, the state, ZIP and country it went to, and the tracking. Their name, email, phone, street and city are erased, the shop's copy of the shipping label (it shows them) is deleted, and the invoice link they were emailed stops opening.");
   add("orders", "Orders never paid", "delete", gone, orderLine, "No money came, so nothing needs keeping.");
   const msgs = g.messages.rows || [];
   add("requests", "Messages to the shop", "delete", g.requests,
@@ -318,6 +319,9 @@ export async function personErase(db, body, { now = new Date() } = {}) {
 
   await step(steps, "sales", "Sales (paid and sent)", async () => {
     const rows = unread(g.orders).filter(o => orderFate(o, now).keep);
+    // The shop's copy of each label first (it shows their name and address), so a copy that can't be deleted leaves
+    // its sale to be found and erased again.
+    try { await eraseLabelCopies(db, rows.map(o => o.id)); } catch (e) { throw partly(`label copy: ${e?.message || e}`, "Not done"); }
     let done = 0;
     for (const row of rows) {
       const { data, error } = await db.from("Orders").update(blankedSale(row, now)).eq("id", row.id).select("id");
@@ -328,9 +332,11 @@ export async function personErase(db, body, { now = new Date() } = {}) {
   });
   await step(steps, "orders", "Orders never paid", async () => {
     const ids = unread(g.orders).filter(o => orderFate(o, now).delete).map(o => o.id);
-    // A shipping cost typed for one of them, and its "From Costa Rica" note, go first, so a note that can't be deleted
-    // leaves its order to be found and erased again (only when there is one: an order with none never touches Storage).
+    // A copy of a label bought for one of them, a shipping cost typed for one, and its "From Costa Rica" note, go
+    // first, so one that can't be deleted leaves its order to be found and erased again (only when there is one: an
+    // order with none deletes nothing in Storage).
     if (ids.length) {
+      try { await eraseLabelCopies(db, ids); } catch (e) { throw partly(`label copy: ${e?.message || e}`, "Not done"); }
       const files = [];
       for (const [dir, file] of [[COSTS_DIR, costFile], [CR_DIR, crFile]]) {
         const there = new Set(await listNotes(db, dir));

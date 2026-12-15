@@ -22,7 +22,7 @@ import { adminSeasons, adminSeasonsSet } from "./_lib/seasons.js";
 import { adminPayWays, adminPayWaysSet, adminPayPalSet } from "./_lib/payOn.js";
 import { adminLookVotes, adminLookVoteDraw } from "./_lib/lookVote.js";
 import { adminLookVoteResult, adminLookVoteResultSend } from "./_lib/lookVoteResult.js";
-import { shipStatus, shipRates, shipBuy, shipsFromRead, shipsFromSet, shipCosts, shipCostSet, shipCr, shipCrSet } from "./_lib/shipping.js";
+import { shipStatus, shipRates, shipBuy, shipLabelLink, shipsFromRead, shipsFromSet, shipCosts, shipCostSet, shipCr, shipCrSet } from "./_lib/shipping.js";
 import { shippo } from "./_lib/shippo.js";
 
 export default async function handler(req, res) {
@@ -111,11 +111,13 @@ export default async function handler(req, res) {
     if (body.kind === "ship-status") return res.status(200).json(await shipStatus(db, body, { shippo }));
     if (body.kind === "ship-rates") return res.status(200).json(await shipRates(db, body, { shippo }));
     if (body.kind === "ship-buy") return res.status(200).json(await shipBuy(db, body, { shippo }));
+    // "Print label": a short-lived link to the shop's own copy of the label (Shippo's link only when there is none).
+    if (body.kind === "ship-label-link") return res.status(200).json(await shipLabelLink(db, body));
     if (body.kind === "ships-from") return res.status(200).json(await shipsFromRead(db));
     if (body.kind === "ships-from-set") return res.status(200).json(await shipsFromSet(db, body));
     // Orders -> what each shipment really cost, and "Shipping so far" (shipping.js): read for the whole list at once, and
     // the cost of a piece sent another way, typed. Admin only: never on a buyer's page, email or feed.
-    if (body.kind === "ship-costs") return res.status(200).json(await shipCosts(db, body));
+    if (body.kind === "ship-costs") return res.status(200).json(await shipCosts(db, body, { shippo }));
     if (body.kind === "ship-cost-set") return res.status(200).json(await shipCostSet(db, body));
     // Orders -> "From Costa Rica" (shipping.js): what each order would cost to send from Costa Rica, FedEx's estimate and
     // the real quote typed, read for the whole list at once. Admin only, the same.

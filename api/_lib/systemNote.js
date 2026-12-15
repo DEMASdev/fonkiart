@@ -69,6 +69,27 @@ export async function writeNote(db, file, state, what = "note") {
   if (error) throw new Error(`${what}: ${error.message || error}`);
 }
 
+// A file the server keeps that is not a JSON note: the shop's copy of each shipping label bought, a PDF (shipping.js).
+// Same private bucket, written over if there. bytes: a Uint8Array. what: the words for an error.
+export async function keepFile(db, file, bytes, contentType, what = "file") {
+  const put = () => db.storage.from(BUCKET).upload(file, new Blob([bytes], { type: contentType }), { contentType, upsert: true });
+  let { error } = await put();
+  if (error && /not.?found|bucket/i.test(error.message || "")) {
+    const made = await db.storage.createBucket(BUCKET, { public: false });
+    if (made.error && !/exist/i.test(made.error.message || "")) throw new Error(`${what} bucket: ${made.error.message}`);
+    ({ error } = await put());
+  }
+  if (error) throw new Error(`${what}: ${error.message || error}`);
+}
+
+// A link to one of these private files that works for `seconds` only, or null when it isn't there (or can't be
+// signed). Handed only to Admin, behind the admin sign-in (api/admin.js); the bucket itself stays private.
+export async function signedLink(db, file, seconds) {
+  const { data, error } = await db.storage.from(BUCKET).createSignedUrl(file, seconds);
+  if (error || typeof data?.signedUrl !== "string") return null;
+  return data.signedUrl;
+}
+
 // Deletes these notes (Admin -> Privacy, erasePerson.js). A note already gone is no error.
 export async function removeNotes(db, files) {
   if (!files.length) return;

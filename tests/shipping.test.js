@@ -47,14 +47,19 @@ const PLAIN = [
 const SOLD_LABEL = { status: "SUCCESS", object_id: "txn-fake-01", tracking_number: "9400100000000000000001", label_url: "https://example.test/label-fake.pdf", messages: [] };
 
 // A made-up Shippo: the ONE door the server is handed (api/_lib/shippo.js is the real one).
-function fakeShippo({ key = true, buy } = {}) {
+function fakeShippo({ key = true, buy, pdf } = {}) {
   const calls = [];
-  return {
+  const me = {
     calls,
+    // The label PDFs fetched for the shop's own copy (its link each time), apart from the calls above. pdf: how
+    // Shippo's PDF answers (a function; it may throw), changeable later; none, a small made-up PDF.
+    pdfs: [], pdf,
     connected: () => key,
     async createShipment(body) { calls.push(["shipment", structuredClone(body)]); return { object_id: "shp-fake-01", rates: body.extra?.signature_confirmation ? SIGNED : PLAIN, messages: [] }; },
     async createTransaction(body) { calls.push(["transaction", structuredClone(body)]); await new Promise((r) => setTimeout(r, 5)); return buy ? buy(body) : SOLD_LABEL; },
+    async labelPdf(url, how) { me.pdfs.push(url); return me.pdf ? me.pdf(url, how) : new TextEncoder().encode(`%PDF-1.4 made-up label from ${url}`); },
   };
+  return me;
 }
 // The shop's database and its private notes, as supabase-js answers them. Storage refuses a second file of one name
 // (upload without upsert), as the real one does.
@@ -93,6 +98,14 @@ function fakeShop({ orders = [ORIGINAL, PRINT, UNPAID, BY_HAND], from = FROM } =
           return blob.text().then((t) => { files[p] = t; return { data: { path: p }, error: null }; });
         },
         async remove(paths) { for (const p of paths) delete files[p]; return { data: [], error: null }; },
+        async list(dir, { limit = 100, offset = 0 } = {}) {
+          const names = Object.keys(files).filter((f) => f.startsWith(`${dir}/`)).map((f) => f.slice(dir.length + 1)).sort();
+          return { data: names.slice(offset, offset + limit).map((name) => ({ name })), error: null };
+        },
+        async createSignedUrl(p, seconds) {
+          return files[p] == null ? { data: null, error: { message: "Object not found", statusCode: "404" } }
+            : { data: { signedUrl: `https://store.example.test/object/sign/system/${p}?token=made-up-for-tests&for=${seconds}` }, error: null };
+        },
       }),
     },
   };
@@ -264,7 +277,7 @@ test("the buy: tracking onto the order, the label, its cost and when kept; the s
   const r = await shipBuy(db, { orderId: 41, rateId: "rate-usps-priority-01" }, { shippo });
   assert.deepEqual(shippo.calls.at(-1), ["transaction", { rate: "rate-usps-priority-01", label_file_type: "PDF", async: false, metadata: "Fonkiart order 41" }]);
   const { boughtAt, ...label } = r.label;
-  assert.deepEqual(label, { state: "bought", carrier: "usps", carrierName: "USPS", service: "Priority Mail", trackingNumber: "9400100000000000000001", labelUrl: "https://example.test/label-fake.pdf", amount: 24.1, insured: 1200, signature: true });
+  assert.deepEqual(label, { state: "bought", carrier: "usps", carrierName: "USPS", service: "Priority Mail", trackingNumber: "9400100000000000000001", labelUrl: "https://example.test/label-fake.pdf", amount: 24.1, insured: 1200, signature: true, kept: true });
   assert.ok(!Number.isNaN(Date.parse(boughtAt)));
   assert.deepEqual(r.tracking, { tracking_carrier: "usps", tracking_number: "9400100000000000000001", tracking_url: null });
   const order = db.tables.Orders.find((o) => o.id === 41);
@@ -376,7 +389,8 @@ async function admin(fn) {
   }
 }
 // And Orders' shipping costs (2026-12-14, tests/shipCost.test.js): the read for the list, and the one typed by hand.
-const KINDS = ["ship-status", "ship-rates", "ship-buy", "ships-from", "ships-from-set", "ship-costs", "ship-cost-set", "ship-cr", "ship-cr-set"];
+// And "Print label"'s link to the shop's own copy of the label (2026-12-15).
+const KINDS = ["ship-status", "ship-rates", "ship-buy", "ships-from", "ships-from-set", "ship-costs", "ship-cost-set", "ship-cr", "ship-cr-set", "ship-label-link"];
 
 test("Admin's sign-in guards every shipping op: no token, 401 and nothing done; signed in with no key, 503 'Shipping is not connected yet.'", async () => {
   await admin(async ({ call, reached, secret }) => {
@@ -422,15 +436,17 @@ test("only Admin reaches shipping: the buyer's checkout gains no shipping charge
 
 // ── The screens: Admin -> Orders -> "Ship this piece", and Settings -> Ships from, on the real server code above.
 const SwitchStandIn = ({ on, label, disabled, onClick }) => ({ type: "button", props: { role: "switch", "aria-checked": on, "aria-label": label, disabled, onClick, children: on ? "On" : "Off" } });
-async function panel(order, { key = true, from = FROM, art, extras = false, buy } = {}) {
+async function panel(order, { key = true, from = FROM, art, extras = false, buy, files = {} } = {}) {
   const s = await ship();
   const db = fakeShop({ from }), shippo = extras ? extrasShippo() : fakeShippo({ key, buy });
+  Object.assign(db.files, files);
   const asked = [];
   const adminAction = async (kind, payload = {}) => {
     asked.push(kind);
     if (kind === "ship-status") return s.shipStatus(db, payload, { shippo });
     if (kind === "ship-rates") return s.shipRates(db, payload, { shippo });
     if (kind === "ship-buy") return s.shipBuy(db, payload, { shippo });
+    if (kind === "ship-label-link") return s.shipLabelLink(db, payload);
     throw new Error(`unexpected ${kind}`);
   };
   const Screen = await component("src/admin/ShipPanel.jsx", {
@@ -671,4 +687,166 @@ test("Admin: UPS not switched on in Shippo: the Ship window stays open, says it 
   assert.deepEqual(shippo.calls.filter(([k]) => k === "transaction").map(([, b]) => b.rate), ["rate-ups-ground-02", "rate-usps-priority-02"]);
   assert.deepEqual(s.find((n) => n.type === "h3").map((n) => s.text(n)), ["Label bought"]);
   s.close();
+});
+
+// ── The shop's own copy of each label (Andy, 2026-12-15, after his first real label: "plz make sure you save the
+// labels in the system"). Shippo's PDF is kept in the shop's PRIVATE Storage, beside the label's note; "Print label"
+// opens it through a link that lasts two minutes and only Admin can ask for; a copy that fails never stops a buy.
+const TRACKED = [["Orders", { tracking_carrier: "usps", tracking_number: "9400100000000000000001" }]];
+const BOUGHT_BEFORE = { state: "bought", orderId: "41", carrier: "ups", service: "Ground Saver", trackingNumber: "1Z999AA10123456784", labelUrl: "https://example.test/label-before.pdf", amount: 6.43, insured: null, signature: false, boughtAt: "2026-12-15T18:00:00.000Z" };
+const kept = (db, id = 41) => JSON.parse(db.files[`ship-labels/${id}.json`]);
+
+test("the shop keeps its own copy of each label bought, privately: kept at the buy, the order touched only for its tracking; a copy that fails never stops the buy, Shippo's link stays, and it is kept later", async () => {
+  const { shipRates, shipBuy, shipStatus, LABEL_PDFS_DIR, labelPdfFile } = await ship();
+  assert.deepEqual([LABEL_PDFS_DIR, labelPdfFile(41)], ["ship-label-pdfs", "ship-label-pdfs/41.pdf"]);
+  const db = fakeShop(), shippo = fakeShippo();
+  await shipRates(db, { orderId: 41, parcel: PARCEL }, { shippo });
+  const r = await shipBuy(db, { orderId: 41, rateId: "rate-usps-priority-01" }, { shippo });
+  assert.deepEqual(shippo.pdfs, ["https://example.test/label-fake.pdf"], "Shippo's own link to the label, once");
+  assert.match(db.files["ship-label-pdfs/41.pdf"], /^%PDF-1\.4 made-up label/);
+  const note = kept(db);
+  assert.deepEqual([note.copy, note.labelUrl, note.trackingNumber, note.copyTried], ["kept", "https://example.test/label-fake.pdf", "9400100000000000000001", undefined]);
+  assert.ok(!Number.isNaN(Date.parse(note.copyAt)));
+  assert.deepEqual([r.label.kept, r.label.labelUrl, r.notice], [true, "https://example.test/label-fake.pdf", null]);
+  assert.deepEqual(db.updates, TRACKED, "one write to the order: its tracking, nothing else");
+  assert.equal((await shipStatus(db, { orderId: 41 }, { shippo })).label.kept, true);
+  assert.equal(shippo.pdfs.length, 1, "kept once: opening the window again fetches nothing");
+
+  // Shippo's PDF doesn't come: the label is still bought, tracked and printable from Shippo's link.
+  const db2 = fakeShop(), down = fakeShippo({ pdf: () => { throw new Error("Shippo's label didn't come in time."); } });
+  await shipRates(db2, { orderId: 41, parcel: PARCEL }, { shippo: down });
+  const t0 = Date.now();
+  const r2 = await quiet(() => shipBuy(db2, { orderId: 41, rateId: "rate-usps-priority-01" }, { shippo: down, now: t0 }));
+  assert.deepEqual([r2.label.state, r2.label.kept, r2.label.labelUrl, r2.notice], ["bought", false, "https://example.test/label-fake.pdf", null]);
+  assert.deepEqual(r2.tracking, { tracking_carrier: "usps", tracking_number: "9400100000000000000001", tracking_url: null });
+  assert.deepEqual(db2.updates, TRACKED);
+  assert.equal(db2.files["ship-label-pdfs/41.pdf"], undefined);
+  assert.deepEqual([kept(db2).state, kept(db2).copy, kept(db2).copyTried, kept(db2).trackingNumber], ["bought", undefined, new Date(t0).toISOString(), "9400100000000000000001"]);
+  assert.equal(down.calls.filter(([k]) => k === "transaction").length, 1, "bought once, never undone or bought again");
+  // Within ten minutes it is not asked again; after, Shippo answers and the copy is kept.
+  await quiet(() => shipStatus(db2, { orderId: 41 }, { shippo: down, now: t0 + 60e3 }));
+  assert.equal(down.pdfs.length, 1);
+  down.pdf = null;
+  const later = await shipStatus(db2, { orderId: 41 }, { shippo: down, now: t0 + 11 * 60e3 });
+  assert.deepEqual([later.label.kept, down.pdfs.length, kept(db2).copy, kept(db2).copyTried], [true, 2, "kept", undefined]);
+  assert.match(db2.files["ship-label-pdfs/41.pdf"], /^%PDF-/);
+  assert.deepEqual(db2.updates, TRACKED, "the order is never touched by the copy");
+});
+
+test("a label bought before the shop kept copies (order #23's case): kept once when its window opens or the Orders list loads, never the order; an erased one, never again", async () => {
+  const { shipStatus, shipCosts } = await ship();
+  const db = fakeShop(), shippo = fakeShippo();
+  db.files["ship-labels/41.json"] = JSON.stringify(BOUGHT_BEFORE);
+  const first = await shipStatus(db, { orderId: 41 }, { shippo });
+  assert.deepEqual([first.label.kept, shippo.pdfs], [true, ["https://example.test/label-before.pdf"]]);
+  const { copy, copyAt, ...same } = kept(db);
+  assert.deepEqual([copy, same], ["kept", BOUGHT_BEFORE], "every word of the note as it was, plus the copy");
+  assert.ok(!Number.isNaN(Date.parse(copyAt)));
+  assert.match(db.files["ship-label-pdfs/41.pdf"], /^%PDF-/);
+  await shipStatus(db, { orderId: 41 }, { shippo });
+  assert.equal(shippo.pdfs.length, 1, "once");
+  assert.deepEqual(db.updates, [], "the order row never touched");
+
+  // The Orders list: at most two kept per look, the costs answered as before; then none left to keep.
+  const many = fakeShop(), lister = fakeShippo();
+  for (const id of [41, 42, 43]) many.files[`ship-labels/${id}.json`] = JSON.stringify({ ...BOUGHT_BEFORE, orderId: String(id), labelUrl: `https://example.test/label-${id}.pdf` });
+  const plain = await shipCosts(many, { ids: [41, 42, 43] });
+  assert.deepEqual([Object.keys(plain.costs), lister.pdfs], [["41", "42", "43"], []], "without Shippo handed in, nothing fetched");
+  const one = await shipCosts(many, { ids: [41, 42, 43] }, { shippo: lister });
+  assert.deepEqual([one, lister.pdfs], [plain, ["https://example.test/label-41.pdf", "https://example.test/label-42.pdf"]]);
+  await shipCosts(many, { ids: [41, 42, 43] }, { shippo: lister });
+  await shipCosts(many, { ids: [41, 42, 43] }, { shippo: lister });
+  assert.equal(lister.pdfs.length, 3, "each kept once");
+  assert.deepEqual(Object.keys(many.files).filter((f) => f.startsWith("ship-label-pdfs/")).sort(), ["ship-label-pdfs/41.pdf", "ship-label-pdfs/42.pdf", "ship-label-pdfs/43.pdf"]);
+  // Shippo down while the list loads: the costs still answer.
+  const slow = fakeShop(), no = fakeShippo({ pdf: () => { throw new Error("Shippo's label couldn't be reached."); } });
+  slow.files["ship-labels/41.json"] = JSON.stringify(BOUGHT_BEFORE);
+  assert.deepEqual((await quiet(() => shipCosts(slow, { ids: [41] }, { shippo: no }))).costs["41"].amount, 6.43);
+
+  // Erased by Admin -> Privacy, no https link, or not bought: never fetched.
+  const gone = fakeShop(), never = fakeShippo();
+  gone.files["ship-labels/41.json"] = JSON.stringify({ ...BOUGHT_BEFORE, copy: "erased" });
+  gone.files["ship-labels/42.json"] = JSON.stringify({ ...BOUGHT_BEFORE, orderId: "42", labelUrl: "http://example.test/label.pdf" });
+  gone.files["ship-labels/43.json"] = JSON.stringify({ state: "unsure", at: "2026-12-15T18:00:00.000Z", rate: "rate-x" });
+  for (const id of [41, 42, 43]) await shipStatus(gone, { orderId: id }, { shippo: never });
+  await shipCosts(gone, { ids: [41, 42, 43] }, { shippo: never });
+  assert.deepEqual([never.pdfs, Object.keys(gone.files).filter((f) => f.endsWith(".pdf"))], [[], []]);
+});
+
+test("Print label's link: two minutes to the shop's own copy; Shippo's link when there is none; Admin's sign-in before it", async () => {
+  const { shipLabelLink } = await ship();
+  const db = fakeShop();
+  db.files["ship-labels/41.json"] = JSON.stringify({ ...BOUGHT_BEFORE, copy: "kept" });
+  db.files["ship-label-pdfs/41.pdf"] = "%PDF-1.4 made-up";
+  assert.deepEqual(await shipLabelLink(db, { orderId: 41 }), { url: "https://store.example.test/object/sign/system/ship-label-pdfs/41.pdf?token=made-up-for-tests&for=120", ours: true });
+  delete db.files["ship-label-pdfs/41.pdf"];
+  assert.deepEqual(await shipLabelLink(db, { orderId: 41 }), { url: "https://example.test/label-before.pdf", ours: false }, "the copy gone: Shippo's");
+  db.files["ship-labels/42.json"] = JSON.stringify({ ...BOUGHT_BEFORE, orderId: "42" });
+  assert.deepEqual(await shipLabelLink(db, { orderId: 42 }), { url: "https://example.test/label-before.pdf", ours: false }, "no copy yet: Shippo's");
+  db.files["ship-labels/43.json"] = JSON.stringify({ ...BOUGHT_BEFORE, orderId: "43", labelUrl: null });
+  await refused(shipLabelLink(db, { orderId: 43 }), 404, /^This label can't be opened from here\. Print it from your Shippo account, under Transactions\.$/);
+  await refused(shipLabelLink(db, { orderId: 44 }), 404, /^No label was bought for this order\.$/);
+  // The bucket stays private: only this link, and only through Admin's router after its sign-in (the gate test above
+  // holds "ship-label-link" in KINDS: no token, 401). Nothing else makes a link, and nothing makes the bucket public.
+  const code = read("api/_lib/shipping.js") + read("api/_lib/systemNote.js");
+  assert.equal((code.match(/createSignedUrl\(/g) || []).length, 1);
+  assert.doesNotMatch(code, /public:\s*true|getPublicUrl/);
+  assert.match(read("api/admin.js"), /body\.kind === "ship-label-link"\) return res\.status\(200\)\.json\(await shipLabelLink\(db, body\)\)/);
+});
+
+test("Shippo's label PDF: fetched from its own link without the shop's key, and only a real PDF is kept", async () => {
+  const { shippo, ShippoError } = await load("api/_lib/shippo.js");
+  const seen = [];
+  const answer = (body, status = 200) => async (url, init) => { seen.push([url, init.headers]); return new Response(body, { status }); };
+  const bytes = await shippo.labelPdf("https://deliver.example.test/label-41.pdf", { fetchImpl: answer(new TextEncoder().encode("%PDF-1.4 made-up")) });
+  assert.equal(String.fromCharCode(...bytes.slice(0, 5)), "%PDF-");
+  assert.deepEqual(seen, [["https://deliver.example.test/label-41.pdf", { Accept: "application/pdf" }]], "no key, no Authorization: only Accept");
+  const no = async (p, words) => assert.rejects(p, (e) => { assert.ok(e instanceof ShippoError); assert.match(e.message, words); return true; });
+  await no(shippo.labelPdf("http://deliver.example.test/label.pdf", { fetchImpl: answer("x") }), /isn't an https link/);
+  await no(shippo.labelPdf(null, { fetchImpl: answer("x") }), /isn't an https link/);
+  assert.equal(seen.length, 1, "a link that isn't https is never fetched");
+  await no(shippo.labelPdf("https://deliver.example.test/gone.pdf", { fetchImpl: answer("Not found", 404) }), /answered 404/);
+  await no(shippo.labelPdf("https://deliver.example.test/page", { fetchImpl: answer("<html>sign in</html>") }), /isn't a PDF/);
+  await no(shippo.labelPdf("https://deliver.example.test/x.pdf", { fetchImpl: async () => { throw new TypeError("fetch failed"); } }), /couldn't be reached/);
+  const door = read("api/_lib/shippo.js");
+  assert.doesNotMatch(door.slice(door.indexOf("async function labelPdf"), door.indexOf("export const shippo")), /Authorization|ShippoToken|shippoKey/);
+});
+
+test("Admin: Print label opens the shop's own copy in a new tab, opened inside the tap; no copy kept, it is Shippo's link as before", async () => {
+  const files = { "ship-labels/41.json": JSON.stringify({ ...BOUGHT_BEFORE, copy: "kept", copyAt: "2026-12-15T18:01:00.000Z" }), "ship-label-pdfs/41.pdf": "%PDF-1.4 made-up" };
+  const { s, asked } = await panel(ORIGINAL, { files });
+  assert.match(s.text(), /The tracking is saved on this order, and a copy of the label is kept in the shop's private records\./);
+  const [print] = s.find((n) => n.type === "a");
+  assert.deepEqual([s.text(print), print.props.href, print.props.target, print.props.rel], ["Print label ↗", "https://example.test/label-before.pdf", "_blank", "noopener noreferrer"], "Shippo's link stays under it");
+  const tabs = [];
+  const keep = globalThis.window;
+  const tap = async (el, opens = true) => {
+    globalThis.window = { open: (u, t) => {
+      if (!opens) return null;
+      const tab = { u, t, opener: "admin", went: [], closed: false, document: { title: "", body: { style: {}, textContent: "" } }, location: { replace: (x) => tab.went.push(x) }, close() { tab.closed = true; } };
+      tabs.push(tab);
+      return tab;
+    } };
+    let prevented = 0;
+    try { el.props.onClick({ preventDefault() { prevented += 1; } }); await rest(); } finally { if (keep === undefined) delete globalThis.window; else globalThis.window = keep; }
+    return prevented;
+  };
+  assert.equal(await tap(print), 1);
+  assert.equal(tabs.length, 1);
+  assert.deepEqual([tabs[0].u, tabs[0].t, tabs[0].opener, tabs[0].document.body.textContent, tabs[0].went], ["", "_blank", null, "Opening the label…", ["https://store.example.test/object/sign/system/ship-label-pdfs/41.pdf?token=made-up-for-tests&for=120"]]);
+  assert.deepEqual(asked, ["ship-status", "ship-label-link"]);
+  // The browser refuses the tab: the tap is the plain link (Shippo's), nothing asked.
+  assert.equal(await tap(print, false), 0);
+  assert.deepEqual(asked, ["ship-status", "ship-label-link"]);
+  s.close();
+
+  // No copy kept yet (Shippo down at the buy): the plain link to Shippo, no line about a copy.
+  const before = await panel(ORIGINAL, { files: { "ship-labels/41.json": JSON.stringify({ ...BOUGHT_BEFORE, copyTried: new Date().toISOString() }) } });
+  assert.match(before.s.text(), /The tracking is saved on this order\./);
+  assert.doesNotMatch(before.s.text(), /a copy of the label is kept/);
+  const [plainLink] = before.s.find((n) => n.type === "a");
+  assert.equal(await tap(plainLink), 0, "the link opens Shippo's label itself");
+  assert.equal(tabs.length, 1);
+  assert.deepEqual(before.asked, ["ship-status"]);
+  before.s.close();
 });

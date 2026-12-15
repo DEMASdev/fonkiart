@@ -160,6 +160,25 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
 
   const label = status.label;
   if (label?.state === "bought") {
+    // "Print label": the shop's own copy of the label (kept in its private records since 2026-12-15), through a link
+    // that lasts two minutes and only Admin can ask for. The tab opens inside the tap, as browsers only allow a new
+    // tab there, then goes to the copy. No copy kept, the tab refused, or the link not given: Shippo's own link.
+    const printLabel = (e) => {
+      if (!label.kept || typeof window === "undefined" || typeof window.open !== "function") return;
+      const tab = window.open("", "_blank");
+      if (!tab) return;
+      e.preventDefault();
+      try {
+        tab.opener = null;
+        tab.document.title = "Shipping label";
+        tab.document.body.style.cssText = "font:18px/1.5 Georgia,serif;color:#3a2d3b;padding:32px";
+        tab.document.body.textContent = "Opening the label…";
+      } catch { /* the tab is already elsewhere: nothing to write */ }
+      const shippoCopy = () => { if (label.labelUrl) tab.location.replace(label.labelUrl); else tab.close(); };
+      adminAction("ship-label-link", { orderId: order.id })
+        .then((r) => (typeof r?.url === "string" && /^https:\/\//.test(r.url) ? tab.location.replace(r.url) : shippoCopy()))
+        .catch((x) => { console.error("Print label:", x?.message || x); shippoCopy(); });
+    };
     return (
       <section className="ship-panel ship-done" aria-label="Shipping label">
         <h3 className="ship-title">Label bought</h3>
@@ -171,11 +190,11 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
           <div><dt>Signature</dt><dd>{label.signature ? "Signed for at the door" : "Not asked for"}</dd></div>
         </dl>
         <div className="ship-actions">
-          {label.labelUrl && <a className="ship-btn ship-btn-pink" href={label.labelUrl} target="_blank" rel="noopener noreferrer">Print label ↗</a>}
+          {(label.labelUrl || label.kept) && <a className="ship-btn ship-btn-pink" href={label.labelUrl || undefined} target="_blank" rel="noopener noreferrer" onClick={printLabel}>Print label ↗</a>}
           {onMarkShipped && order.status === "paid" && <button type="button" className="ship-btn" onClick={onMarkShipped}>Mark shipped…</button>}
         </div>
         {notice && <p className="ship-warn" role="status">{notice}</p>}
-        <p className="ship-how">The tracking is saved on this order.{order.status === "paid" ? " “Mark shipped…” asks before the collector is emailed." : ""}</p>
+        <p className="ship-how">{`The tracking is saved on this order${label.kept ? ", and a copy of the label is kept in the shop's private records" : ""}.`}{order.status === "paid" ? " “Mark shipped…” asks before the collector is emailed." : ""}</p>
       </section>
     );
   }

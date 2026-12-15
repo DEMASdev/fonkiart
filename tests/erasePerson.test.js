@@ -403,6 +403,46 @@ test("a From Costa Rica note: deleted with an order the erase deletes, kept with
   assert.deepEqual(ids(stuck, "Orders"), [1201, 1202, 1203, 1204, 1300, 1301], "no order deleted while its note stays");
 });
 
+// The shop's own copy of a shipping label (ship-label-pdfs/<order>.pdf, 2026-12-15, tests/shipping.test.js): it shows
+// the collector's NAME and ADDRESS, so it is DELETED with a kept sale and a deleted order alike, before either is
+// touched. The label's note (ship-labels/) stays with the sale, marked so the copy is never fetched from Shippo again.
+test("the shop's copy of a shipping label: deleted with a kept sale (its note marked, never fetched again) and with a deleted order; one that can't be deleted keeps its sale", async () => {
+  const m = await erase();
+  const label = (id) => JSON.stringify({ state: "bought", orderId: String(id), carrier: "usps", service: "Priority Mail", trackingNumber: "9400100000000000000001", labelUrl: `https://example.test/label-${id}.pdf`, amount: 24.1, boughtAt: ago(14), copy: "kept", copyAt: ago(14) });
+  const files = {
+    "ship-labels/1202.json": label(1202), "ship-label-pdfs/1202.pdf": "%PDF-1.4 Ana Test, 1 Palm Way, Miami",
+    "ship-labels/1203.json": label(1203), "ship-label-pdfs/1203.pdf": "%PDF-1.4 Ana Test, 1 Palm Way, Miami",
+    "ship-labels/1300.json": label(1300), "ship-label-pdfs/1300.pdf": "%PDF-1.4 Bob Test",
+  };
+  const db = shop();
+  Object.assign(db.files, files);
+  const { out } = await findAndErase(m, db);
+  assert.equal(out.complete, true, JSON.stringify(out.steps));
+  assert.deepEqual(Object.keys(db.files).filter((f) => f.startsWith("ship-label-pdfs/")), ["ship-label-pdfs/1300.pdf"], "only Bob's copy is left");
+  const { copy, ...rest } = JSON.parse(db.files["ship-labels/1202.json"]);
+  const { copy: was, ...before } = JSON.parse(files["ship-labels/1202.json"]);
+  assert.deepEqual([was, copy, rest], ["kept", "erased", before], "the sale keeps its label's note, marked erased, nothing else changed");
+  assert.equal(db.files["ship-labels/1300.json"], files["ship-labels/1300.json"], "nobody else's note touched");
+  assert.equal(db.tables.Orders.find((o) => o.id === 1202).ship_name, null, "the sale cleared after its copy went");
+  // Opened again afterwards (Admin -> Orders -> Ship): the copy is never fetched from Shippo again.
+  const { shipStatus, shipLabelLink } = await load("api/_lib/shipping.js");
+  const fetched = [];
+  const shippo = { connected: () => true, labelPdf: async (u) => { fetched.push(u); return new TextEncoder().encode("%PDF-1.4"); } };
+  const seen = await shipStatus(db, { orderId: 1202 }, { shippo });
+  assert.deepEqual([seen.label.state, seen.label.kept, fetched, db.files["ship-label-pdfs/1202.pdf"]], ["bought", false, [], undefined]);
+  assert.deepEqual(await shipLabelLink(db, { orderId: 1202 }), { url: "https://example.test/label-1202.pdf", ours: false });
+
+  // Storage refuses: the sale is NOT cleared (so it is found and erased again), and it is said.
+  const stuck = shop({ fail: { "storage.remove": "Storage is down" } });
+  Object.assign(stuck.files, files);
+  const again = await findAndErase(m, stuck);
+  assert.deepEqual([stepOf(again.out, "sales").ok, stepOf(again.out, "sales").did], [false, "Not done"]);
+  assert.match(stepOf(again.out, "sales").error, /label copy: .*Storage is down/);
+  assert.equal(stuck.tables.Orders.find((o) => o.id === 1202).ship_name, "Ana Test", "not cleared while its copy stays");
+  assert.ok(stuck.files["ship-label-pdfs/1202.pdf"]);
+  assert.equal(JSON.parse(stuck.files["ship-labels/1202.json"]).copy, "erased", "never fetched again meanwhile");
+});
+
 // ── 5. refusing, with nothing done ──────────────────────────────
 
 test("an order still under way stops it: nothing is erased, and Admin is told why", async () => {

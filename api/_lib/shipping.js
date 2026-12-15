@@ -24,7 +24,7 @@
 // or fedex"): FedEx's 2026 estimate for its box, and the real DHL or FedEx quote Aliana types, kept per order in
 // ship-cr/<order>.json once it is saved or the order goes out (the freeze: src/lib/shipCost.js). Admin only, the same.
 import { InputError } from "./errors.js";
-import { claimNote, listNotes, readNote, removeNotes, writeNote } from "./systemNote.js";
+import { claimNote, keepFile, listNotes, readNote, removeNotes, signedLink, writeNote } from "./systemNote.js";
 import { PAID_STATUSES } from "./artworks.js";
 import { isHttpsLink } from "./adminOps.js";
 import { PRESETS, SHIP_CARRIERS, carrierKey, carrierNotOn, carrierOffWords, extrasKey, insuredFor, parcelOf, ratesFor, shipDefaults, shipsFromOf, usCountry } from "../../src/lib/shipLabel.js";
@@ -39,6 +39,20 @@ export const COSTS_DIR = "ship-costs";
 const labelFile = (id) => `${LABELS_DIR}/${id}.json`;
 const quoteFile = (id) => `${QUOTES_DIR}/${id}.json`;
 export const costFile = (id) => `${COSTS_DIR}/${id}.json`;
+// The shop's own copy of each label bought (Andy, 2026-12-15, after his first real label: "plz make sure you save the
+// labels in the system"). Shippo's PDF, kept in the same private Storage beside its note, so a label never hangs on
+// Shippo's link alone. It shows the collector's name and address, so: private bucket only, opened only through a link
+// that lasts LINK_SECONDS and only Admin can ask for (ship-label-link), and deleted by Admin -> Privacy's erase
+// (erasePerson.js, eraseLabelCopies below). Keeping it never blocks or undoes a bought label (keepCopy).
+export const LABEL_PDFS_DIR = "ship-label-pdfs";
+export const labelPdfFile = (id) => `${LABEL_PDFS_DIR}/${id}.pdf`;
+const LINK_SECONDS = 120;
+// A copy that failed is tried again, at most this often, when Admin opens the order's Ship window or the Orders list.
+const COPY_RETRY_MS = 10 * 60 * 1000;
+// The Orders list keeps at most this many missing copies per look, so it never waits on Shippo for long.
+const COPIES_AT_ONCE = 2;
+// At the buy, the copy is waited for this long at most, so the answer to "Buy label" is never held up for long.
+const BUY_WAIT_MS = 4000;
 // Prices are bought within this long of being seen; after it, she asks for them again.
 const QUOTE_MS = 6 * 60 * 60 * 1000;
 // A buy that has not finished after this long ended without saying how (the server stopped): unsure.
@@ -127,17 +141,83 @@ export function labelView(note, now = Date.now()) {
   if (!note || typeof note !== "object" || !note.state) return null;
   if (note.state === "bought") {
     const { carrier, service, trackingNumber, labelUrl, amount, insured, signature, boughtAt } = note;
-    return { state: "bought", carrier, carrierName: SHIP_CARRIERS[carrier] || "", service, trackingNumber, labelUrl: isHttpsLink(labelUrl) ? labelUrl : null, amount, insured: insured ?? null, signature: !!signature, boughtAt };
+    return { state: "bought", carrier, carrierName: SHIP_CARRIERS[carrier] || "", service, trackingNumber, labelUrl: isHttpsLink(labelUrl) ? labelUrl : null, amount, insured: insured ?? null, signature: !!signature, boughtAt, kept: note.copy === "kept" };
   }
   if (note.state === "buying" && now - Date.parse(note.at || 0) < BUYING_MS) return { state: "buying" };
   return { state: "unsure", text: UNSURE };
 }
 
 // ship-status: is Shippo connected, is the Ships-from address in, and this order's label, if one was bought.
-export async function shipStatus(db, body = {}, { shippo }) {
+export async function shipStatus(db, body = {}, { shippo, now = Date.now() }) {
   const id = idOf(body.orderId);
-  const [from, label] = await Promise.all([readNote(db, FROM_NOTE), readNote(db, labelFile(id), { strict: true })]);
-  return { connected: shippo.connected(), shipsFrom: !!shipsFromOf(from).from, label: labelView(label) };
+  const [from, note] = await Promise.all([readNote(db, FROM_NOTE), readNote(db, labelFile(id), { strict: true })]);
+  // A label bought before the shop kept copies (order #23, 2026-12-15), or one whose copy failed: kept now, once.
+  const label = needsCopy(note, now) ? await keepCopy(db, id, { shippo, now }) : note;
+  return { connected: shippo.connected(), shipsFrom: !!shipsFromOf(from).from, label: labelView(label, now) };
+}
+
+// ── The shop's copy of a label ──────────────────────────────────────────────────────────────────────────────────────
+// A bought label with Shippo's https link and no copy yet ("erased": Admin -> Privacy took it away, never fetched again).
+const needsCopy = (note, now) => note?.state === "bought" && note.copy !== "kept" && note.copy !== "erased" && isHttpsLink(note.labelUrl)
+  && !(now - Date.parse(note.copyTried || 0) < COPY_RETRY_MS);
+
+// Fetches the label's PDF from Shippo and keeps it in the private bucket, then marks its note copy: "kept". Never
+// throws, and never touches the order: a failure only notes when it was tried (copyTried), so it is tried again later,
+// and Shippo's own link stays. Answers the label's note as it now is.
+async function keepCopy(db, id, { shippo, now = Date.now(), waitMs }) {
+  const at = new Date(now).toISOString();
+  try {
+    const note = await readNote(db, labelFile(id), { strict: true });
+    if (!needsCopy(note, now)) return note;
+    const pdf = await shippo.labelPdf(note.labelUrl, { waitMs });
+    await keepFile(db, labelPdfFile(id), pdf, "application/pdf", "label copy");
+    const fresh = await readNote(db, labelFile(id), { strict: true });
+    // Erased while it came (Admin -> Privacy): it goes again at once.
+    if (fresh.state !== "bought" || fresh.copy === "erased") { await removeNotes(db, [labelPdfFile(id)]); return fresh; }
+    const { copyTried, ...rest } = fresh; // eslint-disable-line no-unused-vars
+    const kept = { ...rest, copy: "kept", copyAt: at };
+    await writeNote(db, labelFile(id), kept, "shipping label");
+    return kept;
+  } catch (e) {
+    console.warn(`ship label copy: order ${id}: not kept this time:`, e?.message || e);
+    try {
+      const fresh = await readNote(db, labelFile(id), { strict: true });
+      if (fresh.state !== "bought" || fresh.copy === "kept" || fresh.copy === "erased") return fresh;
+      const tried = { ...fresh, copyTried: at };
+      await writeNote(db, labelFile(id), tried, "shipping label");
+      return tried;
+    } catch { return {}; }
+  }
+}
+
+// ship-label-link: body { orderId }. "Print label": a link to the shop's own copy that works for LINK_SECONDS, or
+// Shippo's link when there is no copy. Answers { url, ours }. Admin only (api/admin.js); no Shippo key needed.
+export async function shipLabelLink(db, body = {}) {
+  const id = idOf(body.orderId);
+  const note = await readNote(db, labelFile(id), { strict: true });
+  if (note.state !== "bought") throw new InputError("No label was bought for this order.", 404);
+  const url = note.copy === "kept" ? await signedLink(db, labelPdfFile(id), LINK_SECONDS) : null;
+  if (url) return { url, ours: true };
+  if (isHttpsLink(note.labelUrl)) return { url: note.labelUrl, ours: false };
+  throw new InputError("This label can't be opened from here. Print it from your Shippo account, under Transactions.", 404);
+}
+
+// Admin -> Privacy (erasePerson.js), before a sale is cleared or an order deleted: the copies of these orders' labels
+// go (they show the collector's name and address), and each label's note is marked copy: "erased" first, so no copy
+// is ever fetched again. The note itself (carrier, tracking, cost) stays with the sale. Throws on any failure, so the
+// erase stops before the order is cleared and can be run again. Answers how many copies went.
+export async function eraseLabelCopies(db, ids) {
+  const want = [...new Set(ids.map(String))];
+  if (!want.length) return 0;
+  const [pdfs, notes] = await Promise.all([listNotes(db, LABEL_PDFS_DIR), listNotes(db, LABELS_DIR)]);
+  const noted = new Set(notes), copied = new Set(pdfs);
+  for (const id of want.filter((x) => noted.has(`${x}.json`))) {
+    const note = await readNote(db, labelFile(id), { strict: true });
+    if (note.state === "bought" && note.copy !== "erased") await writeNote(db, labelFile(id), { ...note, copy: "erased" }, "shipping label");
+  }
+  const files = want.filter((x) => copied.has(`${x}.pdf`)).map(labelPdfFile);
+  await removeNotes(db, files);
+  return files.length;
 }
 
 // ships-from / ships-from-set: the shop's Ships-from address (Admin -> Settings -> Ships from).
@@ -288,8 +368,10 @@ export async function shipBuy(db, body = {}, { shippo, now = Date.now() }) {
     parcel: parcelOf(quote.parcel).parcel ?? null,
   };
   let notice = null;
+  let noted = false;
   try {
     await writeNote(db, labelFile(id), label, "shipping label");
+    noted = true;
   } catch (e) {
     console.error(`ship-buy: order ${id}: the label is BOUGHT but its note couldn't be saved:`, e?.message || e);
     notice = "The label is bought, but the shop couldn't keep its details. Print it now: Shippo also keeps it under Transactions.";
@@ -303,7 +385,14 @@ export async function shipBuy(db, body = {}, { shippo, now = Date.now() }) {
       notice ||= "The label is bought, but its tracking couldn't be saved on the order. Add it with “Shipped with a carrier”.";
     } else tracking = { tracking_carrier: rate.carrier, tracking_number: number, tracking_url: null };
   } else notice ||= "The label is bought. Its tracking number has a shape the order can't keep, so add it by hand with “Shipped with a carrier”.";
-  return { label: labelView(label, now), tracking, notice };
+  // Last, once the label and the tracking are safe: the shop's own copy of the PDF, waited for briefly. Never throws:
+  // one not kept now is kept later (ship-status, ship-costs), and Shippo's link stays meanwhile.
+  let saved = label;
+  if (noted) {
+    const copied = await keepCopy(db, id, { shippo, now, waitMs: BUY_WAIT_MS });
+    if (copied.state === "bought") saved = copied;
+  }
+  return { label: labelView(saved, now), tracking, notice };
 }
 
 // ── What shipping really cost: Admin -> Orders ─────────────────────────────────────────────────────────────────────
@@ -318,17 +407,19 @@ const AT_ONCE = 8;
 // ship-costs: body { ids: [order ids] }. ONE request for the whole list: the two folders are listed once each, and
 // only the notes of the orders asked for that are there are read. Answers { costs: { <order id>: { amount, source:
 // "label" | "hand", carrier?, service?, at } } }; an order with no cost is left out.
-export async function shipCosts(db, body = {}) {
+export async function shipCosts(db, body = {}, { shippo = null, now = Date.now() } = {}) {
   if (!Array.isArray(body.ids) || body.ids.length > MAX_ASKED) throw new InputError("Which orders?");
   const ids = [...new Set(body.ids.map(idOf))];
   const named = (names) => new Set(names.filter((n) => n.endsWith(".json")).map((n) => n.slice(0, -5)));
   const [labels, typed] = (await Promise.all([listNotes(db, LABELS_DIR), listNotes(db, COSTS_DIR)])).map(named);
   const todo = ids.filter((id) => labels.has(id) || typed.has(id));
   const costs = {};
+  const copyLater = [];
   for (let i = 0; i < todo.length; i += AT_ONCE) {
     await Promise.all(todo.slice(i, i + AT_ONCE).map(async (id) => {
       if (labels.has(id)) {
         const label = await readNote(db, labelFile(id), { strict: true });
+        if (shippo && needsCopy(label, now)) copyLater.push(id);
         const amount = label.state === "bought" ? asCost(label.amount) : null;
         if (amount !== null) {
           costs[id] = { amount, source: "label", carrier: SHIP_CARRIERS[label.carrier] || null, service: words(label.service, 80) || null, at: label.boughtAt || null };
@@ -342,6 +433,9 @@ export async function shipCosts(db, body = {}) {
       }
     }));
   }
+  // A label with no copy kept yet (one bought before the shop kept copies): a few kept now, as the Orders list opens,
+  // so none waits for its Ship window to be opened. Never more than COPIES_AT_ONCE a look; never a failure here.
+  for (const id of copyLater.sort().slice(0, COPIES_AT_ONCE)) await keepCopy(db, id, { shippo, now });
   return { costs };
 }
 

@@ -49,10 +49,32 @@ async function post(path, body, { key = shippoKey(), fetchImpl = globalThis.fetc
   return json;
 }
 
+// The label's own PDF, from the https link Shippo gave for it when it was bought (the label_url). That link is the
+// label's own, so the shop's key is NOT sent with it: the key goes to api.goshippo.com only. Answers the PDF's bytes,
+// or throws (no reply in time, not found, not a PDF, too big); the caller keeps Shippo's link either way.
+const LABEL_WAIT_MS = 8000;
+const PDF_MAX = 8 * 1024 * 1024;
+async function labelPdf(url, { waitMs = LABEL_WAIT_MS, fetchImpl = globalThis.fetch } = {}) {
+  if (!/^https:\/\/[^\s/]+\//i.test(String(url ?? ""))) throw new ShippoError("The label's link isn't an https link.");
+  let r;
+  try {
+    r = await fetchImpl(String(url), { headers: { Accept: "application/pdf" }, signal: typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(waitMs) : undefined });
+  } catch (e) {
+    throw new ShippoError(e?.name === "TimeoutError" ? "Shippo's label didn't come in time." : "Shippo's label couldn't be reached.", { sure: false });
+  }
+  if (!r.ok) throw new ShippoError(`Shippo's label answered ${r.status}.`, { status: r.status });
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes.length > PDF_MAX) throw new ShippoError("Shippo's label is too big to keep.");
+  if (bytes.length < 5 || String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") throw new ShippoError("Shippo's label isn't a PDF.");
+  return bytes;
+}
+
 // connected(): is there a key. createShipment(): the prices for a parcel (POST /shipments, async false).
-// createTransaction(): buys the label for one of those prices (POST /transactions).
+// createTransaction(): buys the label for one of those prices (POST /transactions). labelPdf(): the bought label's PDF,
+// for the shop's own copy (shipping.js keepCopy).
 export const shippo = {
   connected: () => !!shippoKey(),
   createShipment: (body, how) => post("/shipments/", body, how),
   createTransaction: (body, how) => post("/transactions/", body, how),
+  labelPdf,
 };
