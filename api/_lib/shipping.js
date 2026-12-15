@@ -21,15 +21,16 @@
 // ship-costs/<order>.json. Read and written only here, behind the admin sign-in; no buyer's response carries it.
 // And what the same order would cost to send from Costa Rica (Andy, 2026-12-14: "We do want to know the cost of shipping
 // from CR!! For admin to know only and each order to save separately ( $ this much if shipped from CR ) be it using dhl
-// or fedex"): FedEx's 2026 estimate for its box, and the real DHL or FedEx quote Aliana types, kept per order in
-// ship-cr/<order>.json once it is saved or the order goes out (the freeze: src/lib/shipCost.js). Admin only, the same.
+// or fedex"): FedEx's and DHL's 2026 estimates for its box (DHL's since 2026-12-15: "i want to know also using DHL from
+// CR"), and the real DHL or FedEx quote Aliana types, kept per order in ship-cr/<order>.json once it is saved or the
+// order goes out (the freeze: src/lib/shipCost.js). Admin only, the same.
 import { InputError } from "./errors.js";
 import { claimNote, keepFile, listNotes, readNote, removeNotes, signedLink, writeNote } from "./systemNote.js";
 import { PAID_STATUSES } from "./artworks.js";
 import { isHttpsLink } from "./adminOps.js";
 import { PRESETS, SHIP_CARRIERS, carrierKey, carrierNotOn, carrierOffWords, extrasKey, insuredFor, parcelOf, ratesFor, shipDefaults, shipsFromOf, usCountry } from "../../src/lib/shipLabel.js";
 import { PICKUP, TRACKING_NUMBER_RE, isPickup } from "../../src/lib/tracking.js";
-import { LABEL_COST, costOf, crEstimate, crGoneOut, crQuoteOf } from "../../src/lib/shipCost.js";
+import { LABEL_COST, costOf, crEstimate, crGoneOut, crQuoteOf, dhlEstimate, dhlZone } from "../../src/lib/shipCost.js";
 
 export const FROM_NOTE = "ships-from.json";
 const LABELS_DIR = "ship-labels";
@@ -461,11 +462,14 @@ export async function shipCostSet(db, body = {}, { now = Date.now() } = {}) {
 }
 
 // ── From Costa Rica: Admin -> Orders ───────────────────────────────────────────────────────────────────────────────
-// Each order's note (ship-cr/<order>.json) holds the figure KEPT with it: { orderId, box: { key, name, length, width,
-// height, weight, from: "chosen" | "label" | "piece" }, estimate (crEstimate, or null for an address FedEx prices in
-// another zone), quote: { carrier, amount, at } | null, keptAt, keptWhen: "saved" | "shipped" }. An order with no note
-// isn't kept yet: its estimate is worked out on each read, by the current price list (the rule: src/lib/shipCost.js).
-// erasePerson.js deletes the note with an order it deletes.
+// Each order's note (ship-cr/<order>.json) holds the figures KEPT with it: { orderId, box: { key, name, length, width,
+// height, weight, from: "chosen" | "label" | "piece" }, estimate (FedEx's: crEstimate, or null for an address FedEx
+// prices in another zone), dhl (DHL's: dhlEstimate, named by its list id, or null for an address outside DHL's zones 2
+// and 3), quote: { carrier, amount, at } | null, keptAt, keptWhen: "saved" | "shipped" }. An order with no note isn't
+// kept yet: its estimates are worked out on each read, by the current price lists (the rule: src/lib/shipCost.js).
+// A note kept before DHL's figure was added (no `dhl` in it) gets DHL's priced ONCE, from its kept box, and written
+// beside FedEx's, which is never touched; after that it is only read. erasePerson.js deletes the note with an order it
+// deletes.
 export const CR_DIR = "ship-cr";
 export const crFile = (id) => `${CR_DIR}/${id}.json`;
 const CR_NOTE = "Costa Rica estimate";
@@ -494,6 +498,7 @@ const okQuote = (q) => !!q && typeof q === "object" && asCost(q.amount) !== null
 const crView = (n, label) => ({
   box: n.box,
   estimate: n.estimate && typeof n.estimate === "object" ? n.estimate : null,
+  dhl: n.dhl && typeof n.dhl === "object" ? n.dhl : null,
   quote: okQuote(n.quote) ? { carrier: n.quote.carrier, amount: asCost(n.quote.amount), at: n.quote.at || null } : null,
   kept: n.keptAt ? { at: n.keptAt, when: n.keptWhen === "shipped" ? "shipped" : "saved" } : null,
   labelBox: label || null,
@@ -505,7 +510,7 @@ const startBox = (label, art) => label || presetBox(shipDefaults(art).preset, "p
 async function ordersById(db, ids) {
   const out = [];
   for (let i = 0; i < ids.length; i += AT_A_TIME) {
-    const { data, error } = await db.from("Orders").select("id,item_title,status,ship_country,ship_state,tracking_carrier,tracking_number,tracking_url").in("id", ids.slice(i, i + AT_A_TIME));
+    const { data, error } = await db.from("Orders").select("id,item_title,status,ship_country,ship_state,ship_city,tracking_carrier,tracking_number,tracking_url").in("id", ids.slice(i, i + AT_A_TIME));
     if (error) throw new Error(`Orders: ${error.message || error}`);
     out.push(...(data || []));
   }
@@ -521,6 +526,22 @@ async function piecesByTitle(db, titles) {
     for (const a of data || []) pieces.set(a.title, pieces.has(a.title) ? null : a);
   }
   return pieces;
+}
+
+// A note kept before DHL's figure was added: DHL's priced once, from the kept box, and written beside FedEx's (the rest
+// of the note exactly as it was). Read again just before writing, so a box Aliana saved a moment ago is never written
+// over; if it can't be written now, it is shown, and kept on the next read.
+async function keepDhl(db, id, note, order) {
+  const next = { ...note, dhl: dhlEstimate(note.box, dhlZone(order)) };
+  try {
+    const now = await readNote(db, crFile(id), { strict: true });
+    // Changed since it was read (a box or quote saved a moment ago): show what is there now, write nothing.
+    if (JSON.stringify(now) !== JSON.stringify(note)) return !isCrNote(now) ? next : "dhl" in now ? now : { ...now, dhl: dhlEstimate(now.box, dhlZone(order)) };
+    await writeNote(db, crFile(id), next, CR_NOTE);
+  } catch (e) {
+    console.warn(`ship-cr: order ${id}: its DHL figure couldn't be kept just now (it is shown, and kept on the next read):`, e?.message || e);
+  }
+  return next;
 }
 
 // ship-cr: body { ids: [order ids] }. ONE request for the whole list. Answers { cr: { <order id>: { box, estimate,
@@ -547,7 +568,7 @@ export async function shipCr(db, body = {}, { now = Date.now() } = {}) {
       let note = kept.has(id) ? await readNote(db, crFile(id), { strict: true }) : null;
       if (!isCrNote(note)) {
         const start = startBox(box, pieces.get(o.item_title));
-        const live = { orderId: id, box: start, estimate: inZoneB(o) ? crEstimate(start) : null, quote: null };
+        const live = { orderId: id, box: start, estimate: inZoneB(o) ? crEstimate(start) : null, dhl: dhlEstimate(start, dhlZone(o)), quote: null };
         note = null;
         if (crGoneOut(o, label?.state === "bought")) {
           const keep = { ...live, keptAt: at, keptWhen: "shipped" };
@@ -562,6 +583,7 @@ export async function shipCr(db, body = {}, { now = Date.now() } = {}) {
         cr[id] = crView(note || live, box);
         return;
       }
+      if (!("dhl" in note)) note = await keepDhl(db, id, note, o);
       cr[id] = crView(note, box);
     }));
   }
@@ -569,8 +591,8 @@ export async function shipCr(db, body = {}, { now = Date.now() } = {}) {
 }
 
 // ship-cr-set: body { orderId, box?: a preset's key or "label", quote?: { carrier: "dhl" | "fedex", amount } | null }.
-// Saves either or both, and keeps the order's figure: a box chosen prices it again by the current list (she asked);
-// a quote alone leaves the kept estimate exactly as it was. An empty amount (or quote: null) takes the quote off.
+// Saves either or both, and keeps the order's figures: a box chosen prices both again by the current lists (she
+// asked); a quote alone leaves the kept estimates exactly as they were. An empty amount (or quote: null) takes the quote off.
 // Refused for a pickup or hand delivery. Answers { cr }.
 export async function shipCrSet(db, body = {}, { now = Date.now() } = {}) {
   const id = idOf(body.orderId);
@@ -591,6 +613,8 @@ export async function shipCrSet(db, body = {}, { now = Date.now() } = {}) {
   const was = isCrNote(had) ? had : null;
   const at = new Date(now).toISOString();
   let box = was?.box, estimate = was ? was.estimate ?? null : null, keptAt = was?.keptAt, keptWhen = was?.keptWhen;
+  // DHL's figure: as kept; a note kept before DHL's was added gets it priced once, below, from its kept box.
+  let dhl = was && "dhl" in was ? was.dhl : undefined;
   if (wantsBox) {
     box = body.box === "label" ? fromLabel : presetBox(body.box, "chosen");
     if (!box) throw new InputError("This order has no label bought here, so it has no label box to choose.", 409);
@@ -598,11 +622,13 @@ export async function shipCrSet(db, body = {}, { now = Date.now() } = {}) {
   if (wantsBox || !was) {
     box ||= startBox(fromLabel, await artFor(db, order.item_title));
     estimate = inZoneB(order) ? crEstimate(box) : null;
+    dhl = undefined;
     keptAt = at;
     keptWhen = "saved";
   }
+  if (dhl === undefined) dhl = dhlEstimate(box, dhlZone(order));
   const next = {
-    orderId: id, box, estimate,
+    orderId: id, box, estimate, dhl,
     quote: wantsQuote ? (quote ? { ...quote, at } : null) : (okQuote(was?.quote) ? was.quote : null),
     keptAt, keptWhen,
   };

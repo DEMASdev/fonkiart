@@ -248,8 +248,8 @@ test("every outside service the code talks to is named on the page", async () =>
   const all = (await privacy()).words();
   const named = [[/(^|\.)stripe\.com$/, "Stripe"], [/(^|\.)brevo\.com$/, "Brevo"], [/(^|\.)(googleapis|gstatic)\.com$/, "Google"], [/(^|\.)supabase\.(co|com)$/, "Supabase"], [/(^|\.)vercel\.(com|app)$/, "Vercel"], [/(^|\.)goshippo\.com$/, "Shippo"]];
   // Not services the site talks to: names inside pictures and page data, our own address, and places a
-  // person goes to only by tapping a link (social pages, a delivery company's tracking page, Link's site).
-  const notServices = /(^|\.)(w3\.org|schema\.org|fonkiart\.com|link\.com|usps\.com|ups\.com|fedex\.com|dhl\.com|instagram\.com|facebook\.com|tiktok\.com)$/;
+  // person goes to only by tapping a link (social pages, a delivery company's tracking page or its price list, Link's site).
+  const notServices = /(^|\.)(w3\.org|schema\.org|fonkiart\.com|link\.com|usps\.com|ups\.com|fedex\.com|dhl\.com|express\.dhl|instagram\.com|facebook\.com|tiktok\.com)$/;
   const hosts = new Set(code.flatMap((f) => [...read(f).matchAll(/(?:https?|wss?):\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)].map((m) => m[1].toLowerCase())));
   assert.ok(hosts.size > 8, "the code was read");
   for (const host of hosts) {

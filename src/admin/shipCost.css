@@ -47,16 +47,17 @@
 .orders-tab .o-cost-save:focus-visible, .orders-tab .o-cost-cancel:focus-visible { outline:3px solid #df88b7;outline-offset:2px; }
 .orders-tab .o-cost-hint { margin:0;font-size:16px;line-height:1.5;color:#5b4a5c;max-width:60ch; }
 
-/* "From Costa Rica" (ShipCost.jsx CrLine): under the US cost, quieter, on a pink dashed rule. The figure in the serif;
-   the estimate's words in plum; a figure kept with the order carries a small gold diamond. */
+/* "From Costa Rica" (ShipCost.jsx CrLine): under the US cost, quieter, on a pink dashed rule. One line per carrier,
+   FedEx then DHL: the figure in the serif, in a column of its own so the two read against each other; the service in
+   plum; a real quote's words in deep gold; the lower of the two carries a quiet gold "Lower". A figure kept with the
+   order carries a small gold diamond. */
 .orders-tab .o-cr { display:flex;flex-direction:column;gap:2px;margin-top:10px;padding-top:8px;border-top:1px dashed rgba(223,136,183,.6);font-size:16px;line-height:1.4; }
-.orders-tab .o-cr-k { font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:#7a5f7c; }
-.orders-tab .o-cr-main { display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px; }
-.orders-tab .o-cr-v { font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;line-height:1.15;font-variant-numeric:lining-nums;color:#1c1a18; }
+.orders-tab .o-cr-row { display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px; }
+.orders-tab .o-cr-v { min-width:96px;font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;line-height:1.15;font-variant-numeric:lining-nums tabular-nums;color:#1c1a18; }
 .orders-tab .o-cr-what { font-size:16px;color:#5b4a5c; }
-.orders-tab .o-cr[data-from="quote"] .o-cr-what { color:#8a6a20; }
-.orders-tab .o-cr[data-from="none"] .o-cr-what { font-style:italic;color:#7a5f7c; }
-.orders-tab .o-cr-more { font-size:16px;color:#7a5f7c; }
+.orders-tab .o-cr-row[data-from="quote"] .o-cr-what { color:#8a6a20; }
+.orders-tab .o-cr-row[data-from="none"] .o-cr-what { font-style:italic;color:#7a5f7c; }
+.orders-tab .o-cr-lower { font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:#8a6a20; }
 .orders-tab .o-cr-foot { display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin-top:2px; }
 .orders-tab .o-cr-kept { font-size:16px;font-style:italic;color:#7a5f7c; }
 .orders-tab .o-cr-kept.is-on { font-style:normal;color:#8a6a20; }
@@ -102,12 +103,18 @@
 .orders-tab .cr-kept.is-on { color:#1c1a18; }
 .orders-tab .cr-kept-mark { flex:none; }
 
-/* "Shipping so far": the same orders, priced from Costa Rica. */
+/* "Shipping so far", for comparison only: the same orders three ways, side by side (the US, FedEx and DHL from Costa
+   Rica): each total in the serif, its average an order and how it compares under it. On a phone, three short rows. */
 .orders-tab .ship-sofar-cr { margin-top:14px;padding-top:12px;border-top:1px dashed rgba(223,136,183,.6); }
-.orders-tab .ship-sofar-cr-line { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:0; }
-.orders-tab .ship-sofar-cr-k { font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:#7a5f7c; }
-.orders-tab .ship-sofar-cr-v { font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:600;line-height:1.1;font-variant-numeric:lining-nums;color:#1c1a18; }
-.orders-tab .ship-sofar-cr-sub { margin:2px 0 0;font-size:16px;line-height:1.5;color:#5b4a5c; }
+/* A block, not a flex row: the "?" then sits after the last word however the heading wraps; its note (display:block) opens under it. */
+.orders-tab .ship-sofar-cr-k { display:block;margin:0;font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:#7a5f7c; }
+.orders-tab .ship-sofar-cr-figs { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 0; }
+.orders-tab .ship-sofar-cr-fig { display:flex;flex-direction:column;min-width:0;padding:4px 16px 2px;border-left:1px solid rgba(184,146,63,.35); }
+.orders-tab .ship-sofar-cr-fig:first-child { padding-left:0;border-left:0; }
+.orders-tab .ship-sofar-cr-fig dt { font-size:16px;color:#5b4a5c; }
+.orders-tab .ship-sofar-cr-fig dd { margin:0;font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:600;line-height:1.15;font-variant-numeric:lining-nums tabular-nums;color:#1c1a18; }
+.orders-tab .ship-sofar-cr-fig dd.ship-sofar-cr-per { display:flex;flex-direction:column;font-family:inherit;font-size:16px;font-weight:400;line-height:1.45;color:#7a5f7c; }
+.orders-tab .ship-sofar-cr-sub { margin:6px 0 0;font-size:16px;line-height:1.5;color:#5b4a5c; }
 
 @media (max-width: 700px) {
   .orders-tab .ship-sofar { padding:20px 16px 16px;margin-bottom:18px; }
@@ -145,7 +152,6 @@
 .orders-tab .ship-sofar-bar { margin-top:6px; }
 .orders-tab .ship-sofar-missing, .orders-tab .ship-sofar-done { margin-top:8px; }
 .orders-tab .ship-sofar-cr { margin-top:8px;padding-top:8px; }
-.orders-tab .ship-sofar-cr-v { font-size:24px; }
 .orders-tab .ship-sofar.is-quiet { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:0 0 14px;padding:0 0 10px;background:none;border:0;border-bottom:1px solid var(--o-line);border-radius:0;box-shadow:none; }
 .orders-tab .ship-sofar.is-quiet::before { content:none; }
 .orders-tab .ship-sofar.is-quiet .ship-sofar-title { font-size:21px; }
@@ -155,6 +161,11 @@
 .o-dlg .o-cost { margin-top:0; }
 @media(max-width:700px){
   .orders-tab .ship-sofar { padding:12px 14px 10px;margin-bottom:14px; }
+  .orders-tab .ship-sofar-cr-figs { grid-template-columns:minmax(0,1fr); }
+  .orders-tab .ship-sofar-cr-fig { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px;padding:6px 0;border-left:0;border-top:1px solid rgba(184,146,63,.25); }
+  .orders-tab .ship-sofar-cr-fig:first-child { border-top:0; }
+  .orders-tab .ship-sofar-cr-fig dd { grid-column:2;grid-row:1;text-align:right; }
+  .orders-tab .ship-sofar-cr-fig dd.ship-sofar-cr-per { grid-column:1 / -1;grid-row:2;text-align:left; }
   .orders-tab .ship-sofar-title { font-size:22px; }
   .orders-tab .ship-sofar-fig { padding:8px 0 4px 12px; }
   .orders-tab .ship-sofar-fig dd { font-size:26px; }

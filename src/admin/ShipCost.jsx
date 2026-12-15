@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { adminAction } from "../lib/adminDb";
-import { CR_CARRIERS, CR_COMPARE, CR_LEAVES_OUT, CR_ON_TOP, costAmount, costOf, crEstimate, crFigure, crList, crQuoteOf, crSoFar, shippingSoFar } from "../lib/shipCost";
+import { CR_AREA, CR_CARRIERS, CR_LEAVES_OUT, DHL_LEAVES_OUT, DHL_ZONE_WORDS, costAmount, costOf, crEstimate, crFigure, crList, crLower, crQuoteOf, crSoFar, dhlAreaCharge, dhlEstimate, shippingSoFar } from "../lib/shipCost";
 import { PRESETS, money } from "../lib/shipLabel";
 import InfoTip from "./InfoTip";
 import "./shipCost.css";
@@ -16,11 +16,13 @@ import "./shipCost.css";
 //   - ShipCostForm: "Shipping cost (USD)" on the order's panel, for a piece sent any other way; it can be corrected.
 // And "From Costa Rica" (Andy, 2026-12-14: "We do want to know the cost of shipping from CR!! For admin to know only and
 // each order to save separately ( $ this much if shipped from CR ) be it using dhl or fedex"), the same way:
-//   - CrLine: under each order's shipping: what it would cost from Costa Rica (FedEx's 2026 estimate, or her real
-//     quote with the estimate beside it, smaller), and whether that figure is kept with the order yet.
-//   - CrPanel: on the order's panel: the box for the estimate, the estimate itself and where it comes from, a real DHL
-//     or FedEx quote, and the rule that keeps it.
-//   - ShippingSoFar's last line: the same orders, priced from Costa Rica.
+//   - CrLine: under each order's shipping: what it would cost from Costa Rica by FedEx and by DHL (Andy, 2026-12-15:
+//     "i want to know also using DHL from CR"), each by its 2026 price list or her real quote, the lower one marked
+//     quietly, one "?" each for what is not included; and whether the figures are kept with the order yet.
+//   - CrPanel: on the order's panel: the box for the estimates, the estimates and where they come from, a real DHL or
+//     FedEx quote, and the rule that keeps them.
+//   - ShippingSoFar's last part: the same orders three ways: what the US cost, FedEx and DHL from Costa Rica.
+// For knowing only (Andy: "that's just to know so we know how much would have cost"): never a choice, never a button.
 const SIGNED_OUT = "Your Admin sign-in has ended. Sign in again in the box on the screen, then try again.";
 const percent = (share) => `${(share * 100).toFixed(1).replace(/\.0$/, "")}%`;
 
@@ -31,7 +33,10 @@ const day = (iso, year = true) => {
 const kilos = (n) => `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 1 })} kg`;
 const boxWords = (b) => `${b.length} × ${b.width} × ${b.height} in, ${b.weight} lb`;
 const BEFORE = CR_LEAVES_OUT;
-const times = (x) => (x >= 1 ? `about ${x.toFixed(1).replace(/\.0$/, "")} times their US cost` : `about ${Math.round(x * 100)}% of their US cost`);
+const times = (x) => (x >= 1 ? `about ${x.toFixed(1).replace(/\.0$/, "")} times the US cost` : `about ${Math.round(x * 100)}% of the US cost`);
+// Each carrier's line in "From Costa Rica": its service, in the order FedEx then DHL (never re-sorted, so it reads the
+// same on every order); the lower one carries a quiet "Lower".
+const CR_LINES = [["fedex", "FedEx Economy"], ["dhl", "DHL Express Worldwide"]];
 
 // costs: { <order id>: cost } as the server answers; state: "loading", "ok" or "failed". crs, crState: the same for
 // "From Costa Rica".
@@ -87,14 +92,21 @@ export function ShippingSoFar({ orders, costs, state, crs, crState }) {
             <p className="ship-sofar-note">The Costa Rica figures couldn't be read just now. Open Orders again in a moment.</p>
           ) : crState === "ok" && c.orders > 0 && (
             <div className="ship-sofar-cr">
-              <p className="ship-sofar-cr-line">
-                <span className="ship-sofar-cr-k">{c.orders === 1 ? "The same order from Costa Rica" : `The same ${c.orders} orders from Costa Rica`}</span>{" "}
-                <span className="ship-sofar-cr-v">{money(c.total)}</span>
+              <p className="ship-sofar-cr-k">
+                For comparison only: {c.orders === 1 ? "the same order from Costa Rica" : `the same ${c.orders} orders from Costa Rica`}
+                <InfoTip about="the Costa Rica comparison">{`What these ${c.orders === 1 ? "order" : `${c.orders} orders`} cost to send from the US, against what the same ${c.orders === 1 ? "box" : "boxes"} would have cost from Costa Rica: FedEx International Economy and DHL Express Worldwide, each by its 2026 Costa Rica price list, or by a real quote where you typed one. Only orders with a US cost and both Costa Rica figures are counted, so all three totals are for the same orders. The estimates leave out each carrier's fuel charge (FedEx sets it each week, DHL each month; neither prints a figure) and, for some addresses, an area charge: FedEx $${CR_AREA.fedex.from} to $${CR_AREA.fedex.upTo}, DHL at least $${CR_AREA.dhl.min}. For knowing only.`}</InfoTip>
               </p>
+              <dl className="ship-sofar-cr-figs">
+                {[["us", "From the US", c.us], ["fedex", "FedEx from Costa Rica", c.fedex], ["dhl", "DHL from Costa Rica", c.dhl]].map(([k, label, f]) => (
+                  <div key={k} className="ship-sofar-cr-fig" data-carrier={k}>
+                    <dt>{label}</dt>
+                    <dd>{money(f.total)}</dd>
+                    <dd className="ship-sofar-cr-per"><span>{money(f.average)} an order</span>{f.times != null && <span className="ship-sofar-cr-times">{times(f.times)}</span>}</dd>
+                  </div>
+                ))}
+              </dl>
               <p className="ship-sofar-cr-sub">
-                {c.quotes === c.orders ? (c.orders === 1 ? "By its real quote" : "Every one by its real quote")
-                  : `FedEx Economy est., ${BEFORE}${c.quotes ? ` · ${c.quotes} of ${c.orders} by a real quote` : " · no real quote typed yet"}`}
-                {c.times !== null && ` · ${times(c.times)}`}
+                {quotesWords(c)}
               </p>
             </div>
           )}
@@ -102,6 +114,13 @@ export function ShippingSoFar({ orders, costs, state, crs, crState }) {
       )}
     </section>
   );
+}
+
+// Under the band's three columns: how the Costa Rica figures were reached, in one quiet line.
+function quotesWords(c) {
+  const est = "Estimates by each carrier's 2026 price list, before fuel and area charges";
+  const by = [c.fedex.quotes && `FedEx ${c.fedex.quotes} of ${c.orders}`, c.dhl.quotes && `DHL ${c.dhl.quotes} of ${c.orders}`].filter(Boolean).join(" and ");
+  return by ? `${est}; ${by} by a real quote.` : `${est}.`;
 }
 
 // Under an order's shipping. cost: the server's, or undefined; open: its form is open; onOpen(): opens it.
@@ -177,37 +196,52 @@ export function ShipCostForm({ order, cost, onSaved, onClose }) {
 }
 
 // ── From Costa Rica ────────────────────────────────────────────────────────────────────────────────────────────────
-// Under an order's shipping. cr: the server's ({ box, estimate, quote, kept, labelBox }); open: its panel is open.
+// Under an order's shipping. cr: the server's ({ box, estimate, dhl, quote, kept, labelBox }); open: its panel is open.
+// One line per carrier: its figure (her quote when it is that carrier's, else its estimate), its service, a quiet
+// "Lower" on the lower one, and one "?" saying what the figure is and what it leaves out, with how much.
 export function CrLine({ cr, open, onOpen }) {
-  const f = crFigure(cr), e = cr?.estimate;
-  const box = cr?.box;
+  const lower = crLower(cr);
   return (
-    <div className={`o-cr${cr?.kept ? " is-kept" : ""}`} data-from={f?.from || "none"}>
-      <span className="o-cr-main">
-        {f && <span className="o-cr-v">{money(f.amount)}</span>}{f && " "}
-        <span className="o-cr-what">{f?.from === "quote" ? `${CR_CARRIERS[f.carrier]} quote` : f ? "FedEx Economy estimate" : "No FedEx estimate for this address"}</span>
-        {(f || e) && (
-          <InfoTip about="the Costa Rica figure">
-            {f?.from === "quote" ? `The real price ${CR_CARRIERS[f.carrier]} quoted to send this piece from Costa Rica, as you typed it. It is the figure that counts. ` : ""}
-            {e ? `FedEx International Economy from Costa Rica: ${money(e.economy)}; International Priority, faster: ${money(e.priority)}. From FedEx's 2026 Costa Rica price list, for ${box ? `the ${box.name || "chosen"} box (${boxWords(box)})` : "this piece's box"}, billed by the greater of its weight and its size. ${CR_ON_TOP}; neither is counted here, because FedEx does not publish what it will be for this address. ` : ""}
-            Only you see it. It never reaches the collector or the checkout.
-          </InfoTip>
-        )}
-      </span>
-      {e && (
-        <span className="o-cr-more">
-          {f?.from === "quote" ? `FedEx Economy estimate ${money(e.economy)}, ${BEFORE}` : `Priority ${money(e.priority)}. Both ${BEFORE}`}
-        </span>
-      )}
+    <div className={`o-cr${cr?.kept ? " is-kept" : ""}`}>
+      {CR_LINES.map(([k, service]) => {
+        const f = crFigure(cr, k);
+        return (
+          <div key={k} className="o-cr-row" data-carrier={k} data-from={f?.from || "none"}>
+            {f ? <span className="o-cr-v">{money(f.amount)}</span> : null}
+            <span className="o-cr-what">{f?.from === "quote" ? `${CR_CARRIERS[k]} quote` : f ? service : `No ${CR_CARRIERS[k]} estimate for this address`}</span>
+            {lower === k && <span className="o-cr-lower">Lower</span>}
+            {f && <InfoTip about={`the ${CR_CARRIERS[k]} figure`}>{k === "dhl" ? dhlTip(cr, f) : fedexTip(cr, f)}</InfoTip>}
+          </div>
+        );
+      })}
       <span className="o-cr-foot">
-        <span className={`o-cr-kept${cr?.kept ? " is-on" : ""}`}>{cr?.kept ? `Locked in since ${day(cr.kept.at, false)}` : "Locks in when it ships; until then it follows FedEx's prices"}</span>{" "}
+        <span className={`o-cr-kept${cr?.kept ? " is-on" : ""}`}>{cr?.kept ? `Locked in since ${day(cr.kept.at, false)}` : "Locks in when it ships; until then it follows each carrier's prices"}</span>{" "}
         <button className="tap o-link o-cr-btn" aria-expanded={!!open} onClick={onOpen}>{cr?.quote ? "Edit quote" : "Box & quote"}</button>
       </span>
     </div>
   );
 }
+const forBox = (box) => (box ? `the ${box.name || "chosen"} box (${boxWords(box)})` : "this piece's box");
+// Each "?" says how much, what, why and up to how much (Andy, 2026-12-14): her quote first when there is one, then the
+// carrier's estimate, what it is for, and what it leaves out, with the figure its price list gives.
+const QUOTED = (name, f) => (f.from === "quote" ? `Your real ${name} quote, ${money(f.amount)}, counts in place of ${name}'s estimate. ` : "");
+const ONLY = "For knowing only: no collector or checkout ever sees it.";
+// FedEx's: Economy and the faster Priority, the box and billed weight; not included: fuel (weekly), area ($4 to $45).
+function fedexTip(cr, f) {
+  const e = cr?.estimate;
+  return `${QUOTED("FedEx", f)}${e ? `FedEx's estimate: International Economy from Costa Rica, ${money(e.economy)} (International Priority, faster: ${money(e.priority)}), by its 2026 Costa Rica price list, for ${forBox(cr.box)}, billed at ${kilos(e.billedKg)}. Not included: FedEx's fuel charge, set each week (its list prints no figure), and, for some US addresses, an area charge of $${CR_AREA.fedex.from} to $${CR_AREA.fedex.upTo}. ` : ""}${ONLY}`;
+}
+// DHL's: Express Worldwide to the order's zone, the box, billed weight and any charge the box itself adds; not included:
+// fuel (monthly), a remote address ($0.70 a kilo, at least $39), taxes; and a round tube's $23.
+const DHL_EXTRA = { overweight: "for a piece over 70 kg", oversize: "for a side over 100 cm, or a second side over 80 cm", handling: "for a piece of 25 kg or more" };
+function dhlTip(cr, f) {
+  const d = cr?.dhl;
+  const extras = (d?.extras || []).filter((x) => DHL_EXTRA[x.what]).map((x) => `DHL's $${x.usd} charge ${DHL_EXTRA[x.what]}`);
+  const tube = cr?.box?.key === "tube" && !extras.length ? " If the tube is round, DHL adds $23 for handling it by hand." : "";
+  return `${QUOTED("DHL", f)}${d ? `DHL's estimate: Express Worldwide from Costa Rica to ${DHL_ZONE_WORDS[d.zone] || "the US"} (DHL's zone ${d.zone}), ${money(d.total)}, by its 2026 Costa Rica price list, for ${forBox(cr.box)}, billed at ${kilos(d.billedKg)}${extras.length ? `, with ${extras.join(" and ")}` : ""}. DHL has no slower, cheaper service from Costa Rica. Not included: DHL's fuel charge, set each month (its list prints no figure); for a remote address, an area charge of ${money(dhlAreaCharge(d.billedKg))} ($${CR_AREA.dhl.perKg.toFixed(2)} a kilo, at least $${CR_AREA.dhl.min}); and taxes.${tube} ` : ""}${ONLY}`;
+}
 
-// On the order's panel: the box, the estimate and where it comes from, a real quote, and the rule that keeps it.
+// On the order's panel: the box, the estimates and where they come from, a real quote, and the rule that keeps them.
 // onSaved(cr): what the server kept; onClose().
 export function CrPanel({ order, cr, onSaved, onClose }) {
   const had = cr?.quote || null;
@@ -220,11 +254,13 @@ export function CrPanel({ order, cr, onSaved, onClose }) {
   const [err, setErr] = useState("");
   const same = pick === cr?.box?.key;
   const box = same ? cr.box : boxes.find((b) => b.key === pick) || cr?.box;
-  // No estimate at all: FedEx prices the address in another zone. Else the saved estimate for the saved box (as it was
-  // kept, never priced again), or, for another box, what it comes to by the current list.
-  const away = !cr?.estimate;
+  // No FedEx estimate: FedEx prices the address in another zone; no DHL one: outside DHL's zones 2 and 3. Else the saved
+  // estimate for the saved box (as it was kept, never priced again), or, for another box, what it comes to by the
+  // current list, DHL's in the order's own zone.
+  const away = !cr?.estimate, zone = cr?.dhl?.zone ?? null;
   const est = away ? null : same ? cr.estimate : crEstimate(box);
-  const list = crList(est?.list);
+  const dhl = zone === null ? null : same ? cr.dhl : dhlEstimate(box, zone);
+  const list = crList(est?.list), dhlList = crList(dhl?.list);
   const save = async (removing) => {
     if (busy) return;
     const payload = { orderId: order.id };
@@ -258,7 +294,7 @@ export function CrPanel({ order, cr, onSaved, onClose }) {
       <div className="cr-cols">
         <div className="cr-col">
           <div className="cr-block">
-            <p className="cr-label">Box for the estimate</p>
+            <p className="cr-label">Box for the estimates</p>
             <div className="cr-box-now">
               <span className="cr-box-name">{box?.name}</span>{" "}
               <span className="cr-box-size">{box ? boxWords(box) : ""}</span>{" "}
@@ -266,15 +302,18 @@ export function CrPanel({ order, cr, onSaved, onClose }) {
               <button className="tap o-link cr-box-change" aria-expanded={choosing} onClick={() => setChoosing((v) => !v)} disabled={!!busy}>{choosing ? "Done" : "Change box"}</button>
             </div>
             {choosing && (
-              <div className="cr-boxes" role="radiogroup" aria-label="Box for the estimate">
+              <div className="cr-boxes" role="radiogroup" aria-label="Box for the estimates">
                 {boxes.map((b) => {
-                  const e = away ? null : b.key === cr?.box?.key ? cr.estimate : crEstimate(b);
+                  const mine = b.key === cr?.box?.key;
+                  const e = away ? null : mine ? cr.estimate : crEstimate(b);
+                  const d = zone === null ? null : mine ? cr.dhl : dhlEstimate(b, zone);
+                  const says = [e && `FedEx ${money(e.economy)}`, d && `DHL ${money(d.total)}`].filter(Boolean).join(" · ");
                   return (
                     <button key={b.key} type="button" role="radio" aria-checked={pick === b.key} data-box={b.key} className={`cr-box${pick === b.key ? " is-on" : ""}`}
                       onClick={() => { setPick(b.key); setErr(""); }} disabled={!!busy}>
                       <span className="cr-box-name">{b.name}</span>
                       <span className="cr-box-size">{boxWords(b)}</span>
-                      <span className="cr-box-est">{e ? `${kilos(e.billedKg)} billed · ${money(e.economy)} Economy` : "No FedEx estimate"}</span>
+                      <span className="cr-box-est">{says || "No estimate for this address"}</span>
                     </button>
                   );
                 })}
@@ -283,21 +322,30 @@ export function CrPanel({ order, cr, onSaved, onClose }) {
           </div>
 
           <div className="cr-block cr-est">
-            <p className="cr-label">FedEx's estimate</p>
+            <p className="cr-label">Estimates for this box</p>
+            {(est || dhl) && (
+              <dl className="cr-figs">
+                {est && <div className="cr-fig" data-carrier="fedex"><dt>FedEx International Economy</dt><dd>{money(est.economy)}</dd></div>}
+                {est && <div className="cr-fig" data-carrier="fedex"><dt>FedEx International Priority</dt><dd>{money(est.priority)}</dd></div>}
+                {dhl && <div className="cr-fig" data-carrier="dhl"><dt>DHL Express Worldwide</dt><dd>{money(dhl.total)}</dd></div>}
+              </dl>
+            )}
             {est ? (
-              <>
-                <dl className="cr-figs">
-                  <div className="cr-fig"><dt>International Economy</dt><dd>{money(est.economy)}</dd></div>
-                  <div className="cr-fig"><dt>International Priority</dt><dd>{money(est.priority)}</dd></div>
-                </dl>
-                <p className="cr-why">
-                  Billed at {kilos(est.billedKg)}: the greater of {kilos(est.actualKg)} on the scale and {kilos(est.dimKg)} by its size, rounded up as FedEx does.
-                  {" "}From {list ? <a href={list.source} target="_blank" rel="noopener noreferrer">FedEx's 2026 Costa Rica price list</a> : "FedEx's price list"}
-                  {", "}in force from {day(`${est.effective}T12:00:00Z`)}. An estimate, {BEFORE}.
-                </p>
-              </>
+              <p className="cr-why">
+                FedEx: billed at {kilos(est.billedKg)}: the greater of {kilos(est.actualKg)} on the scale and {kilos(est.dimKg)} by its size, rounded up as FedEx does.
+                {" "}From {list ? <a href={list.source} target="_blank" rel="noopener noreferrer">FedEx's 2026 Costa Rica price list</a> : "FedEx's price list"}
+                {", "}in force from {day(`${est.effective}T12:00:00Z`)}. An estimate, {BEFORE}.
+              </p>
             ) : (
-              <p className="cr-why">FedEx prices this address in another zone, so there is no estimate here. A real quote is the figure that counts.</p>
+              <p className="cr-why">FedEx prices this address in another zone, so there is no FedEx estimate here.</p>
+            )}
+            {dhl ? (
+              <p className="cr-why">
+                DHL: billed at {kilos(dhl.billedKg)}: the same greater weight, to the nearest half kilo, as DHL's list says. To {DHL_ZONE_WORDS[dhl.zone]}, DHL's zone {dhl.zone}.
+                {" "}From {dhlList ? <a href={dhlList.source} target="_blank" rel="noopener noreferrer">DHL's 2026 Costa Rica price list</a> : "DHL's price list"}. An estimate, {DHL_LEAVES_OUT}.
+              </p>
+            ) : (
+              <p className="cr-why">DHL prices this address outside the zones taken here, so there is no DHL estimate.</p>
             )}
           </div>
         </div>
@@ -319,7 +367,7 @@ export function CrPanel({ order, cr, onSaved, onClose }) {
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(false); } }} />
               </span>
             </div>
-            <p className="cr-hint">When DHL or FedEx quotes this shipment, type it here: it becomes the Costa Rica figure, with FedEx's estimate beside it.</p>
+            <p className="cr-hint">When DHL or FedEx quotes this shipment, type it here: it becomes that carrier's figure from Costa Rica, with its estimate in the "?".</p>
           </div>
 
           <div className="cr-actions">
@@ -332,8 +380,8 @@ export function CrPanel({ order, cr, onSaved, onClose }) {
           <p className={`cr-kept${cr?.kept ? " is-on" : ""}`}>
             <span className="cr-kept-mark" aria-hidden="true" />
             {cr?.kept
-              ? `Kept with this order since ${day(cr.kept.at)}${cr.kept.when === "shipped" ? ", when it went out" : ""}. A newer FedEx price list never changes it; only choosing another box prices it again.`
-              : "Until this order goes out, its estimate follows FedEx's current price list. It is kept with the order when it ships, or as soon as you save here."}
+              ? `Kept with this order since ${day(cr.kept.at)}${cr.kept.when === "shipped" ? ", when it went out" : ""}. A newer FedEx or DHL price list never changes it; only choosing another box prices it again.`
+              : "Until this order goes out, its estimates follow FedEx's and DHL's current price lists. They are kept with the order when it ships, or as soon as you save here."}
           </p>
         </div>
       </div>

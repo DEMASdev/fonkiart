@@ -16,11 +16,15 @@
 //     estimate for each order's box, checked against the price list's own pages; a real DHL or FedEx quote typed; each
 //     order's figure KEPT once it is saved or the order goes out, and never priced again by a newer list; the same
 //     orders in "Shipping so far"; hidden from collectors like the rest, and erased with an order the erase deletes.
+//     And DHL's beside it (Andy, 2026-12-15: "i want to know also using DHL from CR cost / statistics"): DHL Express
+//     Worldwide by DHL's own 2026 Costa Rica list, its edges, rounding and zones read off its pages; kept the same way
+//     (an order kept before it gets DHL's once, from its kept box); FedEx's figures unchanged; "Shipping so far" the
+//     same orders three ways. For knowing only, never a choice.
 // FAKE data only: made-up orders, a made-up Shippo answering from this file, a stand-in Storage. Nothing is sent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
-import { load, read, root, settle } from "./parts/screen.js";
+import { draw, load, part, read, root, settle } from "./parts/screen.js";
 import { order } from "./parts/adminFake.js";
 import { ordersTab } from "./parts/adminScreens.js";
 
@@ -412,8 +416,77 @@ test("From Costa Rica: the billed weight (greater of real and size, rounded up a
   for (const p of [null, {}, { length: 10, width: 8, height: 4, weight: 0 }, { length: "x", width: 8, height: 4, weight: 2 }]) assert.equal(crEstimate(p), null);
 });
 
+// DHL from Costa Rica (Andy, 2026-12-15: "i want to know also using DHL from CR cost / statistics"). POSITIVE CONTROL:
+// these two tests fail against the code before DHL was added (no DHL_CR_RATES, no dhlEstimate), so they can't pass blind.
+const DHL_SOURCE = "https://mydhl.express.dhl/content/dam/downloads/cr/es/rate-guide/service_and_rate_guide_cr_es_2026.pdf";
+test("DHL from Costa Rica: its price list is its OWN entry beside FedEx's, with its source and pages, and its numbers hold together", async () => {
+  const { CR_RATES, DHL_CR_RATES } = await crRates();
+  assert.ok(DHL_CR_RATES, "DHL's list is there");
+  assert.deepEqual([DHL_CR_RATES.id, DHL_CR_RATES.source, DHL_CR_RATES.service.name, DHL_CR_RATES.service.pages, DHL_CR_RATES.zonesPage, DHL_CR_RATES.divisor],
+    ["dhl-cr-2026", DHL_SOURCE, "Express Worldwide", "25-26", 23, 5000]);
+  assert.notEqual(DHL_CR_RATES.id, CR_RATES.id, "a new list is a new entry, never an edit of FedEx's");
+  for (const [zone, z] of Object.entries(DHL_CR_RATES.zones)) {
+    assert.deepEqual([z.upTo.length, z.kilos.length, z.tens.length], [20, 20, 4], `zone ${zone}: every half kilo to 10, every kilo 11 to 30, then 40 to 70`);
+    const rows = [...z.upTo, ...z.kilos, ...z.tens];
+    assert.ok(rows.every((v, i) => i === 0 || v > rows[i - 1]), `zone ${zone}: never cheaper for more weight`);
+    // The printed rows agree with the page's own "for each extra half kilo / kilo" rates, row by row.
+    for (let kg = 11; kg <= 30; kg++) {
+      const before = kg === 11 ? z.upTo[19] : z.kilos[kg - 12];
+      const half = z.half.find((b) => kg >= b.from && kg <= b.to).usd;
+      assert.equal(Math.round((before + 2 * half) * 100) / 100, z.kilos[kg - 11], `zone ${zone}: ${kg} kg = ${kg - 1} kg + 2 half kilos`);
+    }
+    for (let i = 0; i < 4; i++) assert.equal(Math.round(((i ? z.tens[i - 1] : z.kilos[19]) + 10 * z.perKg[0].usd) * 100) / 100, z.tens[i], `zone ${zone}: ${40 + 10 * i} kg`);
+  }
+  // Rows read off the guide's own pages 25 and 26: zone 3 (the US outside Miami), then zone 2 (Miami).
+  const row = (z, kg) => (kg <= 10 ? z.upTo[kg * 2 - 1] : kg <= 30 ? z.kilos[kg - 11] : z.tens[kg / 10 - 4]);
+  assert.deepEqual([0.5, 2, 10, 11, 20, 21, 30, 70].map((kg) => row(DHL_CR_RATES.zones[3], kg)), [142.8, 222, 390, 404.6, 536, 550.6, 682, 1258]);
+  assert.deepEqual([0.5, 2, 10, 11, 20, 21, 30, 70].map((kg) => row(DHL_CR_RATES.zones[2], kg)), [107.2, 150.7, 304.9, 320.9, 464.9, 480.1, 616.9, 1192.9]);
+  // Page 21: the remote-area charge and the box's own charges, each with its figure.
+  assert.deepEqual([DHL_CR_RATES.area, DHL_CR_RATES.overweight.usd, DHL_CR_RATES.oversize.usd, DHL_CR_RATES.handling.usd], [{ perKg: 0.7, min: 39, page: 21 }, 126, 23, 23]);
+});
+
+test("DHL from Costa Rica: the billed weight (greater of real and size, to the NEAREST half kilo, as its page 26 says), every band's edge, its zones, and each preset box", async () => {
+  const { dhlBilledKg, dhlPrice, dhlEstimate, dhlZone, dhlAreaCharge, crEstimate } = await rules();
+  const { PRESETS } = await load("src/lib/shipLabel.js");
+  assert.equal(typeof dhlEstimate, "function", "DHL's estimate is there");
+  const got = Object.fromEntries(PRESETS.map((p) => { const z3 = dhlEstimate(p, 3), z2 = dhlEstimate(p, 2); return [p.key, [z3.billedKg, z3.total, z2.total, z3.extras]]; }));
+  assert.deepEqual(got, {
+    mini: [1, 169, 121.3, []], // 0.91 kg real, 1.05 by size -> 1 kg
+    small: [2.5, 248.5, 165.4, []], // 2.72 real, 2.73 by size -> 2.5
+    medium: [8, 363.6, 274.5, []], // 7.87 by size -> 8
+    large: [21, 550.6, 480.1, []], // 21.24 by size -> 21; 91 x 76 cm, so no size charge
+    tube: [1.5, 195.5, 136, []], // 1.36 by size -> 1.5
+  });
+  // FedEx's figures for the same boxes, exactly as before DHL's were added.
+  assert.deepEqual(PRESETS.map((p) => crEstimate(p).economy), [104.5, 119.2, 185, 248.6, 104.5]);
+  // Every edge of the table: the lightest, each band's first and last, above the top, past the last row.
+  const edges = [0.5, 10, 10.5, 11, 20, 20.5, 21, 30, 31, 35, 40, 70, 71, 300, 301, 3000, 3001];
+  assert.deepEqual(edges.map((kg) => dhlPrice(3, kg)), [142.8, 390, 397.3, 404.6, 536, 543.3, 550.6, 682, 696.4, 754, 826, 1258, 1279.4, 6180, 6207.4, 80160, null]);
+  assert.deepEqual(edges.map((kg) => dhlPrice(2, kg)), [107.2, 304.9, 312.9, 320.9, 464.9, 472.5, 480.1, 616.9, 631.3, 688.9, 760.9, 1192.9, 1211.8, 5539.9, 5562.7, 67099.9, null]);
+  // Rounding to the NEAREST half kilo (a tie goes up), at least half a kilo; above 30 kg, to the nearest kilo.
+  const real = (kg) => dhlBilledKg({ length: 4, width: 4, height: 4, weight: kg / 0.45359237 }).billedKg;
+  assert.deepEqual([0.1, 2.2, 2.24, 2.25, 2.26, 2.74, 29.9, 30.2, 30.5, 44.4].map(real), [0.5, 2, 2, 2.5, 2.5, 2.5, 30, 30, 31, 44]);
+  // The size weight, when it is the greater: 20 x 20 x 20 in at 1 lb is 26.2 kg by size -> 26 kg.
+  assert.deepEqual(dhlBilledKg({ length: 20, width: 20, height: 20, weight: 1 }), { actualKg: 0.454, dimKg: 26.219, billedKg: 26 });
+  // The box's own charges (page 21): over 70 kg; a side over 100 cm or a second over 80 cm; 25 to 70 kg real.
+  const extras = (box) => dhlEstimate(box, 3).extras.map((x) => [x.what, x.usd]);
+  assert.deepEqual(extras({ length: 10, width: 10, height: 10, weight: 71 / 0.45359237 }), [["overweight", 126]]);
+  assert.deepEqual(extras({ length: 40, width: 10, height: 10, weight: 5 }), [["oversize", 23]], "101.6 cm long");
+  assert.deepEqual(extras({ length: 33, width: 32, height: 4, weight: 5 }), [["oversize", 23]], "a second side of 81.3 cm");
+  assert.deepEqual(extras({ length: 20, width: 16, height: 10, weight: 25 / 0.45359237 }), [["handling", 23]], "25 kg on the scale");
+  assert.equal(dhlEstimate({ length: 40, width: 10, height: 10, weight: 5 }, 3).total, Math.round((dhlPrice(3, 13) + 23) * 100) / 100);
+  // Its zones (page 23): Miami 2; the rest of the US and Puerto Rico 3; the other territories and abroad: none.
+  const at = (ship_city, ship_state, ship_country = "United States") => dhlZone({ ship_city, ship_state, ship_country });
+  assert.deepEqual([at("Miami", "FL"), at(" miami ", "Florida", "USA"), at("Miami Beach", "FL"), at("Austin", "TX"), at("San Juan", "PR"), at("Charlotte Amalie", "VI"), at("Hagatna", "GU"), at("Toronto", "ON", "Canada"), dhlZone({ ship_city: "Miami", ship_state: "FL" })],
+    [2, 2, 3, 3, 3, null, null, null, 2]);
+  // The remote-area charge it leaves out: $0.70 a kilo, at least $39.
+  assert.deepEqual([dhlAreaCharge(8), dhlAreaCharge(100)], [39, 70]);
+  // Never an estimate for something that isn't a box, or an address outside the zones.
+  for (const [p, z] of [[null, 3], [{}, 3], [{ length: 10, width: 8, height: 4, weight: 0 }, 3], [PRESETS[0], 7], [PRESETS[0], null]]) assert.equal(dhlEstimate(p, z), null);
+});
+
 test("From Costa Rica: a real quote (DHL or FedEx, in dollars), the figure that counts, and when an order has gone out", async () => {
-  const { crQuoteOf, crFigure, crGoneOut, crSoFar } = await rules();
+  const { crQuoteOf, crFigure, crLower, crGoneOut, crSoFar } = await rules();
   assert.deepEqual(crQuoteOf("dhl", "$98"), { quote: { carrier: "dhl", amount: 98 } });
   assert.deepEqual(crQuoteOf("fedex", "1,120.5"), { quote: { carrier: "fedex", amount: 1120.5 } });
   assert.deepEqual(crQuoteOf("", "  "), { quote: null }, "an empty box: no quote");
@@ -421,22 +494,36 @@ test("From Costa Rica: a real quote (DHL or FedEx, in dollars), the figure that 
   assert.deepEqual(crQuoteOf("ups", "98"), { problem: "Choose DHL or FedEx." });
   assert.deepEqual(crQuoteOf("dhl", "ninety"), { problem: "Type the cost in dollars, like 24.10." });
   assert.match(crQuoteOf("dhl", "5001").problem, /more than \$5,000\. Type what this one quote is\./);
-  const est = { economy: 104.5, priority: 124.5 };
-  assert.deepEqual(crFigure({ estimate: est, quote: null }), { amount: 104.5, from: "estimate" });
-  assert.deepEqual(crFigure({ estimate: est, quote: { carrier: "dhl", amount: 88 } }), { amount: 88, from: "quote", carrier: "dhl" });
-  assert.equal(crFigure({ estimate: null, quote: null }), null);
+  const est = { economy: 104.5, priority: 124.5 }, dhl = { total: 169 };
+  assert.deepEqual(crFigure({ estimate: est, dhl, quote: null }, "fedex"), { amount: 104.5, from: "estimate" });
+  assert.deepEqual(crFigure({ estimate: est, dhl, quote: null }, "dhl"), { amount: 169, from: "estimate" });
+  // A real quote counts for its own carrier; the other carrier's estimate stays as it is.
+  const quoted = { estimate: est, dhl, quote: { carrier: "dhl", amount: 88 } };
+  assert.deepEqual([crFigure(quoted, "dhl"), crFigure(quoted, "fedex")], [{ amount: 88, from: "quote" }, { amount: 104.5, from: "estimate" }]);
+  assert.equal(crFigure({ estimate: null, dhl: null, quote: null }, "fedex"), null);
+  assert.equal(crFigure({ estimate: est, dhl, quote: null }, "ups"), null);
+  // The lower one, marked quietly; none when there is only one, or they are the same.
+  assert.deepEqual([crLower({ estimate: est, dhl }), crLower(quoted), crLower({ estimate: est, dhl: null }), crLower({ estimate: { economy: 169 }, dhl })], ["fedex", "dhl", null, null]);
   assert.deepEqual([
     order(1, "shipped"), order(2, "delivered"), order(3, "paid", { tracking_carrier: "ups", tracking_number: "1Z999AA10123456784" }),
     order(4, "paid"), order(5, "delivered", { tracking_carrier: "pickup" }), order(6, "pending"),
   ].map((o) => crGoneOut(o)), [true, true, true, false, false, false]);
   assert.equal(crGoneOut(order(4, "paid"), true), true, "a label bought here");
-  // "Shipping so far": THE SAME orders that have a US cost, each by the figure that counts.
-  const orders = [order(1, "delivered", { amount: 900 }), order(2, "shipped", { amount: 400 }), order(3, "shipped"), order(4, "paid")];
-  const costs = { 1: { amount: 24.1, source: "label" }, 2: { amount: 18.7, source: "hand" } };
-  const crs = { 1: { estimate: est }, 2: { estimate: est, quote: { carrier: "dhl", amount: 60 } }, 3: { estimate: est }, 4: { estimate: est } };
+  // "Shipping so far": THE SAME orders three ways (a US cost, and a figure from each carrier), each by the figure that
+  // counts. Order 5 has no DHL figure, so it is left out of all three, never out of one only.
+  const orders = [order(1, "delivered", { amount: 900 }), order(2, "shipped", { amount: 400 }), order(3, "shipped"), order(4, "paid"), order(5, "shipped")];
+  const costs = { 1: { amount: 24.1, source: "label" }, 2: { amount: 18.7, source: "hand" }, 5: { amount: 30, source: "hand" } };
+  const crs = { 1: { estimate: est, dhl }, 2: { estimate: est, dhl, quote: { carrier: "dhl", amount: 60 } }, 3: { estimate: est, dhl }, 4: { estimate: est, dhl }, 5: { estimate: est, dhl: null } };
   const c = crSoFar(orders, costs, crs);
-  assert.deepEqual({ ...c, times: Math.round(c.times * 1000) / 1000 }, { orders: 2, total: 164.5, us: 42.8, quotes: 1, times: 3.843 });
-  assert.deepEqual(crSoFar([], {}, {}), { orders: 0, total: 0, us: 0, quotes: 0, times: null });
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  assert.deepEqual({ ...c, fedex: { ...c.fedex, times: r3(c.fedex.times) }, dhl: { ...c.dhl, times: r3(c.dhl.times) } }, {
+    orders: 2,
+    us: { total: 42.8, average: 21.4 },
+    fedex: { total: 209, average: 104.5, times: 4.883, quotes: 0 },
+    dhl: { total: 229, average: 114.5, times: 5.35, quotes: 1 },
+  });
+  const none = { total: 0, average: null, times: null, quotes: 0 };
+  assert.deepEqual(crSoFar([], {}, {}), { orders: 0, us: { total: 0, average: null }, fedex: none, dhl: none });
 });
 
 const crOrders = () => [
@@ -463,12 +550,13 @@ test("From Costa Rica, the list: ONE request; each order's box and estimate; an 
   });
   const { cr } = await s.shipCr(db, { ids: [71, 72, 73, 74, 75, 76, "71"] }, { now: NOW });
   assert.deepEqual(Object.keys(cr).sort(), ["71", "72", "74", "75", "76"], "a pickup has no shipping to price");
-  const pick = (id) => [cr[id].box.key, cr[id].box.from, cr[id].estimate?.economy ?? null, cr[id].estimate?.priority ?? null, cr[id].kept?.when ?? null];
-  assert.deepEqual(pick(71), ["medium", "piece", 185, 217.9, "shipped"], "an original: the Medium box; shipped, so kept now");
-  assert.deepEqual(pick(72), ["tube", "piece", 104.5, 124.5, null], "a print: the tube; not gone out, so not kept");
-  assert.deepEqual(pick(74), ["medium", "piece", 185, 217.9, null]);
-  assert.deepEqual(pick(75), ["label", "label", 119.2, 142.5, "shipped"], "the label's own box; a label bought, so kept");
-  assert.deepEqual(pick(76), ["medium", "piece", null, null, "shipped"], "Puerto Rico is another FedEx zone: no estimate, never a wrong one");
+  const pick = (id) => [cr[id].box.key, cr[id].box.from, cr[id].estimate?.economy ?? null, cr[id].estimate?.priority ?? null, cr[id].dhl?.total ?? null, cr[id].kept?.when ?? null];
+  assert.deepEqual(pick(71), ["medium", "piece", 185, 217.9, 274.5, "shipped"], "an original: the Medium box; shipped, so kept now");
+  assert.deepEqual(pick(72), ["tube", "piece", 104.5, 124.5, 136, null], "a print: the tube; not gone out, so not kept");
+  assert.deepEqual(pick(74), ["medium", "piece", 185, 217.9, 274.5, null]);
+  assert.deepEqual(pick(75), ["label", "label", 119.2, 142.5, 165.4, "shipped"], "the label's own box; a label bought, so kept");
+  assert.deepEqual(pick(76), ["medium", "piece", null, null, 363.6, "shipped"], "Puerto Rico: another FedEx zone, so no FedEx estimate; DHL's zone 3");
+  assert.deepEqual([cr[71].dhl.zone, cr[76].dhl.zone], [2, 3], "Miami is DHL's zone 2");
   assert.deepEqual(cr[75].labelBox, { key: "label", name: "The label's box", length: 16, width: 13, height: 4, weight: 6, from: "label" });
   assert.equal(cr[71].estimate.list, "fedex-cr-2026-01-05");
   assert.equal(cr[71].kept.at, "2026-12-14T18:00:00.000Z");
@@ -476,6 +564,7 @@ test("From Costa Rica, the list: ONE request; each order's box and estimate; an 
   assert.deepEqual(Object.keys(db.files).filter((f) => f.startsWith("ship-cr/")).sort(), ["ship-cr/71.json", "ship-cr/75.json", "ship-cr/76.json"]);
   assert.deepEqual(JSON.parse(db.files["ship-cr/71.json"]), { orderId: "71", box: { key: "medium", name: "Medium", length: 24, width: 20, height: 5, weight: 12, from: "piece" },
     estimate: { list: "fedex-cr-2026-01-05", effective: "2026-01-05", actualKg: 5.443, dimKg: 7.866, billedKg: 8, economy: 185, priority: 217.9 },
+    dhl: { list: "dhl-cr-2026", zone: 2, actualKg: 5.443, dimKg: 7.866, billedKg: 8, worldwide: 274.5, extras: [], total: 274.5 },
     quote: null, keptAt: "2026-12-14T18:00:00.000Z", keptWhen: "shipped" });
   // One request: Orders read in one query, each folder listed once.
   assert.deepEqual(db.calls.filter(([k, t]) => k === "in" && t === "Orders"), [["in", "Orders", 6]]);
@@ -490,28 +579,59 @@ test("From Costa Rica, the list: ONE request; each order's box and estimate; an 
 
 test("From Costa Rica, the freeze: a newer price list moves an order not gone out, and NEVER one already kept", async () => {
   const s = await ship();
-  const { CR_RATES } = await crRates();
+  const { CR_RATES, DHL_CR_RATES } = await crRates();
   const db = crShop();
   const first = (await s.shipCr(db, { ids: [71, 74] }, { now: NOW })).cr;
-  assert.deepEqual([first[71].estimate.economy, first[74].estimate.economy, !!first[71].kept, !!first[74].kept], [185, 185, true, false]);
+  assert.deepEqual([first[71].estimate.economy, first[74].estimate.economy, first[71].dhl.total, first[74].dhl.total, !!first[71].kept, !!first[74].kept], [185, 185, 274.5, 274.5, true, false]);
   const kept = db.files["ship-cr/71.json"];
-  // A new list arrives (here: the 8 kg price raised in place, then put back).
-  const was = CR_RATES.services.economy.upTo[15];
+  // New lists arrive (here: each carrier's 8 kg price raised in place, then put back).
+  const was = CR_RATES.services.economy.upTo[15], wasDhl = DHL_CR_RATES.zones[2].upTo[15];
   CR_RATES.services.economy.upTo[15] = 199.99;
+  DHL_CR_RATES.zones[2].upTo[15] = 299.99;
   try {
     const after = (await s.shipCr(db, { ids: [71, 74] }, { now: NOW + 86400000 })).cr;
-    assert.equal(after[74].estimate.economy, 199.99, "control: the order not gone out follows the new list");
-    assert.equal(after[71].estimate.economy, 185, "the kept order keeps its figure");
+    assert.deepEqual([after[74].estimate.economy, after[74].dhl.total], [199.99, 299.99], "control: the order not gone out follows the new lists");
+    assert.deepEqual([after[71].estimate.economy, after[71].dhl.total], [185, 274.5], "the kept order keeps its figures, FedEx's and DHL's");
     assert.equal(db.files["ship-cr/71.json"], kept, "its note, exactly as it was");
-    // A quote saved on a kept order leaves its kept estimate alone, too.
+    // A quote saved on a kept order leaves its kept estimates alone, too.
     await s.shipCrSet(db, { orderId: 71, quote: { carrier: "dhl", amount: "96.40" } }, { now: NOW + 2 * 86400000 });
     const note = JSON.parse(db.files["ship-cr/71.json"]);
-    assert.deepEqual([note.estimate.economy, note.keptAt, note.keptWhen, note.quote], [185, "2026-12-14T18:00:00.000Z", "shipped", { carrier: "dhl", amount: 96.4, at: "2026-12-16T18:00:00.000Z" }]);
-    // Only her choosing another box prices it again, by the list in force that day.
+    assert.deepEqual([note.estimate.economy, note.dhl.total, note.keptAt, note.keptWhen, note.quote], [185, 274.5, "2026-12-14T18:00:00.000Z", "shipped", { carrier: "dhl", amount: 96.4, at: "2026-12-16T18:00:00.000Z" }]);
+    // Only her choosing another box prices it again, by the lists in force that day.
     const moved = (await s.shipCrSet(db, { orderId: 71, box: "medium" }, { now: NOW + 3 * 86400000 })).cr;
-    assert.deepEqual([moved.estimate.economy, moved.kept, moved.quote.amount], [199.99, { at: "2026-12-17T18:00:00.000Z", when: "saved" }, 96.4]);
+    assert.deepEqual([moved.estimate.economy, moved.dhl.total, moved.kept, moved.quote.amount], [199.99, 299.99, { at: "2026-12-17T18:00:00.000Z", when: "saved" }, 96.4]);
   } finally {
     CR_RATES.services.economy.upTo[15] = was;
+    DHL_CR_RATES.zones[2].upTo[15] = wasDhl;
+  }
+});
+
+test("DHL from Costa Rica: an order kept before DHL's figure was added gets it ONCE, from its kept box, beside FedEx's untouched; never again", async () => {
+  const s = await ship();
+  const { DHL_CR_RATES } = await crRates();
+  // Kept on Dec 10 in the Small box, by a FedEx figure that is not today's list (so a re-price would show).
+  const old = { orderId: "71", box: { key: "small", name: "Small framed", length: 16, width: 13, height: 4, weight: 6, from: "chosen" },
+    estimate: { list: "fedex-cr-2026-01-05", effective: "2026-01-05", actualKg: 2.722, dimKg: 2.727, billedKg: 3, economy: 111.11, priority: 133.33 },
+    quote: { carrier: "fedex", amount: 99, at: "2026-12-10T15:00:00.000Z" }, keptAt: "2026-12-10T15:00:00.000Z", keptWhen: "saved" };
+  const db = crShop({ "ship-cr/71.json": JSON.stringify(old) });
+  const { cr } = await s.shipCr(db, { ids: [71] }, { now: NOW });
+  const dhl = { list: "dhl-cr-2026", zone: 2, actualKg: 2.722, dimKg: 2.727, billedKg: 2.5, worldwide: 165.4, extras: [], total: 165.4 };
+  assert.deepEqual(cr[71].dhl, dhl, "priced from its KEPT box (Small), not the piece's usual one (Medium)");
+  assert.deepEqual([cr[71].estimate.economy, cr[71].quote.amount, cr[71].kept], [111.11, 99, { at: "2026-12-10T15:00:00.000Z", when: "saved" }], "FedEx's kept figure and her quote, as they were");
+  assert.deepEqual(JSON.parse(db.files["ship-cr/71.json"]), { ...old, dhl }, "written beside FedEx's; everything else exactly as it was");
+  assert.equal(db.calls.filter(([k]) => k === "upload").length, 1, "written once");
+  // Read again, after a newer DHL list: only read, never written, never priced again.
+  const wasDhl = DHL_CR_RATES.zones[2].upTo[4];
+  DHL_CR_RATES.zones[2].upTo[4] = 999;
+  try {
+    db.calls.length = 0;
+    const again = (await s.shipCr(db, { ids: [71, 72] }, { now: NOW + 86400000 })).cr;
+    assert.equal(again[71].dhl.total, 165.4);
+    assert.deepEqual(db.calls.filter(([k]) => k === "upload"), []);
+    // Control: a box at the same weight, not kept, follows the newer list.
+    assert.equal((await rules()).dhlEstimate(old.box, 2).total, 999);
+  } finally {
+    DHL_CR_RATES.zones[2].upTo[4] = wasDhl;
   }
 });
 
@@ -520,11 +640,11 @@ test("From Costa Rica, saving: a box chosen, a DHL or FedEx quote typed, correct
   const db = crShop();
   // A pending order: saving keeps it (the estimate with its usual box), and the quote counts.
   const a = (await s.shipCrSet(db, { orderId: 74, quote: { carrier: "fedex", amount: "142.10" } }, { now: NOW })).cr;
-  assert.deepEqual([a.box.key, a.estimate.economy, a.quote, a.kept], ["medium", 185, { carrier: "fedex", amount: 142.1, at: "2026-12-14T18:00:00.000Z" }, { at: "2026-12-14T18:00:00.000Z", when: "saved" }]);
+  assert.deepEqual([a.box.key, a.estimate.economy, a.dhl.total, a.quote, a.kept], ["medium", 185, 274.5, { carrier: "fedex", amount: 142.1, at: "2026-12-14T18:00:00.000Z" }, { at: "2026-12-14T18:00:00.000Z", when: "saved" }]);
   const b = (await s.shipCrSet(db, { orderId: 74, box: "large", quote: { carrier: "dhl", amount: "$120" } }, { now: NOW })).cr;
-  assert.deepEqual([b.box, b.estimate.billedKg, b.estimate.economy, b.quote.carrier, b.quote.amount], [{ key: "large", name: "Large", length: 36, width: 30, height: 6, weight: 25, from: "chosen" }, 22, 248.6, "dhl", 120]);
+  assert.deepEqual([b.box, b.estimate.billedKg, b.estimate.economy, b.dhl.billedKg, b.dhl.total, b.quote.carrier, b.quote.amount], [{ key: "large", name: "Large", length: 36, width: 30, height: 6, weight: 25, from: "chosen" }, 22, 248.6, 21, 480.1, "dhl", 120]);
   const c = (await s.shipCrSet(db, { orderId: 74, quote: null }, { now: NOW })).cr;
-  assert.deepEqual([c.quote, c.box.key, c.estimate.economy], [null, "large", 248.6], "the quote taken off; the box and its estimate stay");
+  assert.deepEqual([c.quote, c.box.key, c.estimate.economy, c.dhl.total], [null, "large", 248.6, 480.1], "the quote taken off; the box and its estimates stay");
   const d = (await s.shipCrSet(db, { orderId: 74, quote: { carrier: "", amount: "" } }, { now: NOW })).cr;
   assert.equal(d.quote, null, "an empty amount: no quote");
   // Refused, and nothing changed.
@@ -556,16 +676,17 @@ test("From Costa Rica: a label bought here keeps its box, so the estimate is for
 test("Admin -> Orders: each order's From Costa Rica line, one request, and the same orders in Shipping so far", async () => {
   const asked = [];
   const est = (economy, priority, billedKg = 8) => ({ list: "fedex-cr-2026-01-05", effective: "2026-01-05", actualKg: 5.443, dimKg: 7.866, billedKg, economy, priority });
+  const dhl = (total, billedKg = 8, zone = 2) => ({ list: "dhl-cr-2026", zone, actualKg: 5.443, dimKg: 7.866, billedKg, worldwide: total, extras: [], total });
   const box = { key: "medium", name: "Medium", length: 24, width: 20, height: 5, weight: 12, from: "piece" };
   const adminAction = async (kind, payload = {}) => {
     asked.push([kind, payload]);
     if (kind === "ship-costs") return { costs: { 501: { amount: 24.1, source: "label", carrier: "USPS" }, 502: { amount: 18.7, source: "hand" } } };
     if (kind === "ship-cr") return { cr: {
-      501: { box, estimate: est(185, 217.9), quote: null, kept: { at: "2026-12-10T15:00:00.000Z", when: "shipped" }, labelBox: null },
-      502: { box, estimate: est(185, 217.9), quote: { carrier: "dhl", amount: 96.4, at: "2026-12-11T15:00:00.000Z" }, kept: { at: "2026-12-11T15:00:00.000Z", when: "saved" }, labelBox: null },
-      503: { box, estimate: est(185, 217.9), quote: null, kept: null, labelBox: null },
-      504: { box, estimate: null, quote: null, kept: null, labelBox: null },
-      506: { box: { ...box, key: "tube", name: "Print tube", length: 26, width: 4, height: 4, weight: 2 }, estimate: est(104.5, 124.5, 2), quote: null, kept: null, labelBox: null },
+      501: { box, estimate: est(185, 217.9), dhl: dhl(274.5), quote: null, kept: { at: "2026-12-10T15:00:00.000Z", when: "shipped" }, labelBox: null },
+      502: { box, estimate: est(185, 217.9), dhl: dhl(274.5), quote: { carrier: "dhl", amount: 96.4, at: "2026-12-11T15:00:00.000Z" }, kept: { at: "2026-12-11T15:00:00.000Z", when: "saved" }, labelBox: null },
+      503: { box, estimate: est(185, 217.9), dhl: dhl(274.5), quote: null, kept: null, labelBox: null },
+      504: { box, estimate: null, dhl: dhl(363.6, 8, 3), quote: null, kept: null, labelBox: null },
+      506: { box: { ...box, key: "tube", name: "Print tube", length: 26, width: 4, height: 4, weight: 2 }, estimate: est(104.5, 124.5, 2), dhl: dhl(136, 1.5), quote: null, kept: null, labelBox: null },
     } };
     return { coupons: {} };
   };
@@ -575,15 +696,20 @@ test("Admin -> Orders: each order's From Costa Rica line, one request, and the s
   // Never in the row: in each order's Details, said plainly, the surcharges and the lock-in said there only.
   for (const id of [501, 502, 503, 504, 505, 506]) assert.doesNotMatch(screen.text(rowOf(screen, id)), /Costa Rica|Economy|estimate|surcharge|Kept|Box & quote/, `order ${id}: the row stays clean`);
   const cr = (id) => { openDetails(screen, id); const words = said(screen, sectionOf(screen, "From Costa Rica")); closeDialog(screen); return words; };
-  assert.equal(cr(501), "From Costa Rica For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here. $185.00 FedEx Economy estimate Priority $217.90. Both before FedEx's weekly fuel charge and an area charge of up to $45 Locked in since Dec 10 Box & quote");
-  assert.equal(cr(502), "From Costa Rica For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here. $96.40 DHL quote FedEx Economy estimate $185.00, before FedEx's weekly fuel charge and an area charge of up to $45 Locked in since Dec 11 Edit quote");
-  assert.match(cr(503), /^From Costa Rica For comparison only: what this piece would cost to send from Costa Rica\. Not the price of a label here\. \$185\.00 FedEx Economy estimate .* Locks in when it ships; until then it follows FedEx's prices Box & quote$/);
-  assert.equal(cr(504), "From Costa Rica For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here. No FedEx estimate for this address Locks in when it ships; until then it follows FedEx's prices Box & quote");
-  assert.match(cr(506), /\$104\.50 FedEx Economy estimate/, "a pending order too: what it would cost");
+  // FedEx and DHL together, one line each, the lower one marked quietly (each "?": its own test below).
+  const LEDE = "From Costa Rica For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here.";
+  assert.equal(cr(501), `${LEDE} $185.00 FedEx Economy Lower $274.50 DHL Express Worldwide Locked in since Dec 10 Box & quote`);
+  assert.equal(cr(502), `${LEDE} $185.00 FedEx Economy $96.40 DHL quote Lower Locked in since Dec 11 Edit quote`, "a DHL quote is DHL's figure; FedEx's estimate stays");
+  assert.equal(cr(503), `${LEDE} $185.00 FedEx Economy Lower $274.50 DHL Express Worldwide Locks in when it ships; until then it follows each carrier's prices Box & quote`);
+  assert.equal(cr(504), `${LEDE} No FedEx estimate for this address $363.60 DHL Express Worldwide Locks in when it ships; until then it follows each carrier's prices Box & quote`);
+  assert.match(cr(506), /\$104\.50 FedEx Economy Lower \$136\.00 DHL Express Worldwide/, "a pending order too: what it would cost");
   assert.equal(cr(505), "", "a pickup: nothing");
-  // Shipping so far: the same two orders with a US cost ($42.80), from Costa Rica: $185.00 + the $96.40 quote.
+  // Shipping so far: the same two orders with a US cost ($42.80), three ways side by side: FedEx $185.00 + $185.00;
+  // DHL $274.50 + the $96.40 quote.
   const [band] = screen.find((n) => n.type === "section" && n.props["aria-label"] === "Shipping so far");
-  assert.match(screen.text(band), /The same 2 orders from Costa Rica \$281\.40 FedEx Economy est\., before FedEx's weekly fuel charge and an area charge of up to \$45 · 1 of 2 by a real quote · about 6\.6 times their US cost/);
+  const [cmp] = screen.find((n) => n.props.className === "ship-sofar-cr", band);
+  assert.equal(screen.text(cmp), "For comparison only: the same 2 orders from Costa Rica From the US $42.80 $21.40 an orderFedEx from Costa Rica $370.00 $185.00 an orderabout 8.6 times the US costDHL from Costa Rica $370.90 $185.45 an orderabout 8.7 times the US cost Estimates by each carrier's 2026 price list, before fuel and area charges; DHL 1 of 2 by a real quote.");
+  assert.deepEqual(screen.find((n) => n.props.className === "ship-sofar-cr-fig", cmp).map((n) => n.props["data-carrier"]), ["us", "fedex", "dhl"]);
   screen.close();
   // Not read: said calmly in the band, and no line shown as if there were none.
   const failing = await ordersTab({ Orders: shopOrders(), Clients: [] }, { adminAction: async (kind) => { if (kind === "ship-cr") throw new Error("Server error"); return kind === "ship-costs" ? { costs: { 501: { amount: 24.1, source: "label" } } } : { coupons: {} }; } });
@@ -596,15 +722,15 @@ test("Admin -> Orders: each order's From Costa Rica line, one request, and the s
 test("Admin -> Orders: the From Costa Rica panel: the box choice opens, a quote needs DHL or FedEx (said in the page), then saves; the rule that keeps it is on screen", async () => {
   const sets = [];
   const box = { key: "medium", name: "Medium", length: 24, width: 20, height: 5, weight: 12, from: "piece" };
-  const { crEstimate } = await rules();
-  const kept = { 503: { box, estimate: crEstimate(box), quote: null, kept: null, labelBox: null } };
+  const { crEstimate, dhlEstimate } = await rules();
+  const kept = { 503: { box, estimate: crEstimate(box), dhl: dhlEstimate(box, 2), quote: null, kept: null, labelBox: null } };
   const adminAction = async (kind, payload = {}) => {
     if (kind === "ship-costs") return { costs: {} };
     if (kind === "ship-cr") return { cr: structuredClone(kept) };
     if (kind === "ship-cr-set") {
       sets.push(payload);
       const chosen = payload.box ? { key: "mini", name: "Mini", length: 10, width: 8, height: 4, weight: 2, from: "chosen" } : kept[503].box;
-      kept[503] = { box: chosen, estimate: crEstimate(chosen), quote: payload.quote ? { ...payload.quote, at: "2026-12-14T18:00:00.000Z" } : null, kept: { at: "2026-12-14T18:00:00.000Z", when: "saved" }, labelBox: null };
+      kept[503] = { box: chosen, estimate: crEstimate(chosen), dhl: dhlEstimate(chosen, 2), quote: payload.quote ? { ...payload.quote, at: "2026-12-14T18:00:00.000Z" } : null, kept: { at: "2026-12-14T18:00:00.000Z", when: "saved" }, labelBox: null };
       return { cr: kept[503] };
     }
     return { coupons: {} };
@@ -618,20 +744,21 @@ test("Admin -> Orders: the From Costa Rica panel: the box choice opens, a quote 
   assert.equal(screen.find((n) => n.props.className === "cr-panel", sectionOf(screen, "From Costa Rica")).length, 1, "...in its From Costa Rica section");
   assert.match(screen.text(panel()), /From Costa Rica What this piece would cost to send from Costa Rica to the collector\. Only you see this\./);
   assert.match(screen.text(panel()), /Medium 24 × 20 × 5 in, 12 lb the usual box for this piece Change box/);
-  assert.match(screen.text(panel()), /International Economy \$185\.00 ?International Priority \$217\.90/);
-  assert.match(screen.text(panel()), /Billed at 8 kg ?: the greater of 5\.4 kg on the scale and 7\.9 kg by its size, rounded up as FedEx does\. From FedEx's 2026 Costa Rica price list ?, in force from Jan 5, 2026 ?\. An estimate, before FedEx's weekly fuel charge and an area charge of up to \$45 ?\./);
-  assert.equal(screen.find((n) => n.type === "a", panel())[0].props.href, "https://www.fedex.com/content/dam/fedex/international/rates/fedex-rates-all-es-cr-2026.pdf");
-  assert.match(screen.text(panel()), /Until this order goes out, its estimate follows FedEx's current price list\. It is kept with the order when it ships, or as soon as you save here\./);
+  assert.match(screen.text(panel()), /FedEx International Economy \$185\.00 ?FedEx International Priority \$217\.90 ?DHL Express Worldwide \$274\.50/);
+  assert.match(screen.text(panel()), /FedEx: billed at 8 kg ?: the greater of 5\.4 kg on the scale and 7\.9 kg by its size, rounded up as FedEx does\. From FedEx's 2026 Costa Rica price list ?, in force from Jan 5, 2026 ?\. An estimate, before FedEx's weekly fuel charge and an area charge of up to \$45 ?\./);
+  assert.match(screen.text(panel()), /DHL: billed at 8 kg ?: the same greater weight, to the nearest half kilo, as DHL's list says\. To Miami ?, DHL's zone 2 ?\. From DHL's 2026 Costa Rica price list ?\. An estimate, before DHL's monthly fuel charge and, for a remote address, an area charge of at least \$39 ?\./);
+  assert.deepEqual(screen.find((n) => n.type === "a", panel()).map((a) => a.props.href), ["https://www.fedex.com/content/dam/fedex/international/rates/fedex-rates-all-es-cr-2026.pdf", DHL_SOURCE]);
+  assert.match(screen.text(panel()), /Until this order goes out, its estimates follow FedEx's and DHL's current price lists\. They are kept with the order when it ships, or as soon as you save here\./);
   // The box choice, open: the five boxes, each with what it comes to.
   screen.press("Change box");
   const boxes = screen.find((n) => n.props.role === "radio" && n.props["data-box"]);
   assert.deepEqual(boxes.map((n) => screen.text(n)), [
-    "Mini10 × 8 × 4 in, 2 lb2 kg billed · $104.50 Economy", "Small framed16 × 13 × 4 in, 6 lb3 kg billed · $119.20 Economy",
-    "Medium24 × 20 × 5 in, 12 lb8 kg billed · $185.00 Economy", "Large36 × 30 × 6 in, 25 lb22 kg billed · $248.60 Economy",
-    "Print tube26 × 4 × 4 in, 2 lb2 kg billed · $104.50 Economy"]);
+    "Mini10 × 8 × 4 in, 2 lbFedEx $104.50 · DHL $121.30", "Small framed16 × 13 × 4 in, 6 lbFedEx $119.20 · DHL $165.40",
+    "Medium24 × 20 × 5 in, 12 lbFedEx $185.00 · DHL $274.50", "Large36 × 30 × 6 in, 25 lbFedEx $248.60 · DHL $480.10",
+    "Print tube26 × 4 × 4 in, 2 lbFedEx $104.50 · DHL $136.00"]);
   assert.deepEqual(boxes.map((n) => n.props["aria-checked"]), [false, false, true, false, false]);
   boxes[0].props.onClick();
-  assert.match(screen.text(panel()), /International Economy \$104\.50 ?International Priority \$124\.50/, "the estimate for the box picked");
+  assert.match(screen.text(panel()), /FedEx International Economy \$104\.50 ?FedEx International Priority \$124\.50 ?DHL Express Worldwide \$121\.30/, "the estimates for the box picked");
   // A quote with no carrier: said in the page, nothing sent.
   const input = () => screen.find((n) => n.type === "input" && /cr-quote-input/.test(n.props.className))[0];
   screen.type(input(), "96.4");
@@ -643,22 +770,50 @@ test("Admin -> Orders: the From Costa Rica panel: the box choice opens, a quote 
   await settle();
   assert.deepEqual(sets, [{ orderId: 503, box: "mini", quote: { carrier: "dhl", amount: 96.4 } }]);
   assert.equal(panel(), undefined, "the panel closes");
-  assert.equal(said(screen, sectionOf(screen, "From Costa Rica")), "From Costa Rica For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here. $96.40 DHL quote FedEx Economy estimate $104.50, before FedEx's weekly fuel charge and an area charge of up to $45 Locked in since Dec 14 Edit quote");
+  assert.equal(said(screen, sectionOf(screen, "From Costa Rica")), "From Costa Rica For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here. $104.50 FedEx Economy $96.40 DHL quote Lower Locked in since Dec 14 Edit quote");
   // Opened again: kept, said so; the quote can be taken off.
   screen.press("Edit quote");
-  assert.match(screen.text(panel()), /Kept with this order since Dec 14, 2026\. A newer FedEx price list never changes it; only choosing another box prices it again\./);
+  assert.match(screen.text(panel()), /Kept with this order since Dec 14, 2026\. A newer FedEx or DHL price list never changes it; only choosing another box prices it again\./);
   assert.equal(input().props.value, "96.40");
   screen.press("Remove quote");
   await settle();
   assert.deepEqual(sets.at(-1), { orderId: 503, quote: null });
-  assert.match(said(screen, sectionOf(screen, "From Costa Rica")), /From Costa Rica For comparison only: what this piece would cost to send from Costa Rica\. Not the price of a label here\. \$104\.50 FedEx Economy estimate/);
+  assert.match(said(screen, sectionOf(screen, "From Costa Rica")), /From Costa Rica For comparison only: what this piece would cost to send from Costa Rica\. Not the price of a label here\. \$104\.50 FedEx Economy Lower \$121\.30 DHL Express Worldwide/);
   screen.close();
+});
+
+test("Admin -> Orders: each carrier's \"?\" says how much, what, why and up to how much: the box, the billed weight, what it leaves out", async () => {
+  const shipCost = await rules();
+  const { CrLine } = await part("src/admin/ShipCost.jsx", { "../lib/adminDb": { adminAction: async () => ({}) }, "../lib/shipCost": shipCost, "../lib/shipLabel": await load("src/lib/shipLabel.js"), "./InfoTip": await part("src/admin/InfoTip.jsx") });
+  const { PRESETS } = await load("src/lib/shipLabel.js");
+  const medium = { ...PRESETS.find((p) => p.key === "medium"), from: "piece" };
+  const tips = (cr) => {
+    const s = draw(CrLine, { cr, open: false, onOpen() {} });
+    for (const q of s.find((n) => n.type === "button" && /info-q/.test(n.props.className || ""))) q.props.onClick({ stopPropagation() {} });
+    const said = s.find((n) => n.props.role === "note").map((n) => s.text(n));
+    s.close();
+    return said;
+  };
+  const cr = { box: medium, estimate: shipCost.crEstimate(medium), dhl: shipCost.dhlEstimate(medium, 2), quote: null, kept: null };
+  assert.deepEqual(tips(cr), [
+    "FedEx's estimate: International Economy from Costa Rica, $185.00 (International Priority, faster: $217.90), by its 2026 Costa Rica price list, for the Medium box (24 × 20 × 5 in, 12 lb), billed at 8 kg. Not included: FedEx's fuel charge, set each week (its list prints no figure), and, for some US addresses, an area charge of $4 to $45. For knowing only: no collector or checkout ever sees it.",
+    "DHL's estimate: Express Worldwide from Costa Rica to Miami (DHL's zone 2), $274.50, by its 2026 Costa Rica price list, for the Medium box (24 × 20 × 5 in, 12 lb), billed at 8 kg. DHL has no slower, cheaper service from Costa Rica. Not included: DHL's fuel charge, set each month (its list prints no figure); for a remote address, an area charge of $39.00 ($0.70 a kilo, at least $39); and taxes. For knowing only: no collector or checkout ever sees it.",
+  ]);
+  // A real DHL quote: said first, the estimate after it; FedEx's "?" unchanged.
+  const quoted = tips({ ...cr, quote: { carrier: "dhl", amount: 96.4, at: "2026-12-14T18:00:00.000Z" } });
+  assert.match(quoted[1], /^Your real DHL quote, \$96\.40, counts in place of DHL's estimate\. DHL's estimate: Express Worldwide/);
+  assert.match(quoted[0], /^FedEx's estimate: International Economy/);
+  // A box DHL charges for (112 cm long: 14.5 kg by size, $455.70 + $23), and a tube (round ones cost $23 more): both said, with the figure.
+  const long = { key: "chosen", name: "Long", length: 44, width: 10, height: 10, weight: 8, from: "chosen" };
+  assert.match(tips({ box: long, estimate: null, dhl: shipCost.dhlEstimate(long, 3), quote: null })[0], /DHL's zone 3\), \$478\.70, .* billed at 14\.5 kg, with DHL's \$23 charge for a side over 100 cm, or a second side over 80 cm\./);
+  const tube = { ...PRESETS.find((p) => p.key === "tube"), from: "piece" };
+  assert.match(tips({ box: tube, estimate: shipCost.crEstimate(tube), dhl: shipCost.dhlEstimate(tube, 3), quote: null })[1], /\$195\.50, .* billed at 1\.5 kg\. .* and taxes\. If the tube is round, DHL adds \$23 for handling it by hand\./);
 });
 
 test("From Costa Rica: hidden from collectors, like the rest: only Admin's files name it, and a collector's answers never carry it", async () => {
   const all = [...walk("api"), ...walk("src"), "index.html"];
   const code = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  const naming = all.filter((f) => /ship-cr\b|shipCrs?\b|CR_DIR|crFile|crEstimate|crFigure|crSoFar|CrLine|CrPanel|CR_RATES|From Costa Rica|Costa Rica/.test(code(f))).sort();
+  const naming = all.filter((f) => /ship-cr\b|shipCrs?\b|CR_DIR|crFile|crEstimate|crFigure|crLower|crSoFar|CrLine|CrPanel|CR_RATES|dhlEstimate|dhlZone|DHL_CR_RATES|From Costa Rica|Costa Rica/.test(code(f))).sort();
   // pasteContact.js: the country's NAME, so a pasted Costa Rica address is read as one (New Order, Admin only); no figure.
   assert.deepEqual(naming, ["api/_lib/erasePerson.js", "api/_lib/shipping.js", "api/admin.js", "src/admin/OrdersTab.jsx", "src/admin/ShipCost.jsx", "src/lib/crShipRates.js", "src/lib/pasteContact.js", "src/lib/shipCost.js"]);
   assert.doesNotMatch(code("src/lib/pasteContact.js"), /economy|priority|estimate|fedex|dhl|crShipRates|shipCost/i, "the paste parser holds no price");
@@ -669,7 +824,7 @@ test("From Costa Rica: hidden from collectors, like the rest: only Admin's files
   const store = await load("api/_lib/storeOps.js");
   const token = "8f0c2a5e-1111-2222-3333-444455556602";
   const rows = [{ id: 602, invoice_token: token, client_email: "demo.collector@example.test", item_title: "Portrait I", amount: 1200, status: "shipped", ...TO, tracking_carrier: "ups", tracking_number: "1Z999AA10123456784", invoice_approved: true }];
-  const db = fakeShop(rows, { "ship-cr/602.json": JSON.stringify({ orderId: "602", box: { key: "medium" }, estimate: { economy: 185.01, priority: 217.91 }, quote: { carrier: "dhl", amount: 96.41 }, keptAt: "2026-12-14T17:00:00.000Z", keptWhen: "saved" }) });
+  const db = fakeShop(rows, { "ship-cr/602.json": JSON.stringify({ orderId: "602", box: { key: "medium" }, estimate: { economy: 185.01, priority: 217.91 }, dhl: { list: "dhl-cr-2026", zone: 2, total: 274.51 }, quote: { carrier: "dhl", amount: 96.41 }, keptAt: "2026-12-14T17:00:00.000Z", keptWhen: "saved" }) });
   db.tables.Settings = [{ id: 1 }];
   const withEmail = db.from;
   db.from = (table) => { const q = withEmail(table); q.ilike = q.eq; q.order = () => q; q.in = () => q; return q; };
@@ -678,6 +833,6 @@ test("From Costa Rica: hidden from collectors, like the rest: only Admin's files
   const buyer = await store.opBuyer(db, { headers: { authorization: "Bearer good-jwt" } });
   assert.equal(invoice.order.id, 602, "control: the invoice was read");
   assert.deepEqual(buyer.orders.map((o) => o.id), [602], "control: their orders were read");
-  for (const out of [invoice, buyer]) assert.doesNotMatch(JSON.stringify(out), /185\.01|217\.91|96\.41|costa|dhl|estimate/i);
+  for (const out of [invoice, buyer]) assert.doesNotMatch(JSON.stringify(out), /185\.01|217\.91|274\.51|96\.41|costa|dhl|estimate|worldwide/i);
   assert.deepEqual(db.calls, [], "they never even open the private notes");
 });
