@@ -5,7 +5,8 @@ import ArtThumb from "./ArtThumb";
 // or some other nice way in the page not just boom bottom ... that was tasteless"). Everything an order opens comes up
 // here, built into the page and never a browser pop-up: Ship (the label, tracking or a pickup), Details (shipping, From
 // Costa Rica, notes), Mark paid, Resend, Link, Delete and the coupon. Nothing drops open under a row any more.
-//  - Centred on a computer; the whole screen on a phone, its buttons in reach (src/admin/adminTight.css).
+//  - Centred on a computer; the whole screen on a phone, its buttons in reach (src/admin/adminTight.css). Its head stays
+//    put and only the body scrolls, so Close (in the head) never sits over a switch or a price.
 //  - Its head says who and where at a glance: the piece, the collector, the city and state.
 //  - Escape, Close or a click outside close it. Tab stays inside it; the cursor goes back where it was.
 // Modelled on ShipAddressDialog.jsx, which opens above it when an address is added or edited from here.
@@ -34,7 +35,8 @@ export default function OrderDialog({ order, art, title, who, where, onClose, ch
       onPointerDown={(e) => { downOnBg.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (downOnBg.current && e.target === e.currentTarget) onClose(); }}>
       <div className="o-dlg" role="dialog" aria-modal="true" aria-labelledby={`o-dlg-title-${order.id}`} tabIndex={-1} ref={box} data-order={order.id}>
-        {/* Close stays in reach however far the window is scrolled (Andy's live test, 2026-12-14: "a real Close"). */}
+        {/* Close stays in reach however far the window is scrolled (Andy's live test, 2026-12-14: "a real Close"): it sits
+            in the head, which stays put while only the body scrolls, so it never covers what is under it. */}
         <div className="o-dlg-close">
           <button type="button" className="tap o-dlg-x" aria-label="Close" onClick={onClose}>Close <span aria-hidden="true">×</span></button>
         </div>

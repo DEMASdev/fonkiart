@@ -7,7 +7,8 @@ export const nothing = { default: () => null };
 export const DATA = { items: [], settings: {}, categories: [] };
 
 // Admin -> Orders. sendEmail: what sending an email does (the email itself is not built here). adminAction: the
-// server's answers (the coupons' by default; Orders' shipping costs read as none).
+// server's answers (the coupons' by default; Orders' shipping costs read as none). data: what App hands Admin
+// (DATA by default: no settings, so no PayPal saved).
 export async function addressBits() {
   const usStates = await load("src/lib/usStates.js");
   return {
@@ -16,7 +17,7 @@ export async function addressBits() {
   };
 }
 const COUPONS = async () => ({ coupons: {}, choose: true, percent: 15 });
-export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS } = {}) {
+export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS, data = DATA } = {}) {
   const db = fakeAdminDb(tables, opts);
   globalThis.window ||= { location: { origin: "https://shop.example" } };
   const shipCost = await load("src/lib/shipCost.js");
@@ -40,8 +41,10 @@ export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPe
     "../lib/tracking": await load("src/lib/tracking.js"),
     "../lib/shipAddress": await load("src/lib/shipAddress.js"),
     "../lib/orderRow": await load("src/lib/orderRow.js"),
+    // Which ways to pay the shop has saved: the real rule, the one the Cart's checkout reads.
+    "../lib/payWays": await load("src/lib/payWays.js"),
   });
-  const screen = draw(Tab, { data: DATA, action: null, onActionHandled() {}, onPending });
+  const screen = draw(Tab, { data, action: null, onActionHandled() {}, onPending });
   await settle();
   return { db, screen };
 }

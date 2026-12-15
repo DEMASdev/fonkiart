@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { adminDb as supabase } from "../lib/adminDb";
 import { pendingCount } from "../lib/orderRow";
 import ErrorBoundary from "../components/ErrorBoundary";
@@ -66,6 +66,45 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
   const onPending = useCallback((n) => setBadges(b => b.orders === n ? b : { ...b, orders: n }), []);
   const onNewRequests = useCallback((n) => setBadges(b => b.requests === n ? b : { ...b, requests: n }), []);
 
+  // Admin's head on a phone (round B, 2026-12-15: the pink bar, its three buttons and the tabs on three rows took about
+  // 235px before anything of the page showed). Now one pink bar with Menu, which opens the same three (Collectors
+  // Room, Back to Site, Logout) in the page, and the tabs on one line that slides sideways, its edge fading where there
+  // are more. A computer keeps the three buttons in the bar and every tab in sight (src/index.css, the 900px rule).
+  const actions = [["🔑 Collectors Room", onViewRoom], ["← Back to Site", onBack], ["Logout", onLogout]];
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  useEffect(() => {
+    if (!menuOpen || typeof document === "undefined") return;
+    const away = (e) => { if (!menuRef.current?.contains(e.target)) setMenuOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [menuOpen]);
+  // The tabs' line: which edges have more tabs past them (the fade shows only there), and the tab she is on kept in sight.
+  const tabsRef = useRef(null);
+  const [tabEdges, setTabEdges] = useState("");
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el || typeof window === "undefined") return;
+    const measure = () => {
+      const more = el.scrollWidth - el.clientWidth;
+      setTabEdges(`${el.scrollLeft > 4 ? " more-left" : ""}${more > 4 && el.scrollLeft < more - 4 ? " more-right" : ""}`);
+    };
+    measure();
+    el.addEventListener("scroll", measure, { passive:true });
+    window.addEventListener("resize", measure);
+    return () => { el.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); };
+  }, []);
+  useEffect(() => {
+    const el = tabsRef.current;
+    const on = el?.querySelector?.(".admin-tab.active");
+    if (!on || el.scrollWidth <= el.clientWidth) return;
+    const a = on.getBoundingClientRect(), b = el.getBoundingClientRect(), room = 40;
+    if (a.left < b.left + room) el.scrollLeft -= b.left + room - a.left;
+    else if (a.right > b.right - room) el.scrollLeft += a.right - (b.right - room);
+  }, [tab]);
+
   return (
     <div className="admin-wrap">
       <div className="admin-top">
@@ -73,13 +112,23 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
           <ArtFlipper items={data.items} />
           <span className="admin-top-title">Fonkiart · Admin Panel</span>
         </div>
-        <div className="admin-top-actions" style={{ display:"flex", gap:10 }}>
-          <button className="btn-s" onClick={() => leave(null, onViewRoom)}>🔑 Collectors Room</button>
-          <button className="btn-s" onClick={() => leave(null, onBack)}>← Back to Site</button>
-          <button className="btn-s" onClick={() => leave(null, onLogout)}>Logout</button>
+        <div className="admin-top-actions">
+          {actions.map(([label, go]) => <button key={label} className="btn-s" onClick={() => leave(null, go)}>{label}</button>)}
+        </div>
+        <div className="admin-top-menu" ref={menuRef}>
+          <button type="button" className="btn-s admin-menu-btn" aria-haspopup="true" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)}>
+            Menu <span aria-hidden="true">{menuOpen ? "×" : "☰"}</span>
+          </button>
+          {menuOpen && (
+            <div className="admin-menu" role="menu" aria-label="Admin menu">
+              {actions.map(([label, go]) => (
+                <button key={label} type="button" role="menuitem" className="admin-menu-item" onClick={() => { setMenuOpen(false); leave(null, go); }}>{label}</button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
-      <div className="crm-tabs">
+      <div className={`crm-tabs${tabEdges}`} ref={tabsRef}>
         {[["dashboard","Dashboard"],["items","Artworks"],["leads","Leads"]].map(([id,label]) => (
           <button key={id} className={`admin-tab${tab===id?" active":""}`} onClick={() => setTabAndSave(id)}>
             {label}
@@ -90,7 +139,7 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
             Orders<Badge n={badges.orders} />
           </button>
           {ordersHover && (
-            <div style={{ position:"absolute", top:"100%", left:0, background:"#fff", border:"1px solid var(--border)", minWidth:180, zIndex:600, boxShadow:"0 4px 16px rgba(0,0,0,.1)", marginTop:1 }}>
+            <div className="admin-tab-drop" style={{ position:"absolute", top:"100%", left:0, background:"#fff", border:"1px solid var(--border)", minWidth:180, zIndex:600, boxShadow:"0 4px 16px rgba(0,0,0,.1)", marginTop:1 }}>
               {[["view","📋 View Orders"],["invoice","✉ Send Invoice"],["add","+ Add Order"]].map(([k,label]) => (
                 <button key={k} onClick={() => { setOrdersHover(false); leave("orders", () => { setTab("orders"); setOrdersAction(k==="view" ? null : k); }); }}
                   style={{ display:"block", width:"100%", padding:"10px 16px", background:"none", border:"none", borderBottom:"1px solid var(--border)", cursor:"pointer", textAlign:"left", color:"var(--ink)", letterSpacing:".04em" }}
@@ -110,7 +159,7 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
         <div style={{ position:"relative" }} onPointerEnter={mouseOnly(() => setSettingsHover(true))} onPointerLeave={mouseOnly(() => setSettingsHover(false))}>
           <button className={`admin-tab${tab==="settings"?" active":""}`} onClick={() => setTabAndSave("settings")}>Settings</button>
           {settingsHover && (
-            <div style={{ position:"absolute", top:"100%", left:0, background:"#fff", border:"1px solid var(--border)", minWidth:200, zIndex:600, boxShadow:"0 4px 16px rgba(0,0,0,.1)", marginTop:1 }}>
+            <div className="admin-tab-drop" style={{ position:"absolute", top:"100%", left:0, background:"#fff", border:"1px solid var(--border)", minWidth:200, zIndex:600, boxShadow:"0 4px 16px rgba(0,0,0,.1)", marginTop:1 }}>
               {SETTINGS_SECTIONS.map(([k, label]) => (
                 <button key={k} onClick={() => { setSettingsHover(false); if(k==="tasks") setTabAndSave("dashboard"); else leave("settings", () => { setTab("settings"); setSettingsJumpTo(k); }); }}
                   style={{ display:"block", width:"100%", padding:"10px 16px", background:"none", border:"none", borderBottom:"1px solid var(--border)", cursor:"pointer", textAlign:"left", color:"var(--ink)", letterSpacing:".04em" }}
@@ -134,7 +183,7 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
           </ErrorBoundary>
         </div>
       ) : (
-        <div className="admin-body">
+        <div className={`admin-body${tab==="settings" ? " is-settings" : ""}`}>
           <div className={`admin-side${tab==="items" ? " is-art" : ""}`}>
             {tab==="items"
               ? <ItemForm data={data} updateData={updateData} addArtwork={addArtwork} editArtwork={editArtwork} editItem={editItem} setEditItem={setEditItem} onUnsaved={onFormUnsaved}

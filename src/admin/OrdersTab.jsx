@@ -22,6 +22,7 @@ import { CARRIERS, NO_TRACKING, PICKUP_FIELDS, PICKUP_LABEL, isPickup, orderTrac
 import { hasShipAddress, shipLines, orderShipTo, US_COUNTRY } from "../lib/shipAddress";
 import { needsAddress, nextStep, shipShort, shipPrefill, orderRef, approvalNote, unfinishedCard, unfinishedThisWeek } from "../lib/orderRow";
 import { sellPrice } from "../lib/salePrice";
+import { hasPayPal } from "../lib/payWays";
 // The id in `ask` while the "+ Add Order" form asks "Paid by:" (an order's own id otherwise).
 const NEW_ORDER = "new-order";
 // "Done" words in plum-grey, never green (Andy, 2026-11-22: "no green on the sile maybe soft lilac
@@ -51,9 +52,30 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const blank = { client_email:"", item_title:"", amount:"", status:"pending", notes:"" };
   const [form, setForm] = useState(blank);
   const [manual, setManual] = useState({ first:"", last:"", email:"", phone:"", address:"", city:"", state:"", zip:"", country:US_COUNTRY });
-  const invBlank = { client_email:"", client_name:"", item_title:"", amount:"", notes:"", due_date:"", zelle_contact:"", stripe_link:"", pay_zelle:true, pay_venmo:false, pay_cashapp:false, pay_paypal:false, pay_stripe:false, newFirst:"", newLast:"", newEmail:"", newPhone:"", clientMode:"select" };
+  const invBlank = { client_email:"", client_name:"", item_title:"", amount:"", notes:"", due_date:"", zelle_contact:"", stripe_link:"", pay_zelle:true, pay_venmo:false, pay_cashapp:false, pay_paypal:false, pay_stripe:false, newFirst:"", newLast:"", newEmail:"", newPhone:"", newAddress:"", newCity:"", newState:"", newZip:"", newCountry:"", newAddrOn:false, clientMode:"select" };
   const [inv, setInv] = useState(invBlank);
-  const iv = (k,v) => setInv(x=>({...x,[k]:v}));
+  // Send Invoice's own Paste to fill: the boxes it filled stay marked softly until each is touched, as in New Order.
+  const [invGuessed, setInvGuessed] = useState([]);
+  const iv = (k,v) => { setInv(x=>({...x,[k]:v})); setInvGuessed(g => (g.includes(k) ? g.filter(x => x !== k) : g)); };
+  const ig = (k) => (invGuessed.includes(k) ? "fld is-guessed" : "fld");
+  // A pasted block that holds an address (Andy's live test, 2026-12-14: it showed it as "check by hand" and kept
+  // nothing): the Shipping Address boxes open under the name, filled in and editable, with the same State picker as
+  // New Order, and Send Invoice saves it on the new collector and on the order, as Save Order does. No address in
+  // the paste: those boxes stay closed and the invoice is sent as before (the collector adds it on the invoice page).
+  const PASTED_INV = { first:"newFirst", last:"newLast", email:"newEmail", phone:"newPhone", street:"newAddress", city:"newCity", state:"newState", zip:"newZip", country:"newCountry" };
+  const fillInvoice = (fields, keys) => {
+    const address = keys.some(k => ["street","city","state","zip"].includes(k));
+    setInv(x => ({ ...x, ...Object.fromEntries(keys.map(k => [PASTED_INV[k], fields[k]])),
+      ...(address || x.newAddrOn ? { newAddrOn:true, newCountry: fields.country || x.newCountry || US_COUNTRY } : {}) }));
+    setInvGuessed(keys.map(k => PASTED_INV[k]));
+  };
+  const clearInvoicePaste = () => {
+    setInv(x => ({ ...x, newFirst:"", newLast:"", newEmail:"", newPhone:"", newAddress:"", newCity:"", newState:"", newZip:"", newCountry:"", newAddrOn:false }));
+    setInvGuessed([]);
+  };
+  // PayPal is ticked on an invoice only once the shop's PayPal is saved (Admin -> Settings -> PayPal): the same rule
+  // as the Cart's checkout (src/lib/payWays.js hasPayPal). Without it the invoice page shows no PayPal at all.
+  const payPalSaved = hasPayPal(data?.settings);
   const [invSending, setInvSending] = useState(false);
   const [invSent, setInvSent] = useState("");
   // One timer for the "sent" line: a second invoice sent within 4s keeps its own line its full 4s (the first one's
@@ -202,16 +224,19 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     setInvSending(true); setInvSent("");
     let order = null;
     try {
+      // The address a paste brought in (and she checked), kept on the new collector and on the order.
+      const newAddr = inv.clientMode === "new" && inv.newAddrOn ? { address:inv.newAddress, city:inv.newCity, state:inv.newState, zip:inv.newZip, country:inv.newCountry } : null;
       if (inv.clientMode === "new" && inv.newFirst && inv.newEmail && !sameClient(inv.newEmail)) {
-        const { error: clientErr } = await supabase.from("Clients").insert([{ name, email:inv.newEmail, phone:inv.newPhone }]);
+        const { error: clientErr } = await supabase.from("Clients").insert([{ name, email:inv.newEmail, phone:inv.newPhone, ...(newAddr || {}) }]);
         if (clientErr) throw clientErr;
         savedClient.current = inv.newEmail.toLowerCase();
       }
       const token = crypto.randomUUID();
       const link = `${window.location.origin}/?invoice=${token}`;
-      const methods = ["zelle","venmo","cashapp","paypal","stripe"].filter(m => inv[`pay_${m}`]).join(",");
-      // The ship-to: the address on file for a client on the list (a new client adds it on the invoice page).
-      const shipTo = orderShipTo(inv.clientMode === "new" ? null : clients.find(c=>c.email===inv.client_email));
+      const methods = ["zelle","venmo","cashapp","paypal","stripe"].filter(m => inv[`pay_${m}`]).filter(m => m !== "paypal" || payPalSaved).join(",");
+      // The ship-to: the address on file for a client on the list; a new client's, when the paste brought one in
+      // (otherwise the collector adds it on the invoice page).
+      const shipTo = orderShipTo(inv.clientMode === "new" ? (newAddr && { ...newAddr, name, phone:inv.newPhone }) : clients.find(c=>c.email===inv.client_email));
       const { data: orderData, error: orderErr } = await supabase.from("Orders").insert([{
         ...shipTo,
         client_email: email, client_name: name,
@@ -227,7 +252,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       savedClient.current = "";
       await sendEmail({ to: email, subject: `Invoice ${invoiceNumber(order)} — ${inv.item_title} · Fonkiart`, ...buildInvoiceEmail(order, link), pieces: [order.item_title] });
       await load();
-      setInv(invBlank); setSendingInvoice(false);
+      setInv(invBlank); setInvGuessed([]); setSendingInvoice(false);
       showMsg(`Invoice sent to ${email}`);
     } catch(e) {
       console.warn("Send invoice:", e);
@@ -993,17 +1018,27 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               </div>
               {inv.clientMode==="new" && (
                 <>
-                  <PasteToFill only={["first","last","email","phone"]}
-                    onFill={(fields) => setInv(x => ({ ...x, ...(fields.first ? { newFirst: fields.first } : {}), ...(fields.last ? { newLast: fields.last } : {}), ...(fields.email ? { newEmail: fields.email } : {}), ...(fields.phone ? { newPhone: fields.phone } : {}) }))}
-                    onClear={() => setInv(x => ({ ...x, newFirst:"", newLast:"", newEmail:"", newPhone:"" }))} />
+                  <PasteToFill onFill={fillInvoice} onClear={clearInvoicePaste} />
                   <div className="o-pair">
-                    <div className="fld"><label>First Name *</label><input value={inv.newFirst} onChange={e=>iv("newFirst",e.target.value)} placeholder="e.g. Jane" /></div>
-                    <div className="fld"><label>Last Name</label><input value={inv.newLast} onChange={e=>iv("newLast",e.target.value)} placeholder="e.g. Smith" /></div>
+                    <div className={ig("newFirst")}><label>First Name *</label><input value={inv.newFirst} onChange={e=>iv("newFirst",e.target.value)} placeholder="e.g. Jane" /></div>
+                    <div className={ig("newLast")}><label>Last Name</label><input value={inv.newLast} onChange={e=>iv("newLast",e.target.value)} placeholder="e.g. Smith" /></div>
                   </div>
                   <div className="o-pair">
-                  <div className="fld"><label>Email *</label><input type="email" autoCapitalize="none" value={inv.newEmail} onChange={e=>iv("newEmail",e.target.value)} placeholder="e.g. jane@email.com" /></div>
-                  <div className="fld"><label>Phone</label><input type="tel" value={inv.newPhone} onChange={e=>iv("newPhone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>
+                  <div className={ig("newEmail")}><label>Email *</label><input type="email" autoCapitalize="none" value={inv.newEmail} onChange={e=>iv("newEmail",e.target.value)} placeholder="e.g. jane@email.com" /></div>
+                  <div className={ig("newPhone")}><label>Phone</label><input type="tel" value={inv.newPhone} onChange={e=>iv("newPhone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>
                   </div>
+                  {inv.newAddrOn && (
+                    <>
+                      <p className="o-form-sec o-form-sec-next">Shipping Address</p>
+                      <div className={ig("newAddress")}><label>Street Address</label><input value={inv.newAddress} onChange={e=>iv("newAddress",e.target.value)} placeholder="e.g. 123 Main St" /></div>
+                      <div className="o-addr-row">
+                        <div className={`${ig("newCity")} o-addr-city`}><label>City</label><input value={inv.newCity} onChange={e=>iv("newCity",e.target.value)} placeholder="e.g. Miami" /></div>
+                        <div className={`${ig("newState")} o-addr-state`}><label>State</label><StatePicker value={inv.newState} country={inv.newCountry} onChange={v=>iv("newState",v)} /></div>
+                        <div className={`${ig("newZip")} o-addr-zip`}><label>ZIP Code</label><input value={inv.newZip} onChange={e=>iv("newZip",e.target.value)} placeholder="e.g. 33101" /></div>
+                        <div className={`${ig("newCountry")} o-addr-country`}><label>Country</label><input value={inv.newCountry} onChange={e=>iv("newCountry",e.target.value)} placeholder="e.g. USA" /></div>
+                      </div>
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -1061,7 +1096,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                     <span style={{color:"var(--muted)",fontWeight:400}}>(cashtag from Settings)</span>
                   </label>
                 </div>
-                {/* PayPal */}
+                {/* PayPal: only once the shop's PayPal is saved in Settings (payPalSaved, above). */}
+                {payPalSaved && (
                 <div>
                   <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:500,color:"var(--ink)"}}>
                     <input type="checkbox" checked={inv.pay_paypal} onChange={e=>iv("pay_paypal",e.target.checked)} />
@@ -1069,6 +1105,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                     <span style={{color:"var(--muted)",fontWeight:400}}>(email or @name from Settings)</span>
                   </label>
                 </div>
+                )}
+                {!payPalSaved && <p className="o-form-note o-form-paypal-later">PayPal shows here once it is saved in Settings → PayPal.</p>}
                 {/* Stripe */}
                 <div>
                   <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:500,color:"var(--ink)"}}>

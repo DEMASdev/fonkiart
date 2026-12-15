@@ -407,11 +407,17 @@ html[data-motion="off"] .modal-zoom-img.is-from-right, html[data-motion="off"] .
 .admin-wrap { min-height:100vh;background:var(--cream);font-size:16px;font-family:'DM Sans',sans-serif; }
 .admin-top { background:var(--sidebar-bg);padding:0 36px;height:56px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--label); }
 .admin-top-title { font-family:'DM Sans',sans-serif;font-size:19px;color:#fff;font-weight:500;letter-spacing:.06em; }
+/* Collectors Room, Back to Site and Logout: in the bar on a computer; behind Menu on a phone (the 900px rule). */
+.admin-top-actions { display:flex;gap:10px; }
+.admin-top-menu { display:none;position:relative;flex:none; }
 .admin-body { display:grid;grid-template-columns:380px 1fr;min-height:calc(100vh - 56px); }
 .admin-side { padding:32px 28px;border-right:1px solid var(--border);overflow-y:auto; }
 .admin-side h2 { font-family:'DM Sans',sans-serif;font-size:17px;font-weight:600;margin-bottom:22px; }
 .admin-main { padding:32px 28px;overflow-y:auto; }
 .admin-main h2 { font-family:'DM Sans',sans-serif;font-size:17px;font-weight:600;margin-bottom:18px; }
+/* Settings on a computer: its column takes the room its cards need (round B, 2026-12-15: in 380px a fee line ran to
+   seven lines beside empty space); the pieces' list keeps the rest. A phone stays one column (the 900px rule). */
+@media (min-width:901px){ .admin-body.is-settings { grid-template-columns:minmax(380px, min(720px, 56%)) minmax(0, 1fr); } }
 .fld { margin-bottom:16px; }
 .fld label { display:block;font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px; }
 .fld input,.fld textarea,.fld select { width:100%;border:1px solid var(--border);background:#fff;padding:9px 13px;font-family:'DM Sans',sans-serif;font-size:15px;color:var(--ink);transition:border-color .2s; }
@@ -468,6 +474,10 @@ html[data-motion="off"] .modal-zoom-img.is-from-right, html[data-motion="off"] .
 .crm-search { width:100%;border:1px solid var(--border);padding:9px 14px;font-family:'DM Sans',sans-serif;font-size:16px;margin-bottom:20px; }
 .crm-search:focus { border-color:var(--accent); }
 .crm-empty { text-align:center;padding:60px 0;color:var(--muted);font-size:17px; }
+/* Clients: a search that found nobody keeps a quiet way back to the whole list (deep gold, 5.04:1 on white). */
+.crm-clear { display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-family:inherit;font-size:17px;color:#8a6a20;background:none;border:0;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(138,106,32,.35);text-underline-offset:3px; }
+.crm-clear:hover { text-decoration-color:currentColor; }
+.crm-clear:focus-visible { outline:2px solid var(--gold);outline-offset:2px; }
 .crm-add-form { background:#fff;border:1px solid var(--border);padding:24px;margin-bottom:24px;max-width:560px; }
 .crm-add-form h3 { font-family:'DM Sans',sans-serif;font-size:17px;font-weight:600;margin-bottom:16px; }
 /* Leads: someone who asked for no more coupons ("Unsubscribe"), and "+ Create Coupon" when its email
@@ -1152,12 +1162,30 @@ html:has(.modal-bg), html:has(.cart-drawer), html:has(.lock-scroll) { overflow:h
   .modal .modal-close { position:fixed;top:max(20px, env(safe-area-inset-top, 0px));right:20px;z-index:5;margin:0;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25); }
 
   /* ── ADMIN ── */
-  .admin-top { height:auto;min-height:56px;flex-wrap:wrap;gap:8px;padding:10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); }
-  .admin-top-title { font-size:17px; } /* Andy's text sizes, 2026-11-17 ("3 , 8 , 9 ! perfect"): normal text 17px */
-  .admin-top-actions { flex-wrap:wrap;gap:6px !important; }
+  /* Admin's head on a phone (round B, 2026-12-15): one pink bar, its three buttons behind Menu, and the tabs on one
+     line that slides sideways, faded at the edge where there are more. About 105px, where it was about 235. */
+  .admin-top { height:56px;flex-wrap:nowrap;gap:12px;padding:0 max(12px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)); }
+  .admin-top-brand { flex:1 1 auto;min-width:0; }
+  .admin-top-title { min-width:0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; } /* Andy's text sizes, 2026-11-17 ("3 , 8 , 9 ! perfect"): normal text 17px */
+  .admin-top-actions { display:none; }
+  .admin-top-menu { display:block; }
   .admin-top .btn-s { padding:8px 12px;font-size:16px;letter-spacing:.04em; }
-  .crm-tabs { padding:0 8px;flex-wrap:wrap; }
-  .admin-tab { padding:10px 10px;font-size:16px;letter-spacing:.04em;min-height:44px; }
+  .admin-top .admin-menu-btn { display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;background:transparent;border-color:rgba(255,255,255,.85); }
+  .admin-menu-btn span { display:inline-block;width:1em;text-align:center;font-size:19px;line-height:1; } /* ☰ and × the same width: Menu never jumps */
+  .admin-menu { position:absolute;top:calc(100% + 8px);right:0;z-index:700;display:flex;flex-direction:column;min-width:250px;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 16px 40px rgba(28,26,24,.18);overflow:hidden;animation:fi .15s ease; }
+  .admin-menu-item { display:flex;align-items:center;min-height:52px;padding:0 20px;font-family:'DM Sans',sans-serif;font-size:17px;text-align:left;color:var(--ink);background:#fff;border:0;border-bottom:1px solid rgba(232,201,122,.55);cursor:pointer; }
+  .admin-menu-item:last-child { border-bottom:0; }
+  .admin-menu-item:active, .admin-menu-item:focus-visible { background:rgba(223,136,183,.12);outline:none; }
+  .crm-tabs { flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;padding:0 6px; }
+  .crm-tabs::-webkit-scrollbar { display:none; }
+  .crm-tabs > * { flex:none; }
+  .crm-tabs .admin-tab-drop { display:none; } /* the computer's hover menus: a phone reaches the same from each tab's page */
+  .crm-tabs.more-right { -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 56px), transparent);mask-image:linear-gradient(to right, #000 calc(100% - 56px), transparent); }
+  .crm-tabs.more-left { -webkit-mask-image:linear-gradient(to left, #000 calc(100% - 56px), transparent);mask-image:linear-gradient(to left, #000 calc(100% - 56px), transparent); }
+  .crm-tabs.more-left.more-right { -webkit-mask-image:linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent);mask-image:linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
+  .admin-tab { display:inline-flex;align-items:center;white-space:nowrap;padding:0 13px;font-size:16px;letter-spacing:.04em;min-height:48px; }
+  .crm-tabs .admin-tab { margin-bottom:0; }
+  .admin-tab.active { font-weight:600;border-bottom-width:3px; }
   .crm-wrap { padding:20px 16px; }
   .crm-header { flex-wrap:wrap;gap:10px; }
   .crm-title { font-size:19px; }

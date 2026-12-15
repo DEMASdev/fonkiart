@@ -51,6 +51,11 @@ export function payRows({ zelle = true, venmo = true, cashApp = true, paypal = f
 // invoices", so a way with no name is not offered, and no name is ever made up for it: a made-up
 // one would tell a buyer to send money to whoever owns that name.
 export const shopName = (name) => (typeof name === "string" ? name.trim() : "");
+// Whether the shop's PayPal is saved (Admin -> Settings -> PayPal; settings.paypalHandle, handed in by App.jsx from
+// the server's note). One rule for every place that offers PayPal: the Cart's checkout (cartWays, below) and Admin ->
+// Orders -> Send Invoice, whose PayPal tick shows only then. An invoice page shows PayPal only with it too
+// (src/lib/invoiceView.js), so a tick without it would promise the collector a way to pay that never appears.
+export const hasPayPal = (settings) => !!shopName(settings?.paypalHandle);
 // The shop's own ways, by row id, each with Aliana's "Offer at checkout" switch (Admin -> Settings),
 // kept by the server (api/_lib/payOn.js), and handed to the shop as the ways switched off.
 export const OWN_WAYS = ["zelle", "venmo", "cashapp", "paypal"];
@@ -84,7 +89,7 @@ export const cartWays = (settings) => {
     zelle: !off.includes("zelle") && !!shopName(settings?.zelleContact),
     venmo: !off.includes("venmo") && !!shopName(settings?.venmoHandle),
     cashApp: !off.includes("cashapp") && !!shopName(settings?.cashAppHandle),
-    paypal: !off.includes("paypal") && !!shopName(settings?.paypalHandle),
+    paypal: !off.includes("paypal") && hasPayPal(settings),
   };
 };
 // The shop's own ways the Cart's checkout offers, by name, in its order ("Zelle", "Venmo", "Cash App",

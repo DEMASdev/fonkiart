@@ -107,9 +107,11 @@ export default function ClientsTab() {
     setAsking(null);
     setClients(list => list.filter(c=>c.id!==id));
   };
+  // A search reads what was typed, spaces at either end aside ("smith " finds Smith).
+  const looking = search.trim().toLowerCase();
   const filtered = clients.filter(c =>
-    c.name?.toLowerCase().includes(search.toLowerCase()) ||
-    c.email?.toLowerCase().includes(search.toLowerCase())
+    c.name?.toLowerCase().includes(looking) ||
+    c.email?.toLowerCase().includes(looking)
   );
   return (
     <div className="crm-wrap">
@@ -177,7 +179,10 @@ export default function ClientsTab() {
       {loadErr && <p role="alert" style={{color:"#c0392b",fontSize:16,lineHeight:1.5,margin:"0 0 12px"}}>⚠ {loadErr} <button className="btn-s" style={{marginLeft:8}} onClick={()=>{ setLoading(true); load(); }}>Try again</button></p>}
       {loading ? <p className="crm-empty">Loading…</p>
         : !read ? null
-        : filtered.length===0 ? <p className="crm-empty">No clients yet.</p>
+        // Nothing found says what was looked for, with the way back; "No clients yet." only for a list with nobody in it.
+        : filtered.length===0 ? (clients.length===0 ? <p className="crm-empty">No clients yet.</p>
+          : <p className="crm-empty" role="status">{`No collectors match “${search.trim()}”.`}{" "}
+              <button type="button" className="crm-clear" onClick={()=>setSearch("")}>Clear the search</button></p>)
         : <table className="crm-table crm-cards">
             <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Notes</th><th>Login</th><th>Date Added</th><th></th></tr></thead>
             <tbody>{filtered.map(c=>(

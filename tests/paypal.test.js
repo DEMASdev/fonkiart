@@ -125,9 +125,11 @@ const ticked = (screen, word) => {
 };
 
 test("Admin -> Orders: Send Invoice with PayPal ticked saves PayPal with the invoice's ways; left unticked, it isn't (control)", async () => {
-  const { ordersTab } = await import("./parts/adminScreens.js");
+  const { ordersTab, DATA } = await import("./parts/adminScreens.js");
+  // The shop's PayPal saved (a made-up name): the PayPal tick shows only then (tests/invoicePaste.test.js).
+  const data = { ...DATA, settings: { paypalHandle: "@TestShopPP" } };
   for (const tick of [true, false]) {
-    const { db, screen } = await ordersTab({ Orders: [], Clients: [{ id: 1, name: "Ana Test", email: "ana@example.com" }] });
+    const { db, screen } = await ordersTab({ Orders: [], Clients: [{ id: 1, name: "Ana Test", email: "ana@example.com" }] }, { data });
     await pressOn(screen, "✉ Send Invoice");
     const [sel] = screen.find((n) => n.type === "select" && screen.find((o) => o.type === "option" && o.props.value === "ana@example.com", n).length > 0);
     sel.props.onChange({ target: { value: "ana@example.com" } });
