@@ -43,6 +43,10 @@
 .ship-service { display:flex;flex-direction:column;font-size:17px;color:#1c1a18;min-width:0;overflow-wrap:anywhere; }
 .ship-days { font-size:16px;color:#5b4a5c; }
 .ship-best { grid-column:4;justify-self:end;padding:3px 12px;font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:#7a5b14;border:1px solid #b8923f;border-radius:999px;white-space:nowrap; }
+/* A carrier not switched on in Shippo yet (2026-12-15): its price stays in sight, quieter, never picked for her. */
+.ship-off { grid-column:4;justify-self:end;padding:3px 12px;font-size:16px;color:#5b4a5c;border:1px dashed #df88b7;border-radius:999px;white-space:nowrap; }
+.ship-rate.is-off .ship-carrier, .ship-rate.is-off .ship-service, .ship-rate.is-off .ship-price { color:#5b4a5c; }
+.ship-carrier-off a { color:#1c1a18;font-weight:600;text-decoration:underline;text-decoration-color:#df88b7;text-decoration-thickness:2px;text-underline-offset:3px; }
 .ship-price { grid-column:5;justify-self:end;font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:600;line-height:1;color:#1c1a18;white-space:nowrap; }
 .ship-sheet { margin-top:16px;padding:16px 18px;border:2px solid #df88b7;background:#fff; }
 .ship-sheet-q { margin:0 0 6px;font-family:'Cormorant Garamond',serif;font-size:24px;line-height:1.25;color:#1c1a18; }
@@ -75,7 +79,8 @@
   .ship-rate input { grid-area:pick; }
   .ship-carrier { grid-area:carrier; }
   .ship-service { grid-area:service; }
-  .ship-best { grid-area:best;justify-self:start; }
+  .ship-best, .ship-off { grid-area:best;justify-self:start; }
+  .ship-off { white-space:normal; }
   .ship-price { grid-area:price; }
   .ships-from-grid { grid-template-columns:1fr; }
 }

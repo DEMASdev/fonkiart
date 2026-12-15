@@ -120,11 +120,32 @@ export function pricesHold(insurance, signature) {
   return "Postage only: no insurance, no signature.";
 }
 // The list for these switches, cheapest first and marked; [] when Shippo gave none.
-export function ratesFor(options, insurance, signature) {
+// off: carriers Shippo would not sell a label from (not switched on in the shop's Shippo account yet, carrierOffWords
+// below). Their prices stay in the list, marked off: true, and "Cheapest" goes to the cheapest price that can be bought.
+export function ratesFor(options, insurance, signature, off = []) {
   const list = [...[].concat(options?.[extrasKey(insurance, signature)] ?? [])];
   list.sort((a, b) => a.amount - b.amount || (a.days ?? 99) - (b.days ?? 99));
-  return list.map((r, i) => ({ ...r, cheapest: i === 0 }));
+  const first = list.find((r) => !off.includes(r.carrier)) ?? null;
+  return list.map((r) => ({ ...r, cheapest: r === first, ...(off.includes(r.carrier) ? { off: true } : {}) }));
 }
+
+// A carrier Shippo prices but will not sell a label from yet (Andy, 2026-12-15, buying UPS Ground for a paid order:
+// Shippo said "The UPS account is not yet registered ... Activate Account"). Shippo returns a carrier's prices before
+// that carrier is switched on in the shop's Shippo account, so it can even show as the cheapest. Switching it on is
+// Andy's, in Shippo; the shop only says so in plain words, with the way there, and nothing is bought.
+export const SHIPPO_CARRIERS_URL = "https://apps.goshippo.com/settings/carriers";
+export const CARRIERS_LINK = "Shippo → Settings → Carriers";
+const NOT_ON = /\baccount is not (?:yet )?registered\b|\bActivate Account\b/i;
+// Shippo's own words for a refused label -> true when the refusal is a carrier not switched on yet.
+export const carrierNotOn = (said) => NOT_ON.test(String(said ?? ""));
+const OFF_LEAD = " isn't switched on in your Shippo account yet, so nothing was bought.";
+export const carrierOffWords = (name) => `${name || "This carrier"}${OFF_LEAD} Switch it on in ${CARRIERS_LINK} (Activate Account), or choose another carrier above.`; // "above": it shows under the prices
+// The plain words back -> the carrier's name, or null for any other message (the screen links CARRIERS_LINK in it).
+export const carrierOffIn = (message) => {
+  const m = String(message ?? "");
+  const at = m.indexOf(OFF_LEAD);
+  return at > 0 && m.includes(CARRIERS_LINK) ? m.slice(0, at) : null;
+};
 const sameService = (a, b) => a.carrier === b.carrier && a.service === b.service;
 const inCents = (n) => Math.round(Number(n) * 100);
 // What one extra adds, per carrier: the same carrier and service, priced with the extra and without it, the other switch

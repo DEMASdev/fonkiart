@@ -3,7 +3,7 @@ import { adminAction } from "../lib/adminDb";
 import { isPaid } from "../lib/orderStatus";
 import { hasShipAddress } from "../lib/shipAddress";
 import { hasTrackingSaved } from "../lib/tracking";
-import { PRESETS, presetSize, shipDefaults, insuredFor, parcelOf, money, wholeMoney, daysWords, ratesFor, extraCosts, extraWords, pricesHold, MAX_INSURED } from "../lib/shipLabel";
+import { PRESETS, presetSize, shipDefaults, insuredFor, parcelOf, money, wholeMoney, daysWords, ratesFor, extraCosts, extraWords, pricesHold, MAX_INSURED, CARRIERS_LINK, SHIPPO_CARRIERS_URL, carrierOffIn } from "../lib/shipLabel";
 import { Switch } from "./SeasonsSettings";
 import InfoTip from "./InfoTip";
 import "./shipPanel.css";
@@ -27,6 +27,17 @@ const SIGNED_OUT = "Your Admin sign-in has ended. Sign in again in the box on th
 const UNREAD = "Shipping couldn't be read just now. Close this and open it again.";
 const asText = (p) => Object.fromEntries(SIDES.map(([k]) => [k, p ? String(p[k]) : ""]));
 const why = (e, other) => (e?.signedOut ? SIGNED_OUT : e?.message || other);
+// What went wrong, under the prices. A carrier not switched on in Shippo yet (Andy, 2026-12-15) is not a fault: it is
+// said calmly, with the way to Shippo's Carriers page as a link (a new tab, so this window and its prices stay).
+function Said({ err }) {
+  if (!carrierOffIn(err)) return <p className="ship-err" role="alert">{err}</p>;
+  const [before, after] = err.split(CARRIERS_LINK);
+  return (
+    <p className="ship-warn ship-carrier-off" role="alert">
+      {before}<a href={SHIPPO_CARRIERS_URL} target="_blank" rel="noopener noreferrer">{CARRIERS_LINK}</a>{after}
+    </p>
+  );
+}
 
 export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = false }) {
   const paid = isPaid(order.status);
@@ -46,6 +57,7 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
   const [err, setErr] = useState("");
   const [sure, setSure] = useState(false); // the one confirm, open
   const [notice, setNotice] = useState("");
+  const [off, setOff] = useState([]); // carriers Shippo would not sell from yet: marked, never picked for her
   const going = useRef(false);
 
   const [again, setAgain] = useState(0); // read it again (after a buy that failed)
@@ -58,7 +70,7 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
     return () => { on = false; };
   }, [order.id, paid, again]);
 
-  const rates = options ? ratesFor(options, insure, sign) : null;
+  const rates = options ? ratesFor(options, insure, sign, off) : null;
   const keyOf = (r) => `${r.carrier}|${r.service}`;
   // A new size after the prices came: they no longer match, so they go.
   const changed = () => { if (options) setStale(true); setOptions(null); setPick(null); setSure(false); setErr(""); };
@@ -74,7 +86,8 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
       const r = await adminAction("ship-rates", { orderId: order.id, parcel, insurance: insure, signature: sign, every: true });
       setOptions(r.options || { [`${r.insurance ? "i" : ""}${r.signature ? "s" : ""}`]: r.rates || [] });
       setSaid(r.said || "");
-      setPick(r.rates?.[0] ? keyOf(r.rates[0]) : null);
+      const first = (r.rates || []).find((x) => !off.includes(x.carrier)) || r.rates?.[0];
+      setPick(first ? keyOf(first) : null);
       setInsure(!!r.insurance); setSign(!!r.signature);
     } catch (e) {
       console.error("Ship prices:", e?.message || e);
@@ -91,7 +104,7 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
     seePrices();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const chosen = rates?.find((r) => keyOf(r) === pick) || rates?.[0] || null;
+  const chosen = rates?.find((r) => keyOf(r) === pick) || rates?.find((r) => !r.off) || rates?.[0] || null;
   const flip = (which) => { (which === "insurance" ? setInsure : setSign)((v) => !v); setSure(false); setErr(""); };
   const buy = async () => {
     if (going.current || !chosen) return;
@@ -106,6 +119,9 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
       setErr(why(e, "The label couldn't be bought just now, and nothing was charged. Please try again."));
       setSure(false);
       if (/changed/.test(e?.message || "")) { setOptions(null); setPick(null); setStale(true); }
+      // That carrier is not switched on in Shippo yet: its prices stay, marked, and the pick moves to the cheapest one
+      // that can be bought. Nothing was bought; the window stays open.
+      if (carrierOffIn(e?.message) && chosen) { setOff((o) => (o.includes(chosen.carrier) ? o : [...o, chosen.carrier])); setPick(null); }
       setAgain((n) => n + 1);
     } finally { going.current = false; setBusy(""); }
   };
@@ -260,11 +276,12 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
         <p className="ship-rates-note">{pricesHold(insure, sign)}</p>
         <div className="ship-rates" role="radiogroup" aria-label="Label prices">
           {rates.map((r) => (
-            <label key={r.id} className={`ship-rate${chosen?.id === r.id ? " is-picked" : ""}`}>
+            <label key={r.id} className={`ship-rate${chosen?.id === r.id ? " is-picked" : ""}${r.off ? " is-off" : ""}`}>
               <input type="radio" name={`ship-rate-${order.id}`} checked={chosen?.id === r.id} onChange={() => { setPick(keyOf(r)); setSure(false); }} disabled={!!busy} />
               <span className="ship-carrier">{r.carrierName}</span>
               <span className="ship-service">{r.service}<span className="ship-days">{daysWords(r.days)}</span></span>
               {r.cheapest && <span className="ship-best">Cheapest</span>}
+              {r.off && <span className="ship-off">Not switched on in Shippo yet</span>}
               <span className="ship-price">{money(r.amount)}</span>
             </label>
           ))}
@@ -287,7 +304,7 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
           </div>
         </div>
       )}
-      {err && <p className="ship-err" role="alert">{err}</p>}
+      {err && <Said err={err} />}
     </section>
   );
 }

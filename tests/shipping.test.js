@@ -422,9 +422,9 @@ test("only Admin reaches shipping: the buyer's checkout gains no shipping charge
 
 // ── The screens: Admin -> Orders -> "Ship this piece", and Settings -> Ships from, on the real server code above.
 const SwitchStandIn = ({ on, label, disabled, onClick }) => ({ type: "button", props: { role: "switch", "aria-checked": on, "aria-label": label, disabled, onClick, children: on ? "On" : "Off" } });
-async function panel(order, { key = true, from = FROM, art, extras = false } = {}) {
+async function panel(order, { key = true, from = FROM, art, extras = false, buy } = {}) {
   const s = await ship();
-  const db = fakeShop({ from }), shippo = extras ? extrasShippo() : fakeShippo({ key });
+  const db = fakeShop({ from }), shippo = extras ? extrasShippo() : fakeShippo({ key, buy });
   const asked = [];
   const adminAction = async (kind, payload = {}) => {
     asked.push(kind);
@@ -576,4 +576,99 @@ test("the Ship dialog's extras with several services per carrier: the least and 
   assert.equal(pricesHold(true, false), "Each price below includes the insurance; no signature.");
   assert.equal(pricesHold(false, true), "Each price below includes the signature; no insurance.");
   assert.equal(pricesHold(false, false), "Postage only: no insurance, no signature.");
+});
+
+// 2026-12-15, live, on a real paid order: Andy pressed Buy for UPS Ground and Shippo refused it with these words, because
+// UPS was not yet switched on in the shop's Shippo account (Shippo prices a carrier before it is switched on).
+const UPS_NOT_ON = 'The UPS account is not yet registered. Please register via webapp at https://apps.goshippo.com/settings/carriers by clicking on "Activate Account" for UPS. If problem persists, please contact support@goshippo.com';
+const UPS_PLAIN = "UPS isn't switched on in your Shippo account yet, so nothing was bought. Switch it on in Shippo → Settings → Carriers (Activate Account), or choose another carrier above.";
+
+test("a carrier not switched on in Shippo: said in plain words, never Shippo's raw text, nothing kept; every other refusal keeps the old words", async () => {
+  const { shipRates, shipBuy } = await ship();
+  const { ShippoError } = await load("api/_lib/shippo.js");
+  // Shippo answers the buy with status ERROR and its message (the way Andy met it)
+  let answer = { status: "ERROR", messages: [{ source: "UPS", code: "", text: UPS_NOT_ON }] };
+  const db = fakeShop(), shippo = fakeShippo({ buy: () => answer });
+  await shipRates(db, { orderId: 41, parcel: PARCEL }, { shippo });
+  await quiet(() => assert.rejects(shipBuy(db, { orderId: 41, rateId: "rate-ups-ground-01" }, { shippo }), (e) => {
+    assert.equal(e.status, 502);
+    assert.equal(e.message, UPS_PLAIN);
+    assert.doesNotMatch(e.message, /registered|goshippo|support@|webapp|https?:/, "none of Shippo's raw text");
+    return true;
+  }));
+  assert.ok(!("ship-labels/41.json" in db.files), "nothing kept: the claim let go");
+  assert.equal(db.tables.Orders.find((o) => o.id === 41).tracking_number, null, "no tracking saved");
+  answer = SOLD_LABEL;
+  assert.equal((await shipBuy(db, { orderId: 41, rateId: "rate-usps-priority-01" }, { shippo })).label.carrier, "usps", "another carrier can be bought right after");
+  // Shippo refuses the request itself (a 400 with the same words): the same plain words
+  const db2 = fakeShop(), refusing = fakeShippo({ buy: () => { throw new ShippoError(UPS_NOT_ON, { status: 400, sure: true }); } });
+  await shipRates(db2, { orderId: 41, parcel: PARCEL }, { shippo: refusing });
+  await quiet(() => refused(shipBuy(db2, { orderId: 41, rateId: "rate-ups-ground-01" }, { shippo: refusing }), 502, /^UPS isn't switched on in your Shippo account yet, so nothing was bought\. Switch it on in Shippo → Settings → Carriers \(Activate Account\), or choose another carrier above\.$/));
+  assert.ok(!("ship-labels/41.json" in db2.files));
+  // Every other refusal: the old words, exactly as before
+  const db3 = fakeShop(), other = fakeShippo({ buy: () => ({ status: "ERROR", messages: [{ text: "The address could not be verified." }] }) });
+  await shipRates(db3, { orderId: 41, parcel: PARCEL }, { shippo: other });
+  await quiet(() => refused(shipBuy(db3, { orderId: 41, rateId: "rate-ups-ground-01" }, { shippo: other }), 502, /^Shippo couldn't make this label, so nothing was bought\. The address could not be verified\.$/));
+  const db4 = fakeShop(), thrown = fakeShippo({ buy: () => { throw new ShippoError("Rate expired.", { status: 400, sure: true }); } });
+  await shipRates(db4, { orderId: 41, parcel: PARCEL }, { shippo: thrown });
+  await quiet(() => refused(shipBuy(db4, { orderId: 41, rateId: "rate-ups-ground-01" }, { shippo: thrown }), 502, /^Shippo couldn't make this label, so nothing was bought\. Rate expired\.$/));
+  // the words both ways, on their own
+  const { carrierNotOn, carrierOffWords, carrierOffIn, CARRIERS_LINK, SHIPPO_CARRIERS_URL } = await load("src/lib/shipLabel.js");
+  assert.deepEqual([UPS_NOT_ON, "The FedEx account is not registered.", "The address could not be verified.", "Rate expired.", "", undefined].map(carrierNotOn), [true, true, false, false, false, false]);
+  assert.deepEqual([carrierOffIn(carrierOffWords("UPS")), carrierOffIn(carrierOffWords("FedEx")), carrierOffIn("Shippo couldn't make this label, so nothing was bought. Rate expired."), carrierOffIn(undefined)], ["UPS", "FedEx", null, null]);
+  assert.deepEqual([CARRIERS_LINK, SHIPPO_CARRIERS_URL], ["Shippo → Settings → Carriers", "https://apps.goshippo.com/settings/carriers"]);
+});
+
+test("prices from a carrier not switched on: still in the list, marked, never 'Cheapest' and never picked for her", async () => {
+  const { ratesFor } = await load("src/lib/shipLabel.js");
+  const options = { "": [
+    { id: "r-fedex", carrier: "fedex", amount: 23.95, days: 4 },
+    { id: "r-ups", carrier: "ups", amount: 18.4, days: 3 },
+    { id: "r-usps", carrier: "usps", amount: 21.3, days: 2 },
+  ] };
+  const plain = ratesFor(options, false, false);
+  assert.deepEqual(plain.map((r) => [r.id, r.cheapest, r.off]), [["r-ups", true, undefined], ["r-usps", false, undefined], ["r-fedex", false, undefined]], "as before when every carrier is on");
+  const marked = ratesFor(options, false, false, ["ups"]);
+  assert.deepEqual(marked.map((r) => [r.id, r.cheapest, r.off]), [["r-ups", false, true], ["r-usps", true, undefined], ["r-fedex", false, undefined]]);
+  assert.deepEqual(ratesFor(options, false, false, ["ups", "usps", "fedex"]).map((r) => r.cheapest), [false, false, false]);
+});
+
+test("Admin: UPS not switched on in Shippo: the Ship window stays open, says it plainly with Shippo's Carriers page as a link, marks UPS and moves the pick; another carrier buys", async () => {
+  let answer = { status: "ERROR", messages: [{ text: UPS_NOT_ON }] };
+  const { s, shippo, got } = await panel(PRINT, { art: { title: "Sea print", category: "Art Prints", image: "x.jpg" }, buy: () => answer });
+  const radios = () => s.find((n) => n.type === "input" && n.props.type === "radio");
+  const rows = () => s.find((n) => n.type === "label" && String(n.props.className).startsWith("ship-rate"));
+  const bit = (row, cls) => s.find((n) => n.props.className === cls, row).map((n) => s.text(n)).join("");
+  const seen = () => rows().map((r) => [bit(r, "ship-carrier"), bit(r, "ship-best") || bit(r, "ship-off"), bit(r, "ship-price")]);
+  assert.deepEqual(seen(), [["USPS", "Cheapest", "$21.30"], ["FedEx", "", "$23.95"], ["UPS", "", "$25.40"]]);
+  radios()[2].props.onChange(); // UPS
+  s.press("Buy label – $25.40");
+  s.press("Buy label – $25.40");
+  await rest();
+  // the plain words, the link to Shippo's Carriers page in a new tab, none of Shippo's raw text
+  const [line] = s.find((n) => n.props.role === "alert");
+  assert.equal(s.text(line), UPS_PLAIN);
+  assert.equal(line.props.className, "ship-warn ship-carrier-off", "calm, not the red of a fault");
+  const [link] = s.find((n) => n.type === "a", line);
+  assert.deepEqual([s.text(link), link.props.href, link.props.target, link.props.rel], ["Shippo → Settings → Carriers", "https://apps.goshippo.com/settings/carriers", "_blank", "noopener noreferrer"]);
+  assert.doesNotMatch(s.text(), /not yet registered|support@goshippo|webapp/);
+  // still open: every price there, UPS marked and not picked, the cheapest one that can be bought picked instead
+  assert.deepEqual(seen(), [["USPS", "Cheapest", "$21.30"], ["FedEx", "", "$23.95"], ["UPS", "Not switched on in Shippo yet", "$25.40"]]);
+  assert.deepEqual(radios().map((n) => [n.props.checked, n.props.disabled]), [[true, false], [false, false], [false, false]]);
+  assert.ok(String(rows()[2].props.className).includes("is-off"));
+  assert.deepEqual([s.has("Buy label – $21.30"), got.labels, s.find((n) => n.type === "h3").map((n) => s.text(n))], [true, [], ["Ship this piece"]], "nothing bought");
+  // a new size, priced again: UPS stays marked and is never the one picked for her
+  s.press("Large");
+  s.press("See prices again");
+  await settle();
+  assert.deepEqual(radios().map((n) => n.props.checked), [true, false, false]);
+  assert.equal(bit(rows()[2], "ship-off"), "Not switched on in Shippo yet");
+  // and USPS buys
+  answer = SOLD_LABEL;
+  s.press("Buy label – $21.30");
+  s.press("Buy label – $21.30");
+  await rest();
+  assert.deepEqual(shippo.calls.filter(([k]) => k === "transaction").map(([, b]) => b.rate), ["rate-ups-ground-02", "rate-usps-priority-02"]);
+  assert.deepEqual(s.find((n) => n.type === "h3").map((n) => s.text(n)), ["Label bought"]);
+  s.close();
 });

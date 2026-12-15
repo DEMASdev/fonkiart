@@ -27,7 +27,7 @@ import { InputError } from "./errors.js";
 import { claimNote, listNotes, readNote, removeNotes, writeNote } from "./systemNote.js";
 import { PAID_STATUSES } from "./artworks.js";
 import { isHttpsLink } from "./adminOps.js";
-import { PRESETS, SHIP_CARRIERS, carrierKey, extrasKey, insuredFor, parcelOf, ratesFor, shipDefaults, shipsFromOf, usCountry } from "../../src/lib/shipLabel.js";
+import { PRESETS, SHIP_CARRIERS, carrierKey, carrierNotOn, carrierOffWords, extrasKey, insuredFor, parcelOf, ratesFor, shipDefaults, shipsFromOf, usCountry } from "../../src/lib/shipLabel.js";
 import { PICKUP, TRACKING_NUMBER_RE, isPickup } from "../../src/lib/tracking.js";
 import { LABEL_COST, costOf, crEstimate, crGoneOut, crQuoteOf } from "../../src/lib/shipCost.js";
 
@@ -257,6 +257,7 @@ export async function shipBuy(db, body = {}, { shippo, now = Date.now() }) {
       throw new InputError(UNSURE, 502);
     }
     await removeNotes(db, [labelFile(id)]);
+    if (carrierNotOn(e?.message)) throw new InputError(carrierOffWords(SHIP_CARRIERS[rate.carrier]), 502);
     throw new InputError(`Shippo couldn't make this label, so nothing was bought. ${e?.message || ""}`.trim(), 502);
   }
   const number = typeof t?.tracking_number === "string" ? t.tracking_number.trim() : "";
@@ -264,6 +265,11 @@ export async function shipBuy(db, body = {}, { shippo, now = Date.now() }) {
     const said = words([].concat(t?.messages ?? []).map((m) => m?.text).filter(Boolean).join(" "), 300);
     if (t?.status === "ERROR") {
       await removeNotes(db, [labelFile(id)]);
+      // A carrier not switched on in Shippo yet: said plainly, with the way to switch it on, never Shippo's raw text.
+      if (carrierNotOn(said)) {
+        console.warn(`ship-buy: order ${id}: ${SHIP_CARRIERS[rate.carrier] || rate.carrier} is not switched on in Shippo: ${said}`);
+        throw new InputError(carrierOffWords(SHIP_CARRIERS[rate.carrier]), 502);
+      }
       throw new InputError(`Shippo couldn't make this label, so nothing was bought.${said ? ` ${said}` : ""}`, 502);
     }
     console.warn(`ship-buy: order ${id}: Shippo answered ${words(t?.status, 20) || "nothing clear"}`);
