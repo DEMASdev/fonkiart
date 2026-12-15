@@ -3,7 +3,7 @@
 // add button should be there and the shipped with carrier should be in a column"). The rules
 // behind that line live here, away from the screen, so tests/ordersPage.test.js can check them.
 import { SHIP_COLUMNS, hasShipAddress, shipFromClient, clientHasAddress, withUsCountry } from "./shipAddress.js";
-import { isPickup } from "./tracking.js";
+import { isPickup, hasTrackingSaved } from "./tracking.js";
 import { invoiceNumber } from "./invoiceNumber.js";
 
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
@@ -135,3 +135,22 @@ export const cartRef = (order) => String(order?.notes || "").match(CART_REF)?.[1
 // Admin -> Dashboard's revenue, on the day the money came in (./revenue.js). Passed on from here because
 // the Dashboard takes its order rules from this file.
 export { lacksPaidAt, revenueOf } from "./revenue.js";
+
+// The order's ONE next step, for its row (Andy, 2026-12-14, on the shipping column: "all this ins NOT intuitive neither
+// is well organized neither makes sense !"). Read in one glance; everything else waits in the order's Details.
+//  - "done":     Delivered. Nothing left to do.
+//  - "out":      it has gone, with its tracking (or as a pickup / hand delivery): the tracking link.
+//  - "address":  it still has to go out and has no address: Add address.
+//  - "ship":     paid and not out yet: Ship (the label here, another way with its tracking, or a pickup).
+//  - "tracking": marked Shipped with no tracking saved: Add tracking.
+//  - null:       not paid yet, with its address in: nothing to do here (Mark paid sits under Status).
+export function nextStep(order) {
+  if (!order) return null;
+  const status = order.status || "pending";
+  if (status === "delivered") return "done";
+  if (hasTrackingSaved(order)) return "out";
+  if (needsAddress(order)) return "address";
+  if (status === "paid") return "ship";
+  if (status === "shipped") return "tracking";
+  return null;
+}

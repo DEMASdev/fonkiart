@@ -17,6 +17,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import { component, draw, load, quiet, read, root, settle } from "./parts/screen.js";
+import { addressBits } from "./parts/adminScreens.js";
 
 const FROM = { name: "Demo Studio", street: "2 Example Ave", city: "Miami", state: "fl", zip: "33102", phone: "305-555-0100", email: "studio@example.test" };
 const TO = { ship_name: "Demo Collector", ship_address: "1 Example Way", ship_city: "Miami", ship_state: "FL", ship_zip: "33101", ship_country: "United States", ship_phone: "" };
@@ -200,6 +201,62 @@ test("an original goes insured for its price and signed for by default; a print 
     [["print", false, false, "tube"], ["original", true, true, "medium"], ["original", true, true, "medium"]]);
 });
 
+// The Ship dialog's extras (Andy, 2026-12-14: "let the admin decide that and have the correct info on whats going to be
+// the cost"): a made-up Shippo that prices each extra per carrier, its own rate ids per combination, and FedEx with no
+// price at all once insurance is asked (so "Not offered by FedEx" is Shippo's answer, never a guess).
+const BASE = [["USPS", "Priority Mail", "usps_priority", 2, 21.3], ["UPS", "Ground", "ups_ground", 3, 25.4], ["FedEx", "Home Delivery", "fedex_home_delivery", 4, 23.95]];
+const ADDS = { USPS: { sig: 3.95, ins: 6.25 }, UPS: { sig: 7.7, ins: 9.1 }, FedEx: { sig: 7.6, ins: null } };
+function extrasShippo() {
+  const calls = [];
+  return {
+    calls, connected: () => true,
+    async createShipment(body) {
+      calls.push(["shipment", structuredClone(body)]);
+      const ins = !!body.extra?.insurance, sig = !!body.extra?.signature_confirmation, key = `${ins ? "i" : ""}${sig ? "s" : ""}` || "none";
+      const rates = BASE.filter(([p]) => !(ins && ADDS[p].ins === null)).map(([p, name, token, days, amount]) =>
+        rate(`rate-${token}-${key}`, p, (amount + (sig ? ADDS[p].sig : 0) + (ins ? ADDS[p].ins : 0)).toFixed(2), name, token, days, ins ? ADDS[p].ins.toFixed(2) : null));
+      return { object_id: `shp-${key}`, rates, messages: [] };
+    },
+    async createTransaction(body) { calls.push(["transaction", structuredClone(body)]); return SOLD_LABEL; },
+  };
+}
+
+test("the Ship dialog's extras: one ask per combination, each extra's exact cost per carrier from the with-and-without prices, and the label bought at the price shown", async () => {
+  const { shipRates, shipBuy } = await ship();
+  const { ratesFor, extraCosts, extraWords } = await load("src/lib/shipLabel.js");
+  const db = fakeShop(), shippo = extrasShippo();
+  const r = await shipRates(db, { orderId: 41, parcel: PARCEL, every: true }, { shippo });
+  // Four asks of the same parcel: none, signature, insurance, both.
+  assert.deepEqual(shippo.calls.map(([, b]) => [!!b.extra?.insurance, !!b.extra?.signature_confirmation]), [[false, false], [false, true], [true, false], [true, true]]);
+  assert.deepEqual(Object.keys(r.options).sort(), ["", "i", "is", "s"]);
+  // An original opens insured and signed for: the list shown is that combination's own.
+  assert.deepEqual([r.insurance, r.signature], [true, true]);
+  assert.deepEqual(r.rates.map((x) => [x.id, x.amount, x.cheapest]), [["rate-usps_priority-is", 31.5, true], ["rate-ups_ground-is", 42.2, false]]);
+  assert.deepEqual(ratesFor(r.options, false, false).map((x) => [x.carrierName, x.amount]), [["USPS", 21.3], ["FedEx", 23.95], ["UPS", 25.4]]);
+  // The arithmetic, to the cent: with minus without, the other switch as it is.
+  const adds = (which, sw) => extraCosts(r.options, which, sw).map((c) => [c.carrierName, c.adds]);
+  assert.deepEqual(adds("signature", { insurance: false, signature: false }), [["USPS", 3.95], ["UPS", 7.7], ["FedEx", 7.6]]);
+  assert.deepEqual(adds("signature", { insurance: true, signature: false }), [["USPS", 3.95], ["UPS", 7.7], ["FedEx", null]]);
+  assert.deepEqual(adds("insurance", { insurance: false, signature: true }), [["USPS", 6.25], ["UPS", 9.1], ["FedEx", null]]);
+  assert.equal(extraWords(extraCosts(r.options, "signature", { insurance: false, signature: true })), "USPS +$3.95 · UPS +$7.70 · FedEx +$7.60");
+  assert.equal(extraWords(extraCosts(r.options, "insurance", { insurance: true, signature: false })), "USPS +$6.25 · UPS +$9.10 · Not offered by FedEx");
+  assert.equal(extraWords([{ carrierName: "USPS", adds: 2.5 }, { carrierName: "UPS", adds: 2.5 }, { carrierName: "FedEx", adds: 2.5 }]), "USPS +$2.50 · UPS +$2.50 · FedEx +$2.50", "carrier by carrier, even when they agree");
+  assert.equal(extraWords([{ carrierName: "USPS", adds: null }, { carrierName: "UPS", adds: null }, { carrierName: "FedEx", adds: null }]), "Not offered by USPS, UPS or FedEx for this parcel.");
+  // Switched to signature only: that list's own USPS rate is bought, at exactly its price, with exactly its extras.
+  const shown = ratesFor(r.options, false, true)[0];
+  assert.deepEqual([shown.id, shown.amount], ["rate-usps_priority-s", 25.25]);
+  const sold = await shipBuy(db, { orderId: 41, rateId: shown.id }, { shippo });
+  assert.deepEqual([sold.label.amount, sold.label.insured, sold.label.signature], [25.25, null, true]);
+  // An order with no price to insure: two asks (no insurance list at all).
+  const none = extrasShippo();
+  const bare = await shipRates(fakeShop({ orders: [{ ...ORIGINAL, amount: 0 }] }), { orderId: 41, parcel: PARCEL, every: true }, { shippo: none });
+  assert.deepEqual([none.calls.length, Object.keys(bare.options).sort(), bare.insurance], [2, ["", "s"], false]);
+  // Without every, nothing changes: the two asks of before.
+  const old = fakeShippo();
+  await shipRates(fakeShop(), { orderId: 41, parcel: PARCEL }, { shippo: old });
+  assert.equal(old.calls.length, 2);
+});
+
 test("the buy: tracking onto the order, the label, its cost and when kept; the status and the collector untouched; a second buy refused, even two at once", async () => {
   const { shipRates, shipBuy, shipStatus } = await ship();
   const db = fakeShop(), shippo = fakeShippo();
@@ -365,9 +422,9 @@ test("only Admin reaches shipping: the buyer's checkout gains no shipping charge
 
 // ── The screens: Admin -> Orders -> "Ship this piece", and Settings -> Ships from, on the real server code above.
 const SwitchStandIn = ({ on, label, disabled, onClick }) => ({ type: "button", props: { role: "switch", "aria-checked": on, "aria-label": label, disabled, onClick, children: on ? "On" : "Off" } });
-async function panel(order, { key = true, from = FROM, art } = {}) {
+async function panel(order, { key = true, from = FROM, art, extras = false } = {}) {
   const s = await ship();
-  const db = fakeShop({ from }), shippo = fakeShippo({ key });
+  const db = fakeShop({ from }), shippo = extras ? extrasShippo() : fakeShippo({ key });
   const asked = [];
   const adminAction = async (kind, payload = {}) => {
     asked.push(kind);
@@ -378,7 +435,7 @@ async function panel(order, { key = true, from = FROM, art } = {}) {
   };
   const Screen = await component("src/admin/ShipPanel.jsx", {
     "../lib/adminDb": { adminAction }, "../lib/orderStatus": await load("src/lib/orderStatus.js"), "../lib/shipAddress": await load("src/lib/shipAddress.js"),
-    "../lib/tracking": await load("src/lib/tracking.js"), "../lib/shipLabel": await load("src/lib/shipLabel.js"), "./SeasonsSettings": { Switch: SwitchStandIn },
+    "../lib/tracking": await load("src/lib/tracking.js"), "../lib/shipLabel": await load("src/lib/shipLabel.js"), "./SeasonsSettings": { Switch: SwitchStandIn }, "./InfoTip": { default: () => null },
   });
   const got = { labels: [], marked: 0 };
   const sc = draw(Screen, { order, art, onLabel: (t) => got.labels.push(t), onMarkShipped: () => { got.marked += 1; } });
@@ -410,53 +467,63 @@ test("Admin: an unpaid order shows only 'Ships once payment is received', no but
   noFrom.s.close();
 });
 
-test("Admin: an original opens on the Medium parcel, insured and signed for; See prices lists them cheapest first; Buy label asks once, then shows the tracking, Print label and the cost", async () => {
-  const { s, shippo, got } = await panel(ORIGINAL, { art: { title: "Portrait I", category: "The Ladies", image: "x.jpg" } });
+test("Admin: an original opens on the Medium parcel, insured and signed for, its prices already there with each extra's exact cost per carrier; a switch reprices at once with no new ask; Buy label asks once and buys the price shown", async () => {
+  const { s, shippo, got, asked } = await panel(ORIGINAL, { art: { title: "Portrait I", category: "The Ladies", image: "x.jpg" }, extras: true });
   assert.match(s.text(), /An original: insured for its price and signed for at the door/);
   assert.deepEqual(s.find((n) => n.props["aria-pressed"] === true).map((n) => s.text(n)), ["Medium"]);
   assert.deepEqual(s.find((n) => n.type === "input" && n.props.type === "number").map((n) => n.props.value), ["24", "20", "5", "12"]);
   assert.deepEqual(switches(s), [["Insure this parcel", true], ["Ask for a signature at the door", true]]);
-  assert.match(s.text(), /Insurance for \$1,200 Its cost shows with the prices\./);
-  s.press("See prices");
-  await settle();
-  const radios = s.find((n) => n.type === "input" && n.props.type === "radio");
-  assert.deepEqual(radios.map((n) => n.props.checked), [true, false, false], "the cheapest picked");
-  const rows = s.find((n) => n.type === "label" && String(n.props.className).startsWith("ship-rate"));
+  // No "See prices" tap: asked once, as it opened, for every combination of the extras.
+  assert.deepEqual(asked, ["ship-status", "ship-rates"]);
+  assert.equal(shippo.calls.filter(([k]) => k === "shipment").length, 4);
+  const extras = () => s.find((n) => n.props.className === "ship-how ship-extra").map((n) => s.text(n));
+  assert.deepEqual(extras(), ["USPS +$6.25 · UPS +$9.10 · Not offered by FedEx", "USPS +$3.95 · UPS +$7.70 · Not offered by FedEx"]);
+  const rows = () => s.find((n) => n.type === "label" && String(n.props.className).startsWith("ship-rate"));
   const bit = (row, cls) => s.find((n) => n.props.className === cls, row).map((n) => s.text(n)).join("");
-  assert.deepEqual(rows.map((r) => [bit(r, "ship-carrier"), bit(r, "ship-days"), bit(r, "ship-best"), bit(r, "ship-price")]), [
-    ["USPS", "2 days", "Cheapest", "$24.10"], ["FedEx", "4 days", "", "$29.95"], ["UPS", "3 days", "", "$31.40"],
-  ]);
-  assert.match(s.text(), /Adds \$6\.25 to the USPS price\..*Adds \$2\.80 to the USPS price\./);
-  s.press("Buy label – $24.10");
+  const prices = () => rows().map((r) => [bit(r, "ship-carrier"), bit(r, "ship-best"), bit(r, "ship-price")]);
+  assert.deepEqual(prices(), [["USPS", "Cheapest", "$31.50"], ["UPS", "", "$42.20"]]);
+  assert.deepEqual(s.find((n) => n.type === "input" && n.props.type === "radio").map((n) => n.props.checked), [true, false], "the cheapest picked");
+  // Insurance off: every price moves at once, FedEx comes back, the signature's cost is now FedEx's too. No new ask.
+  s.find((n) => n.props["aria-label"] === "Insure this parcel")[0].props.onClick();
+  assert.deepEqual(prices(), [["USPS", "Cheapest", "$25.25"], ["FedEx", "", "$31.55"], ["UPS", "", "$33.10"]]);
+  assert.deepEqual(extras(), ["USPS +$6.25 · UPS +$9.10 · Not offered by FedEx", "USPS +$3.95 · UPS +$7.70 · FedEx +$7.60"]);
+  assert.deepEqual(asked, ["ship-status", "ship-rates"], "no new request");
+  // UPS picked, then the signature off: still UPS, at its own price without it.
+  s.find((n) => n.type === "input" && n.props.type === "radio")[2].props.onChange();
+  s.find((n) => n.props["aria-label"] === "Ask for a signature at the door")[0].props.onClick();
+  assert.deepEqual(prices(), [["USPS", "Cheapest", "$21.30"], ["FedEx", "", "$23.95"], ["UPS", "", "$25.40"]]);
+  assert.deepEqual(s.find((n) => n.type === "input" && n.props.type === "radio").map((n) => n.props.checked), [false, false, true]);
+  s.press("Buy label – $25.40");
   assert.ok(s.find((n) => n.props.role === "dialog").length === 1, "one confirm, on the page (never the browser's own)");
-  assert.match(s.text(), /Buy the USPS Priority Mail label for \$24\.10\? Shippo charges the shop's card\. The tracking is saved on this order; the collector is not emailed\./);
+  assert.match(s.text(), /Buy the UPS Ground label for \$25\.40\? Shippo charges the shop's card\. The tracking is saved on this order; the collector is not emailed\./);
   assert.equal(shippo.calls.filter(([k]) => k === "transaction").length, 0, "nothing bought before the confirm");
-  s.press("Buy label – $24.10");
+  s.press("Buy label – $25.40");
   await rest();
-  assert.equal(shippo.calls.filter(([k]) => k === "transaction").length, 1);
+  assert.deepEqual(shippo.calls.filter(([k]) => k === "transaction").map(([, b]) => b.rate), ["rate-ups_ground-none"], "the rate of the prices shown");
   assert.deepEqual(s.find((n) => n.type === "h3").map((n) => s.text(n)), ["Label bought"]);
   assert.deepEqual(s.find((n) => n.type === "dt" || n.type === "dd").map((n) => s.text(n)), [
-    "Carrier", "USPS · Priority Mail", "Tracking", "9400100000000000000001", "Label cost", "$24.10", "Insured", "For $1,200", "Signature", "Signed for at the door",
+    "Carrier", "UPS · Ground", "Tracking", "9400100000000000000001", "Label cost", "$25.40", "Insured", "No", "Signature", "Not asked for",
   ]);
   const [print] = s.find((n) => n.type === "a");
   assert.deepEqual([s.text(print), print.props.href, print.props.target], ["Print label ↗", "https://example.test/label-fake.pdf", "_blank"]);
-  assert.deepEqual(got.labels, [{ tracking_carrier: "usps", tracking_number: "9400100000000000000001", tracking_url: null }]);
+  assert.deepEqual(got.labels, [{ tracking_carrier: "ups", tracking_number: "9400100000000000000001", tracking_url: null }]);
   s.press("Mark shipped…");
   assert.equal(got.marked, 1);
   s.close();
 });
 
-test("Admin: a print opens on the Print tube with both switches off; a change after the prices clears them", async () => {
+test("Admin: a print opens on the Print tube with both switches off, its prices already there; a new size clears them and See prices again asks once more", async () => {
   const { s, asked } = await panel(PRINT, { art: { title: "Sea print", category: "Art Prints", image: "x.jpg" } });
   assert.deepEqual(s.find((n) => n.props["aria-pressed"] === true).map((n) => s.text(n)), ["Print tube"]);
   assert.deepEqual(switches(s), [["Insure this parcel", false], ["Ask for a signature at the door", false]]);
-  s.press("See prices");
-  await settle();
   assert.equal(s.find((n) => n.type === "input" && n.props.type === "radio").length, 3);
   s.press("Large");
   assert.deepEqual([s.find((n) => n.type === "input" && n.props.type === "radio").length, s.has("Buy label – $21.30")], [0, false]);
-  assert.match(s.text(), /Changed\. Tap See prices for fresh ones\./);
+  assert.match(s.text(), /New size\. Tap See prices again for fresh ones\./);
   assert.deepEqual(asked, ["ship-status", "ship-rates"]);
+  s.press("See prices again");
+  await settle();
+  assert.deepEqual([asked, s.find((n) => n.type === "input" && n.props.type === "radio").length], [["ship-status", "ship-rates", "ship-rates"], 3]);
   s.close();
 });
 
@@ -464,7 +531,7 @@ test("Admin -> Settings -> Ships from: never filled in for her, checked, saved o
   const s = await ship();
   const db = fakeShop({ from: null });
   const adminAction = async (kind, payload = {}) => (kind === "ships-from" ? s.shipsFromRead(db) : s.shipsFromSet(db, payload));
-  const Screen = await component("src/admin/ShipsFrom.jsx", { "../lib/adminDb": { adminAction }, "../lib/shipLabel": await load("src/lib/shipLabel.js") });
+  const Screen = await component("src/admin/ShipsFrom.jsx", { ...(await addressBits()), "../lib/adminDb": { adminAction }, "../lib/shipLabel": await load("src/lib/shipLabel.js") });
   const sc = draw(Screen, {});
   await settle();
   const inputs = () => sc.find((n) => n.type === "input");
@@ -489,4 +556,24 @@ test("Admin -> Settings -> Ships from: never filled in for her, checked, saved o
   assert.match(css, /#df88b7/);
   assert.match(css, /#b8923f/);
   for (const f of ["src/admin/ShipPanel.jsx", "src/admin/ShipsFrom.jsx"]) assert.doesNotMatch(read(f), /\b(alert|confirm|prompt)\(/, `${f}: no browser pop-ups`);
+});
+
+test("the Ship dialog's extras with several services per carrier: the least and the most each carrier adds, and what the prices hold", async () => {
+  const { extraCosts, extraWords, pricesHold } = await load("src/lib/shipLabel.js");
+  const rate = (carrier, service, amount) => ({ id: `${carrier}-${service}-${amount}`, carrier, carrierName: { usps: "USPS", ups: "UPS", fedex: "FedEx" }[carrier], service, amount });
+  // As a live Miami quote came back: UPS three ways, USPS two, no FedEx.
+  const options = {
+    "": [rate("ups", "Ground", 17.86), rate("usps", "Ground Advantage", 21.05), rate("ups", "3 Day Select", 26.67), rate("usps", "Priority", 29.14), rate("ups", "2nd Day Air", 30.08)],
+    s: [rate("ups", "Ground", 24.19), rate("usps", "Ground Advantage", 24.0), rate("ups", "3 Day Select", 33.0), rate("usps", "Priority", 32.09), rate("ups", "2nd Day Air", 37.78)],
+  };
+  const c = extraCosts(options, "signature", { insurance: false, signature: true });
+  assert.deepEqual(c.map((x) => [x.carrierName, x.adds, x.most]), [["USPS", 2.95, 2.95], ["UPS", 6.33, 7.7], ["FedEx", null, null]]);
+  assert.equal(extraWords(c), "USPS +$2.95 · UPS +$6.33 to $7.70 · Not offered by FedEx");
+  // A service priced only one way is left out, never guessed from another.
+  const half = { "": options[""], s: options.s.filter((r) => r.service !== "2nd Day Air") };
+  assert.deepEqual(extraCosts(half, "signature", { insurance: false, signature: true }).map((x) => [x.carrierName, x.adds, x.most]), [["USPS", 2.95, 2.95], ["UPS", 6.33, 6.33], ["FedEx", null, null]]);
+  assert.equal(pricesHold(true, true), "Each price below includes the insurance and the signature.");
+  assert.equal(pricesHold(true, false), "Each price below includes the insurance; no signature.");
+  assert.equal(pricesHold(false, true), "Each price below includes the signature; no insurance.");
+  assert.equal(pricesHold(false, false), "Postage only: no insurance, no signature.");
 });

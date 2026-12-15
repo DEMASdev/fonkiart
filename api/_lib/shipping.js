@@ -27,7 +27,7 @@ import { InputError } from "./errors.js";
 import { claimNote, listNotes, readNote, removeNotes, writeNote } from "./systemNote.js";
 import { PAID_STATUSES } from "./artworks.js";
 import { isHttpsLink } from "./adminOps.js";
-import { PRESETS, SHIP_CARRIERS, carrierKey, insuredFor, parcelOf, shipDefaults, shipsFromOf, usCountry } from "../../src/lib/shipLabel.js";
+import { PRESETS, SHIP_CARRIERS, carrierKey, extrasKey, insuredFor, parcelOf, ratesFor, shipDefaults, shipsFromOf, usCountry } from "../../src/lib/shipLabel.js";
 import { PICKUP, TRACKING_NUMBER_RE, isPickup } from "../../src/lib/tracking.js";
 import { LABEL_COST, costOf, crEstimate, crGoneOut, crQuoteOf } from "../../src/lib/shipCost.js";
 
@@ -176,8 +176,10 @@ export async function shipRates(db, body = {}, { shippo, now = Date.now() }) {
     async: false,
     metadata: `Fonkiart order ${id}`,
   };
-  const cover = insurance ? { insurance: { amount: insured.toFixed(2), currency: "USD", content: d.kind === "print" ? "Art print" : "Original artwork" } } : {};
+  const coverOf = (on) => (on ? { insurance: { amount: insured.toFixed(2), currency: "USD", content: d.kind === "print" ? "Art print" : "Original artwork" } } : {});
+  const cover = coverOf(insurance);
   const ask = (extra) => shippo.createShipment(Object.keys(extra).length ? { ...base, extra } : base);
+  if (body.every === true) return everyRate(db, { id, now, d, insured, insurance, signature, parcel, coverOf, ask });
   let main, plain;
   try {
     [main, plain] = await Promise.all([ask(signature ? { ...cover, signature_confirmation: "STANDARD" } : cover), signature ? ask(cover) : null]);
@@ -192,6 +194,39 @@ export async function shipRates(db, body = {}, { shippo, now = Date.now() }) {
   }, "shipping prices");
   const said = rates.length ? null : words([].concat(main?.messages ?? []).map((m) => m?.text).filter(Boolean).join(" "), 300) || null;
   return { rates, kind: d.kind, insurance, signature, insuredFor: insured, said };
+}
+
+// ship-rates with every: true (the Ship dialog, Andy 2026-12-14: "let the admin decide that and have the correct info on
+// whats going to be the cost"). The same parcel asked of Shippo with and without each extra, at once: insurance (only
+// when the order has a price to insure) and the signature, so up to four price lists, keyed as src/lib/shipLabel.js
+// extrasKey. Every rate of every list is kept for the buy with the extras it was priced with, so the label bought is
+// exactly the price shown, insurance and signature included. Answers the lists (options) and, for the switches asked,
+// the same rates as without every.
+async function everyRate(db, { id, now, d, insured, insurance, signature, parcel, coverOf, ask }) {
+  const combos = [];
+  for (const ins of insured > 0 ? [false, true] : [false]) for (const sig of [false, true]) combos.push([ins, sig]);
+  let answers;
+  try {
+    answers = await Promise.all(combos.map(([ins, sig]) => ask(sig ? { ...coverOf(ins), signature_confirmation: "STANDARD" } : coverOf(ins))));
+  } catch (e) {
+    console.warn("ship-rates: Shippo:", e?.message || e);
+    throw new InputError(`The prices couldn't be had just now. ${e?.message || ""}`.trim(), 502);
+  }
+  const options = {}, kept = {};
+  combos.forEach(([ins, sig], i) => {
+    const list = pickRates(answers[i]?.rates, null).map(({ signature: _cost, cheapest: _c, ...r }) => r);
+    options[extrasKey(ins, sig)] = list;
+    for (const r of list) kept[r.id] = { ...r, withInsurance: ins ? insured : null, withSignature: sig };
+  });
+  const asked = combos.findIndex(([ins, sig]) => ins === insurance && sig === signature);
+  const rates = ratesFor(options, insurance, signature);
+  await writeNote(db, quoteFile(id), {
+    at: new Date(now).toISOString(), shipment: typeof answers[asked]?.object_id === "string" ? answers[asked].object_id : null,
+    insured: insurance ? insured : null, signature, parcel, every: true, rates: kept,
+  }, "shipping prices");
+  const said = Object.values(options).some((l) => l.length) ? null
+    : words(answers.flatMap((a) => [].concat(a?.messages ?? [])).map((m) => m?.text).filter(Boolean).join(" "), 300) || null;
+  return { rates, options, kind: d.kind, insurance, signature, insuredFor: insured, said };
 }
 
 // ship-buy: body { orderId, rateId }. Buys that label, once, for a paid order with no tracking yet, and saves its
@@ -238,7 +273,10 @@ export async function shipBuy(db, body = {}, { shippo, now = Date.now() }) {
 
   const label = {
     state: "bought", orderId: id, carrier: rate.carrier, service: rate.service, trackingNumber: number, labelUrl: t.label_url,
-    amount: rate.amount, currency: "USD", insured: quote.insured ?? null, signature: !!quote.signature,
+    // The extras this rate was priced with (every: true keeps them per rate), else the ones the prices were asked with.
+    amount: rate.amount, currency: "USD",
+    insured: "withInsurance" in rate ? rate.withInsurance ?? null : quote.insured ?? null,
+    signature: "withSignature" in rate ? !!rate.withSignature : !!quote.signature,
     transaction: typeof t.object_id === "string" ? t.object_id : null, rate: rateId, boughtAt: at,
     // The box it went in, for its "From Costa Rica" estimate (the same box, priced from there).
     parcel: parcelOf(quote.parcel).parcel ?? null,

@@ -81,6 +81,12 @@ export function shippingSoFar(orders, costs = {}) {
 // in its own private note, never priced again, from the first of: Aliana saves a box or a quote for it, or the order
 // has gone out (Shipped or Delivered, tracking saved, or a label bought here). After that only Aliana choosing another
 // box prices it again, by the list in force that day. A newer price list never changes a kept figure.
+// What a FedEx estimate from Costa Rica leaves out, in words (Andy's live test, 2026-12-14: "the surcharge amount is
+// never stated"; the fee standard: how much, what, why, up to how much). From the price list's own page 21 and 22.
+export const CR_LEAVES_OUT = `before FedEx's weekly fuel charge and an area charge of up to $${CR_RATES.area.upTo}`;
+export const CR_ON_TOP = `FedEx adds a fuel charge it sets each week (its price list prints no figure) and, for some US addresses, an area charge of $${CR_RATES.area.from} to $${CR_RATES.area.upTo}`;
+// Said under "From Costa Rica" so nobody reads it as this order's label: it is what the same box would cost from there.
+export const CR_COMPARE = "For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here.";
 export const CR_CARRIERS = { dhl: "DHL", fedex: "FedEx" };
 const INCH_CM = 2.54;
 const POUND_KG = 0.45359237;

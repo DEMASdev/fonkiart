@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { adminAction } from "../lib/adminDb";
 import { FROM_FIELDS, shipsFromOf } from "../lib/shipLabel";
 import "./shipPanel.css";
+import StatePicker from "./StatePicker";
 
 // Admin -> Settings -> Ships from: the shop's own address, the return address on every shipping label (Orders ->
 // "Ship this piece", api/_lib/shipping.js). Kept on the server, never in this browser, and never filled in for her:
@@ -54,8 +55,11 @@ export default function ShipsFrom() {
             {FROM_FIELDS.map(([k, label]) => (
               <label key={k} className={WIDE.has(k) ? "is-wide" : ""}>
                 {label}
-                <input type={k === "email" ? "email" : k === "phone" ? "tel" : "text"} autoComplete={AUTO[k]} value={v[k]} disabled={saving}
-                  onChange={(e) => { setV((x) => ({ ...x, [k]: e.target.value })); setSaid(null); }} />
+                {k === "state"
+                  ? <StatePicker value={v.state} placeholder="" label={label} disabled={saving}
+                      onChange={(val) => { setV((x) => ({ ...x, state: val })); setSaid(null); }} />
+                  : <input type={k === "email" ? "email" : k === "phone" ? "tel" : "text"} autoComplete={AUTO[k]} value={v[k]} disabled={saving}
+                      onChange={(e) => { setV((x) => ({ ...x, [k]: e.target.value })); setSaid(null); }} />}
               </label>
             ))}
           </div>

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { adminAction } from "../lib/adminDb";
-import { CR_CARRIERS, costAmount, costOf, crEstimate, crFigure, crList, crQuoteOf, crSoFar, shippingSoFar } from "../lib/shipCost";
+import { CR_CARRIERS, CR_COMPARE, CR_LEAVES_OUT, CR_ON_TOP, costAmount, costOf, crEstimate, crFigure, crList, crQuoteOf, crSoFar, shippingSoFar } from "../lib/shipCost";
 import { PRESETS, money } from "../lib/shipLabel";
+import InfoTip from "./InfoTip";
 import "./shipCost.css";
 
 // Admin -> Orders: what shipping really costs the shop (Andy, 2026-12-14: "for now we pay shipping, we WANT to know
@@ -29,7 +30,7 @@ const day = (iso, year = true) => {
 };
 const kilos = (n) => `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 1 })} kg`;
 const boxWords = (b) => `${b.length} × ${b.width} × ${b.height} in, ${b.weight} lb`;
-const BEFORE = "before fuel and area surcharge";
+const BEFORE = CR_LEAVES_OUT;
 const times = (x) => (x >= 1 ? `about ${x.toFixed(1).replace(/\.0$/, "")} times their US cost` : `about ${Math.round(x * 100)}% of their US cost`);
 
 // costs: { <order id>: cost } as the server answers; state: "loading", "ok" or "failed". crs, crState: the same for
@@ -43,19 +44,27 @@ export function ShippingSoFar({ orders, costs, state, crs, crState }) {
     ["Average per order", s.average === null ? "—" : money(s.average)],
     ["Of their sales", s.share === null ? "—" : percent(s.share)],
   ];
+  // Nothing to count yet (or still reading, or unread): ONE quiet line, no card (Andy, 2026-12-14: "there's so much
+  // wasted space !"). With figures: a compact band.
+  if (state !== "ok" || !s.shipped) {
+    return (
+      <section className="ship-sofar is-quiet" aria-label="Shipping so far">
+        <h3 className="ship-sofar-title">Shipping so far</h3>
+        {state === "failed" ? <p className="ship-sofar-err" role="alert">The shipping costs couldn't be read just now. Open Orders again in a moment.</p>
+          : state === "loading" ? <p className="ship-sofar-note">Gathering the costs…</p>
+          : <p className="ship-sofar-note">Nothing has shipped yet. As each piece goes out, what it cost to send gathers here.</p>}
+      </section>
+    );
+  }
   return (
     <section className="ship-sofar" aria-label="Shipping so far">
       <div className="ship-sofar-head">
         <h3 className="ship-sofar-title">Shipping so far</h3>
-        <p className="ship-sofar-sub">What the shop pays to send its pieces. Only you see this.</p>
+        <p className="ship-sofar-sub">What the shop pays to send its pieces. Only you see this.
+          <InfoTip about="what Shipping so far counts">Every order that went out by a carrier: a label bought here counts at Shippo's own charge; a piece sent any other way counts at the cost you typed in its Details. Pickups and hand deliveries are not counted. "Of their sales" is what those orders cost to send, against what they sold for.</InfoTip>
+        </p>
       </div>
-      {state === "failed" ? (
-        <p className="ship-sofar-err" role="alert">The shipping costs couldn't be read just now. Open Orders again in a moment.</p>
-      ) : state === "loading" ? (
-        <p className="ship-sofar-note">Gathering the costs…</p>
-      ) : !s.shipped ? (
-        <p className="ship-sofar-note">Nothing has shipped yet. As each piece goes out, what it cost to send gathers here.</p>
-      ) : (
+      {(
         <>
           <dl className="ship-sofar-figs">
             {figures.map(([label, value]) => (
@@ -104,6 +113,7 @@ export function ShipCostLine({ cost, open, onOpen }) {
         <span className="o-cost-k">Shipping cost</span> <span className="o-cost-v">{money(amount)}</span>
         {/* The carrier already leads the order's shipping (its tracking), and the Label panel names the service. */}
         <span className="o-cost-src" title={[cost.carrier, cost.service].filter(Boolean).join(" · ") || undefined}>Label bought here</span>
+        <InfoTip about="this cost">{`What the shop paid Shippo for this label${[cost.carrier, cost.service].filter(Boolean).length ? ` (${[cost.carrier, cost.service].filter(Boolean).join(" · ")})` : ""}: postage, with the insurance and signature it was bought with. Shippo's own charge, kept as it was bought; it can't be changed by hand. Only you see it, and it adds up in Shipping so far.`}</InfoTip>
       </div>
     );
   }
@@ -112,6 +122,7 @@ export function ShipCostLine({ cost, open, onOpen }) {
       <div className="o-cost" data-source="hand">
         <span className="o-cost-k">Shipping cost</span> <span className="o-cost-v">{money(amount)}</span>
         <button className="tap o-link o-cost-btn" aria-expanded={!!open} onClick={onOpen}>Edit cost</button>
+        <InfoTip about="this cost">What the shop paid to send this piece, as you typed it: postage, insurance and any extras. Only you see it, and it adds up in Shipping so far. Edit it any time.</InfoTip>
       </div>
     );
   }
@@ -169,20 +180,27 @@ export function ShipCostForm({ order, cost, onSaved, onClose }) {
 // Under an order's shipping. cr: the server's ({ box, estimate, quote, kept, labelBox }); open: its panel is open.
 export function CrLine({ cr, open, onOpen }) {
   const f = crFigure(cr), e = cr?.estimate;
+  const box = cr?.box;
   return (
     <div className={`o-cr${cr?.kept ? " is-kept" : ""}`} data-from={f?.from || "none"}>
-      <span className="o-cr-k">From Costa Rica</span>
       <span className="o-cr-main">
         {f && <span className="o-cr-v">{money(f.amount)}</span>}{f && " "}
-        <span className="o-cr-what">{f?.from === "quote" ? `${CR_CARRIERS[f.carrier]} quote` : f ? "FedEx Economy est." : "No FedEx estimate for this address"}</span>
+        <span className="o-cr-what">{f?.from === "quote" ? `${CR_CARRIERS[f.carrier]} quote` : f ? "FedEx Economy estimate" : "No FedEx estimate for this address"}</span>
+        {(f || e) && (
+          <InfoTip about="the Costa Rica figure">
+            {f?.from === "quote" ? `The real price ${CR_CARRIERS[f.carrier]} quoted to send this piece from Costa Rica, as you typed it. It is the figure that counts. ` : ""}
+            {e ? `FedEx International Economy from Costa Rica: ${money(e.economy)}; International Priority, faster: ${money(e.priority)}. From FedEx's 2026 Costa Rica price list, for ${box ? `the ${box.name || "chosen"} box (${boxWords(box)})` : "this piece's box"}, billed by the greater of its weight and its size. ${CR_ON_TOP}; neither is counted here, because FedEx does not publish what it will be for this address. ` : ""}
+            Only you see it. It never reaches the collector or the checkout.
+          </InfoTip>
+        )}
       </span>
       {e && (
         <span className="o-cr-more">
-          {f?.from === "quote" ? `FedEx Economy est. ${money(e.economy)}, ${BEFORE}` : `Priority ${money(e.priority)} · ${BEFORE}`}
+          {f?.from === "quote" ? `FedEx Economy estimate ${money(e.economy)}, ${BEFORE}` : `Priority ${money(e.priority)}. Both ${BEFORE}`}
         </span>
       )}
       <span className="o-cr-foot">
-        <span className={`o-cr-kept${cr?.kept ? " is-on" : ""}`}>{cr?.kept ? `Kept since ${day(cr.kept.at, false)}` : "Kept when it ships"}</span>{" "}
+        <span className={`o-cr-kept${cr?.kept ? " is-on" : ""}`}>{cr?.kept ? `Locked in since ${day(cr.kept.at, false)}` : "Locks in when it ships; until then it follows FedEx's prices"}</span>{" "}
         <button className="tap o-link o-cr-btn" aria-expanded={!!open} onClick={onOpen}>{cr?.quote ? "Edit quote" : "Box & quote"}</button>
       </span>
     </div>

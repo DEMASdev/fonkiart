@@ -63,12 +63,15 @@ test("New Order, + New client: Country is a real, editable value, not a grey exa
   pick(screen, "__manual__");
   const country = field(screen, "e.g. USA");
   assert.equal(country.props.value, US_COUNTRY);
-  screen.type(country, "France");
-  assert.equal(field(screen, "e.g. USA").props.value, "France", "it can be changed");
   // Every example in the new client's boxes reads as one.
   const examples = screen.find(n => n.type === "input" && typeof n.props.placeholder === "string" && /jane|smith|main st|miami|\bfl\b|33101|usa|305/i.test(n.props.placeholder));
   assert.ok(examples.length >= 9);
   for (const box of examples) assert.match(box.props.placeholder, /^e\.g\. /);
+  screen.type(country, "France");
+  assert.equal(field(screen, "e.g. USA").props.value, "France", "it can be changed");
+  // Since 2026-12-14 the State box follows the country: outside the US it is a plain State / Province box.
+  assert.equal(field(screen, "State / Province").props.value, "");
+  assert.equal(screen.find(n => n.type === "input" && n.props.placeholder === "e.g. FL").length, 0);
 });
 
 test("New Order, a client on the list with an address on file: the order carries it", async () => {
@@ -147,7 +150,7 @@ test("Send Invoice to a client on the list with an address on file: the order ca
 test("Send Invoice, new client: First Name is needed, as in Save Order; nothing is saved without it", async () => {
   const { db, screen } = await invoice({ Orders: [], Clients: [] });
   pick(screen, "__new__");
-  screen.type(field(screen, "jane@email.com"), "bo@example.com");
+  screen.type(field(screen, "e.g. jane@email.com"), "bo@example.com");
   invItem(screen);
   await press(screen, "Send Invoice →");
   assert.deepEqual(screen.alerts(), ["⚠ Please fill in the new client's First Name."]);
@@ -155,7 +158,7 @@ test("Send Invoice, new client: First Name is needed, as in Save Order; nothing 
   const order = screen.find(n => n.props.role === "alert" || (n.type === "button" && screen.text(n) === "Send Invoice →"));
   assert.deepEqual(order.map(n => n.type === "button" ? "Send Invoice" : "message"), ["Send Invoice", "message"]);
   assert.deepEqual(db.writes(), []);
-  screen.type(field(screen, "Jane"), "Bo");
+  screen.type(field(screen, "e.g. Jane"), "Bo");
   await press(screen, "Send Invoice →");
   assert.deepEqual(screen.alerts(), []);
   assert.deepEqual(db.rows.Clients.map(c => c.name), ["Bo"], "control: with a First Name, the client and the order save");

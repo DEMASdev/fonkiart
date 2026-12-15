@@ -32,6 +32,10 @@ export const CR_RATES = {
   source: "https://www.fedex.com/content/dam/fedex/international/rates/fedex-rates-all-es-cr-2026.pdf",
   effective: "2026-01-05",
   zone: "B",
+  // Page 21: FedEx's out-of-delivery-area surcharge, $4 to $45 by "Nivel" A, B or C. Which level a US ZIP is, the list
+  // does not say, so the screen states the range ("up to $45"), never one figure. The fuel surcharge has no printed
+  // figure at all (page 22: weekly), so it is named, never priced.
+  area: { from: 4, upTo: 45, page: 21 },
   divisor: 5000,
   // Prices in US dollars. `upTo`: the zone B price for 0.5, 1.0, 1.5 ... 20.5 kg, in that order (41 prices, every
   // half kilo). `perKg`: above 20.5 kg, the rate for each kilo of the whole billed weight, by band.

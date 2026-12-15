@@ -7,9 +7,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { needsAddress, shipShort, shipPrefill, otherOrders, neededFields, orderRef, approvalNote } from "../src/lib/orderRow.js";
+import { needsAddress, nextStep, shipShort, shipPrefill, otherOrders, neededFields, orderRef, approvalNote } from "../src/lib/orderRow.js";
 import { SHIP_FIELDS, SHIP_COLUMNS } from "../src/lib/shipAddress.js";
 import { invoiceNumber } from "../src/lib/invoiceNumber.js";
+import { paidWords } from "../src/lib/orderStatus.js";
 
 const ADDRESS = { ship_name: "Jane Test", ship_address: "1 Test St", ship_city: "Miami", ship_state: "FL", ship_zip: "33101", ship_country: "USA", ship_phone: "305 555 0100" };
 
@@ -38,6 +39,25 @@ test("an address counts once it has a street: a name and phone alone still need 
   assert.equal(needsAddress({ status: "pending", ship_name: "Jane Test", ship_phone: "305 555 0100" }), true);
   assert.equal(needsAddress({ status: "paid", ship_address: "   ", ship_city: "Miami" }), true);
   assert.equal(needsAddress({ status: "paid", ship_address: "1 Test St" }), false);
+});
+
+// The row's ONE next step (Andy, 2026-12-14: "all this ins NOT intuitive neither is well organized neither makes sense !").
+test("the row's one next step: Add address, Ship, Add tracking, its tracking link, or nothing", () => {
+  const o = (status, more = {}) => ({ id: 1, status, ...more });
+  const TRACKED = { tracking_carrier: "usps", tracking_number: "9400100000000000000001" };
+  assert.equal(nextStep(o("paid")), "address", "paid, no address: the address first");
+  assert.equal(nextStep(o("pending")), "address", "not paid yet and no address: the address can come first");
+  assert.equal(nextStep(o("confirmed", ADDRESS)), null, "not paid yet, address in: nothing here (Mark paid is under Status)");
+  assert.equal(nextStep(o("pending", ADDRESS)), null);
+  assert.equal(nextStep(o("paid", ADDRESS)), "ship", "paid, address in: Ship");
+  assert.equal(nextStep(o("paid", { ...ADDRESS, ...TRACKED })), "out", "its tracking saved: the link");
+  assert.equal(nextStep(o("shipped", ADDRESS)), "tracking", "marked Shipped with no tracking: Add tracking");
+  assert.equal(nextStep(o("shipped", { ...ADDRESS, ...TRACKED })), "out");
+  assert.equal(nextStep(o("paid", { tracking_carrier: "pickup" })), "out", "a pickup is out, with no address");
+  assert.equal(nextStep(o("delivered", { ...ADDRESS, ...TRACKED })), "done", "delivered: nothing left");
+  assert.equal(nextStep(o("delivered")), "done");
+  assert.equal(nextStep(null), null);
+  assert.equal(nextStep({ id: 2 }), "address", "no status reads as Pending");
 });
 
 test("the address, short, for the order's line", () => {
@@ -171,4 +191,14 @@ test("the new Orders screens ask nothing in a browser pop-up", () => {
   for (const file of ["../src/admin/OrdersTab.jsx", "../src/admin/ShipAddressDialog.jsx", "../src/admin/ArtThumb.jsx"]) {
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), POPUP, file);
   }
+});
+
+test("how an order was paid, in words: Paid by Zelle; other: Paid another way; nothing saved or an unknown word: nothing", async () => {
+  assert.equal(paidWords("zelle"), "Paid by Zelle");
+  assert.equal(paidWords("cashapp"), "Paid by Cash App");
+  assert.equal(paidWords(" Card "), "Paid by Card");
+  assert.equal(paidWords("other"), "Paid another way");
+  assert.equal(paidWords(""), null);
+  assert.equal(paidWords(null), null);
+  assert.equal(paidWords("bitcoin"), null);
 });

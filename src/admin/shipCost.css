@@ -134,3 +134,28 @@
   .orders-tab .o-cost-box input.o-cost-input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]) { font-size:22px !important; }
   .orders-tab .o-cost-box em { font-size:22px; }
 }
+/* Tighter (Andy, 2026-12-14: "there's so much wasted space !"): nothing shipped yet is ONE quiet line, no card; with
+   figures, a compact band: the title and its line on one row, the four figures under it, smaller. */
+.orders-tab .ship-sofar { margin-bottom:16px;padding:14px 20px 12px; }
+.orders-tab .ship-sofar-head { gap:2px 16px;margin-bottom:6px; }
+.orders-tab .ship-sofar-title { font-size:24px; }
+.orders-tab .ship-sofar-figs { padding:0; }
+.orders-tab .ship-sofar-fig { padding:8px 16px 2px; }
+.orders-tab .ship-sofar-fig dd { font-size:30px; }
+.orders-tab .ship-sofar-bar { margin-top:6px; }
+.orders-tab .ship-sofar-missing, .orders-tab .ship-sofar-done { margin-top:8px; }
+.orders-tab .ship-sofar-cr { margin-top:8px;padding-top:8px; }
+.orders-tab .ship-sofar-cr-v { font-size:24px; }
+.orders-tab .ship-sofar.is-quiet { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:0 0 14px;padding:0 0 10px;background:none;border:0;border-bottom:1px solid var(--o-line);border-radius:0;box-shadow:none; }
+.orders-tab .ship-sofar.is-quiet::before { content:none; }
+.orders-tab .ship-sofar.is-quiet .ship-sofar-title { font-size:21px; }
+.orders-tab .ship-sofar.is-quiet .ship-sofar-note, .orders-tab .ship-sofar.is-quiet .ship-sofar-err { margin:0; }
+/* In the order's window the Costa Rica figure sits under its own heading: no second rule above it. */
+.o-dlg .o-cr { margin-top:0;padding-top:0;border-top:0; }
+.o-dlg .o-cost { margin-top:0; }
+@media(max-width:700px){
+  .orders-tab .ship-sofar { padding:12px 14px 10px;margin-bottom:14px; }
+  .orders-tab .ship-sofar-title { font-size:22px; }
+  .orders-tab .ship-sofar-fig { padding:8px 0 4px 12px; }
+  .orders-tab .ship-sofar-fig dd { font-size:26px; }
+}

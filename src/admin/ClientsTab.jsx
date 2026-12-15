@@ -7,6 +7,7 @@ import { pwRulesMet } from "../lib/pwRules";
 import { makePassword, collectorNote } from "../lib/newPassword";
 import AskRow from "./AskRow";
 import { useOnce } from "../lib/useOnce";
+import StatePicker from "./StatePicker";
 // A Collectors Room password (2026-12-09): typed here or made by "Make one for me", sent once to the server,
 // which keeps only a scramble of it (api/_lib/collectorPassword.js). Admin sees it ONCE, right after it is
 // saved, to give to the collector, with a note for them (newPassword.js); after "Done" it is gone from this screen too.
@@ -125,7 +126,7 @@ export default function ClientsTab() {
           <div className="fld"><label>Street Address</label><input value={form.address||""} onChange={e=>f("address",e.target.value)} placeholder="123 Main St" /></div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
             <div className="fld"><label>City</label><input value={form.city||""} onChange={e=>f("city",e.target.value)} placeholder="Miami" /></div>
-            <div className="fld"><label>State</label><input value={form.state||""} onChange={e=>f("state",e.target.value)} placeholder="FL" /></div>
+            <div className="fld"><label>State</label><StatePicker value={form.state||""} country={form.country} onChange={v=>f("state",v)} placeholder="FL" /></div>
           </div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
             <div className="fld"><label>ZIP Code</label><input value={form.zip||""} onChange={e=>f("zip",e.target.value)} placeholder="33101" /></div>

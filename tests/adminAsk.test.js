@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { component, draw, load, part, quiet, read, root, settle } from "./parts/screen.js";
+import { addressBits } from "./parts/adminScreens.js";
 
 // The Admin database, as these screens use it: what it was told, and what it answers.
 function adminDb(rows, { fail = {} } = {}) {
@@ -97,7 +98,7 @@ test("Leads: Reset a used coupon asks the same way", async () => {
 const CLIENTS = [{ id: 5, name: "Ana", email: "Ana@example.com", created_at: null }];
 const clients = async (opts, orders = []) => {
   const db = adminDb({ Clients: CLIENTS, Orders: orders }, opts);
-  const Tab = await component("src/admin/ClientsTab.jsx", { ...(await bits()), "../lib/adminDb": { adminDb: db.adminDb, adminAction: async () => ({ ok: true }) }, "../components/PasswordInput": { default: () => null }, "../components/PasswordRules": { default: () => null }, "../components/CopyButton": { default: () => null }, "../lib/pwRules": { pwRulesMet: () => true }, "../lib/newPassword": { makePassword: () => "Made-Pass-1", collectorNote: () => "" } });
+  const Tab = await component("src/admin/ClientsTab.jsx", { ...(await bits()), ...(await addressBits()), "../lib/adminDb": { adminDb: db.adminDb, adminAction: async () => ({ ok: true }) }, "../components/PasswordInput": { default: () => null }, "../components/PasswordRules": { default: () => null }, "../components/CopyButton": { default: () => null }, "../lib/pwRules": { pwRulesMet: () => true }, "../lib/newPassword": { makePassword: () => "Made-Pass-1", collectorNote: () => "" } });
   const screen = draw(Tab);
   await settle();
   return { db, screen };

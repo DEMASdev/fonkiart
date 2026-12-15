@@ -36,6 +36,16 @@ export const PAID_METHODS = [
   ["other", "Other"],
 ];
 
+// How an order was paid, in Admin's words beside its status (Andy's live test, 2026-12-14: after Zelle was picked "the
+// chips disappear, and neither the form nor the row ever shows which method was saved"). "Paid by Zelle"; "other":
+// "Paid another way"; nothing saved, or a word not on the list: null, and nothing is said.
+const METHOD_NAMES = new Map(PAID_METHODS);
+export function paidWords(method) {
+  const k = String(method ?? "").trim().toLowerCase();
+  if (k === "other") return "Paid another way";
+  return METHOD_NAMES.has(k) ? `Paid by ${METHOD_NAMES.get(k)}` : null;
+}
+
 // An invoice's ways to pay (its payment_methods, e.g. "zelle,stripe"), as paid_method values.
 const INVOICE_WAYS = new Map([["zelle", "zelle"], ["venmo", "venmo"], ["cashapp", "cashapp"], ["stripe", "card"]]);
 

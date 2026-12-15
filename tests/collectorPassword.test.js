@@ -13,6 +13,7 @@ import { InputError } from "../api/_lib/errors.js";
 import { makePassword, collectorNote } from "../src/lib/newPassword.js";
 import { pwRulesMet } from "../src/lib/pwRules.js";
 import { component, draw, read, root, settle, quiet } from "./parts/screen.js";
+import { addressBits } from "./parts/adminScreens.js";
 
 // The Clients table, as the service key sees it: what was written, and the rows themselves.
 function clientsDb(rows) {
@@ -243,6 +244,7 @@ async function clientsTab({ rows = [], action = async () => ({ ok: true }), newI
   const pwBox = (p) => ({ type: "input", props: { ...p, "data-password": true } });
   const nothing = { default: () => null };
   const Tab = await component("src/admin/ClientsTab.jsx", {
+    ...(await addressBits()),
     "../lib/adminDb": { adminDb: { from }, adminAction: async (kind, payload) => { asked.push([kind, payload]); return action(kind, payload); } },
     "../components/PasswordInput": { default: pwBox }, "../components/PasswordRules": nothing,
     "../components/CopyButton": { default: (p) => { copied.push(p.text); return { type: "button", props: { children: p.caption } }; } },

@@ -1,0 +1,13 @@
+/* The State box's own list (StatePicker.jsx): white, a gold hairline, the name on the left and its code in gold on the
+   right; the one the keys are on in a soft pink. 17px names, 16px codes; each line a finger's height on a phone. */
+.state-pick { position:relative;display:block;min-width:0; }
+.state-pick > input { width:100%;padding-right:40px !important; }
+.state-pick-all { position:absolute;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;width:38px;padding:0;background:none;border:0;cursor:pointer; }
+.state-pick-all span { width:8px;height:8px;margin-top:-4px;border:solid #7a5f7c;border-width:0 1.6px 1.6px 0;transform:rotate(45deg); }
+.state-pick.is-open .state-pick-all span { margin-top:4px;transform:rotate(-135deg); }
+.state-pick-list { position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:288px;margin:0;padding:6px;overflow-y:auto;overscroll-behavior:contain;list-style:none;background:#fff;border:1px solid #e8c97a;border-radius:10px;box-shadow:0 14px 34px rgba(28,26,24,.18); }
+.state-pick-opt { display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:8px 10px;font-size:17px;line-height:1.3;color:#1c1a18;border-radius:7px;cursor:pointer; }
+.state-pick-opt.is-on { background:rgba(223,136,183,.16); }
+.state-pick-code { font-size:16px;font-weight:600;letter-spacing:.06em;color:#7a5b14; }
+@media (pointer:coarse) { .state-pick-opt { min-height:44px;align-items:center; } .state-pick-all { width:44px; } }
+.ship-dlg-field .state-pick { margin-top:auto; }

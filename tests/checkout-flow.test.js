@@ -1853,6 +1853,21 @@ test("INVOICE: paid, the stars fall and its whole picture is open from the start
   }
 });
 
+// The shop pays to send the piece (Andy, 2026-12-14: "for now we pay shipping ... first free for the client"): the
+// collector reads it under the total. Not on a pickup or hand delivery, where nothing ships.
+test("INVOICE: under the total, shipping is included, with our compliments; a pickup says nothing of shipping", async () => {
+  invoiceWorld({ status: "confirmed" });
+  let root = openInvoice(); await settle();
+  assert.match(screen(root), /Total Due\$1,000Shipping is included, with our compliments\./);
+  const strip = only(root, "the phone's strip", n => n.type === "button" && String(n.props.className).includes("inv-strip"));
+  assert.match(screen({ tree: strip }), /Total Due \$1,000Shipping is included, with our compliments\./, "and on the phone's strip, where a phone reads the total");
+  invoiceWorld({ status: "paid" });
+  server.world.order.tracking_carrier = "pickup";
+  root = openInvoice(); await settle();
+  assert.match(screen(root), /Total Paid\$1,000/, "control: the total is there");
+  assert.doesNotMatch(screen(root), /Shipping is included/);
+});
+
 // The invoice page (pay by link) says it before any money moves too (Andy, 2026-12-02: "all sales are
 // final", and his words for a damaged piece): once the order is confirmed, over the ways to pay, and over
 // Stripe's form once it opens in their place. In the banner's own words; "All sales are final." its own

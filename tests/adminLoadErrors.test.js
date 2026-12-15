@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { component, draw, load, part, quiet, settle } from "./parts/screen.js";
 import { fakeAdminDb, order } from "./parts/adminFake.js";
-import { nothing, ordersTab } from "./parts/adminScreens.js";
+import { addressBits, nothing, ordersTab } from "./parts/adminScreens.js";
 
 const once = () => part("src/lib/useOnce.js");
 const askRow = async () => ({ default: (await part("src/admin/AskRow.jsx", { "../lib/useOnce": await once() })).default });
@@ -42,7 +42,7 @@ test("Requests, Clients and Leads: a list that couldn't be read is said, never a
     const cases = [
       ["Requests", "src/admin/RequestsTab.jsx", (db) => ({ "../lib/adminDb": { adminDb: db, adminAction: async () => ({ messages: [] }) }, "../components/ThreadBubble": nothing, "./AskRow": nothing }),
         { id: 1, name: "Ana Test", email: "ana@example.com", message: "Hello", status: "new" }, /No requests yet/, /Ana Test/],
-      ["Clients", "src/admin/ClientsTab.jsx", async (db) => ({ "../lib/adminDb": { adminDb: db, adminAction: async () => ({ ok: true }) }, "../components/PasswordInput": nothing, "../components/PasswordRules": nothing,
+      ["Clients", "src/admin/ClientsTab.jsx", async (db) => ({ ...(await addressBits()), "../lib/adminDb": { adminDb: db, adminAction: async () => ({ ok: true }) }, "../components/PasswordInput": nothing, "../components/PasswordRules": nothing,
         "../components/CopyButton": nothing, "../lib/pwRules": { pwRulesMet: () => true }, "../lib/newPassword": { makePassword: () => "", collectorNote: () => "" }, "./AskRow": await askRow(), "../lib/useOnce": await once() }),
         { id: 1, name: "Bo Test", email: "bo@example.com" }, /No clients yet/, /Bo Test/],
       ["Leads", "src/admin/LeadsTab.jsx", async (db) => ({ "../lib/adminDb": { adminDb: db, adminAction: async () => ({ emails: [] }) }, "./AskRow": await askRow(), "../lib/useOnce": await once(),

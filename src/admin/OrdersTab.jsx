@@ -11,12 +11,16 @@ import CouponAsk from "./CouponAsk";
 import CartsLeft from "./CartsLeft";
 import ShipAddressDialog from "./ShipAddressDialog";
 import ShipPanel from "./ShipPanel";
+import OrderDialog from "./OrderDialog";
+import StatePicker from "./StatePicker";
+import PasteToFill from "./PasteToFill";
+import "./adminTight.css";
 import { ShippingSoFar, ShipCostLine, ShipCostForm, CrLine, CrPanel } from "./ShipCost";
-import { shipsCounted } from "../lib/shipCost";
-import { ORDER_STATUSES, isPaid, canMarkPaid, markPaidChoices, asksPaidMethod, statusChange, resendQuestion, paidPick, statusOptions } from "../lib/orderStatus";
+import { shipsCounted, costAmount, CR_COMPARE } from "../lib/shipCost";
+import { ORDER_STATUSES, isPaid, canMarkPaid, markPaidChoices, asksPaidMethod, statusChange, resendQuestion, paidPick, statusOptions, paidWords } from "../lib/orderStatus";
 import { CARRIERS, NO_TRACKING, PICKUP_FIELDS, PICKUP_LABEL, isPickup, orderTracking, orderTrackingLink, hasTrackingSaved, carrierLabel, trackingFields, trackingSave, withNumber } from "../lib/tracking";
 import { hasShipAddress, shipLines, orderShipTo, US_COUNTRY } from "../lib/shipAddress";
-import { needsAddress, shipShort, shipPrefill, orderRef, approvalNote, unfinishedCard, unfinishedThisWeek } from "../lib/orderRow";
+import { needsAddress, nextStep, shipShort, shipPrefill, orderRef, approvalNote, unfinishedCard, unfinishedThisWeek } from "../lib/orderRow";
 import { sellPrice } from "../lib/salePrice";
 // The id in `ask` while the "+ Add Order" form asks "Paid by:" (an order's own id otherwise).
 const NEW_ORDER = "new-order";
@@ -52,7 +56,10 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const iv = (k,v) => setInv(x=>({...x,[k]:v}));
   const [invSending, setInvSending] = useState(false);
   const [invSent, setInvSent] = useState("");
-  const showMsg = (msg) => { setInvSent(msg); setTimeout(() => setInvSent(""), 4000); };
+  // One timer for the "sent" line: a second invoice sent within 4s keeps its own line its full 4s (the first one's
+  // timer used to wipe it, so the second send looked like it had said nothing).
+  const msgTimer = useRef(null);
+  const showMsg = (msg) => { setInvSent(msg); clearTimeout(msgTimer.current); msgTimer.current = setTimeout(() => setInvSent(""), 4000); };
   // What Send Invoice, Resend or Save Order could not do, said in red until the next try (it used to sit
   // in the "sent" box, styled as a success, or nowhere, and go away by itself).
   const [invErr, setInvErr] = useState("");
@@ -100,7 +107,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // (ShipAddressDialog). shipNote: what the last save did, by order id, { ok, text }.
   const [shipFor, setShipFor] = useState(null);
   const [shipNote, setShipNote] = useState({});
-  // "Ship this piece" (ShipPanel: USPS, UPS and FedEx labels, the prices first), open under these orders, by id.
+  // "Ship this piece" (ShipPanel: USPS, UPS and FedEx labels, the prices first), open in these orders' windows, by id.
   const [shipOpen, setShipOpen] = useState({});
   const toggleShip = (o) => setShipOpen(s => ({ ...s, [o.id]: !s[o.id] }));
   // What each shipment really cost the shop (ShipCost.jsx, Andy 2026-12-14), Admin only: costs by order id, read for
@@ -116,9 +123,10 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const [crs, setCrs] = useState({});
   const [crState, setCrState] = useState("loading");
   const [crOpen, setCrOpen] = useState({});
-  // The order whose "More" menu (Link, Resend, Delete) is open, or null.
+  // The order whose Details are open in its window (OrderDialog.jsx), or null.
+  const [detailsFor, setDetailsFor] = useState(null);
+  // The order whose "More" menu (Open, Link, Resend, Delete) is open, or null.
   const [menuFor, setMenuFor] = useState(null);
-  const menuRef = useRef(null);
   const [invAmountHint, setInvAmountHint] = useState("e.g. 350");
   const [formAmountHint, setFormAmountHint] = useState("e.g. 350");
 
@@ -135,7 +143,23 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     link,
   });
   const f = (k,v) => setForm(fm=>({...fm,[k]:v}));
-  const m = (k,v) => setManual(fm=>({...fm,[k]:v}));
+  // Paste to fill (PasteToFill.jsx): the boxes it filled stay marked softly until each is touched, and Clear puts the
+  // boxes back as they were before the paste. Nothing is saved until Save Order.
+  const [guessed, setGuessed] = useState([]);
+  const [pastedFrom, setPastedFrom] = useState(null);
+  const PASTED_TO = { first:"first", last:"last", email:"email", phone:"phone", street:"address", city:"city", state:"state", zip:"zip", country:"country" };
+  const fillManual = (fields, keys) => {
+    setPastedFrom(was => was || manual);
+    setManual(fm => ({ ...fm, ...Object.fromEntries(keys.map(k => [PASTED_TO[k], fields[k]])) }));
+    setGuessed(keys.map(k => PASTED_TO[k]));
+  };
+  const clearPasted = () => {
+    if (pastedFrom) setManual(pastedFrom);
+    setPastedFrom(null);
+    setGuessed([]);
+  };
+  const gf = (k) => (guessed.includes(k) ? "fld is-guessed" : "fld");
+  const m = (k,v) => { setManual(fm=>({...fm,[k]:v})); setGuessed(g => (g.includes(k) ? g.filter(x => x !== k) : g)); };
   const cu = (k,v) => setClientUpdate(fm=>({...fm,[k]:v}));
   const load = async () => {
     if (!supabase) { setLoading(false); return; }
@@ -161,19 +185,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     else if (action === "add") { setAdding(true); setSendingInvoice(false); }
     onActionHandled?.();
   }, [action]);
-  // The "More" menu closes on a tap anywhere else, or on Escape (back to its button).
-  useEffect(() => {
-    if (menuFor == null) return;
-    const onDown = (e) => { if (!menuRef.current?.contains(e.target)) setMenuFor(null); };
-    const onKey = (e) => {
-      if (e.key !== "Escape") return;
-      menuRef.current?.querySelector("button")?.focus();
-      setMenuFor(null);
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
-  }, [menuFor]);
+  // "More" (Link, Resend, Delete, Open the invoice) opens in the order's own window, like Details and Ship (Andy's live
+  // test, 2026-12-14: the menu "opens over the next row's title"). That window closes on Escape, Close or a tap outside.
 
   const sendInvoice = async () => {
     const email = inv.clientMode === "new" ? inv.newEmail : inv.client_email;
@@ -274,7 +287,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       const { error } = await supabase.from("Orders").insert([{...rest, ...statusChange(form.status, paid_method), ...shipTo, client_email:email}]);
       if (error) { setAddErr(`The order wasn't saved (${errText(error) || "unknown error"}). Please try again.`); return; }
       savedClient.current = "";
-      setForm(blank); setManual({first:"",last:"",email:"",phone:"",address:"",city:"",state:"",zip:"",country:US_COUNTRY}); setSelectedClient(null); setClientUpdate({}); setAdding(false); setClientMode("select"); load();
+      setForm(blank); setManual({first:"",last:"",email:"",phone:"",address:"",city:"",state:"",zip:"",country:US_COUNTRY}); setSelectedClient(null); setClientUpdate({}); setGuessed([]); setPastedFrom(null); setAdding(false); setClientMode("select"); load();
       setAsk(a => a?.id === NEW_ORDER ? null : a);
     } finally { setAddBusy(false); }
   };
@@ -451,63 +464,58 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       noteTrack(o.id, { ok: true, text: `✓ ${what} removed.` });
     } finally { endBusy(o.id); }
   };
-  // ── Admin -> Orders, one clean line per order (Andy, 2026-11-18: "it's a mess it's too much it's
-  // not intuitive — rethink dig deeper — should have an orange flag saying needs address, also the
-  // add button should be there and the shipped with carrier should be in a column"). Each fact
-  // shows once, in its own column: the artwork (picture, title, invoice number), the client, the
-  // amount and date, the Status, "Ship to" (the orange "Needs address" flag and Add, or the short
-  // address and Edit), "Shipping" (the "Shipped with a carrier" tick, or the carrier and its live
-  // tracking link, or Pickup / hand delivery), then Open, More (Link, Resend, Delete) and Notes.
-  // Every question and form opens on a panel under its own order, and only while it is open.
+  // ── Admin -> Orders, one glance per order (Andy, 2026-11-18: "it's a mess it's too much it's not intuitive"; and
+  // 2026-12-14, on the shipping column: "all this ins NOT intuitive neither is well organized neither makes sense !").
+  // The row says the piece, the collector, the amount, the Status, where it goes and ONE next step (nextStep,
+  // src/lib/orderRow.js): Add address, Ship, its tracking link, Add tracking, or nothing. One quiet figure may stay: what
+  // shipping really cost, once known. Everything else (the address in full, the tracking's Label / Edit / Remove, the
+  // costs, From Costa Rica and the notes) waits in Details, and every question and form opens in the order's own
+  // window (OrderDialog.jsx), never dropped open under the row.
 
-  // "Shipping": the tick box while the order still has to go out (the money is in, or Shipped is
-  // being answered), the tracking once it is saved, a quiet dash before the money is in.
-  const shippingCell = (o) => (
-    <>
-      {shippingNow(o)}
-      {costsState === "ok" && shipsCounted(o, costs[o.id]) && (
-        <ShipCostLine cost={costs[o.id]} open={!!costOpen[o.id]} onOpen={() => setCostOpen(c => ({ ...c, [o.id]: !c[o.id] }))} />
-      )}
-      {crState === "ok" && crs[o.id] && (
-        <CrLine cr={crs[o.id]} open={!!crOpen[o.id]} onOpen={() => setCrOpen(c => ({ ...c, [o.id]: !c[o.id] }))} />
-      )}
-    </>
-  );
-  const shippingNow = (o) => {
-    const draft = track[o.id];
-    const shipAsked = asking("ship", o.id) || asking("pickup", o.id);
-    if (!draft && hasTrackingSaved(o)) {
-      const link = orderTrackingLink(o);
-      const { carrier, number } = orderTracking(o);
-      // A web address may break after its dots (track.<wbr>example.<wbr>com), never inside a word.
-      const shown = carrier === "other"
-        ? (link ? new URL(link).hostname.split(".").flatMap((part, i) => i ? [".", <wbr key={i} />, part] : [part]) : "")
-        : number;
-      return (
-        <div className="o-track">
-          <span className="o-carrier">{isPickup(o) ? PICKUP_LABEL : carrier === "other" ? "Tracking link" : carrierLabel(carrier) || "Tracking"}</span>
-          {!isPickup(o) && shown && (link
-            ? <a className="track-link" href={link} target="_blank" rel="noopener noreferrer">{shown} ↗</a>
-            : <span className="o-track-no">{shown}</span>)}
-          <span className="o-inline-btns">
-            {!isPickup(o) && <button className="tap o-link" aria-expanded={!!shipOpen[o.id]} onClick={()=>toggleShip(o)}>Label</button>}
-            <button className="tap o-link" onClick={()=>openTrack(o)}>Edit</button>
-            <button className="tap o-link" onClick={()=>{ noteTrack(o.id, null); setAsk({ kind:"untrack", id:o.id }); }}>Remove</button>
-          </span>
-        </div>
-      );
-    }
-    if (draft || isPaid(o.status) || shipAsked || fromMenu(o)) {
-      // Ticking it while "How did it go out?" is open answers it: Carrier.
-      const onTick = () => draft ? closeTrack(o.id) : shipAsked ? shipByCarrier(o) : openTrack(o);
-      return (
-        <>
-          <label className="track-tick"><input type="checkbox" checked={!!draft} onChange={onTick} />Shipped with a carrier</label>
-          {!draft && <button className="tap o-link o-ship-open" aria-expanded={!!shipOpen[o.id]} onClick={()=>toggleShip(o)}>Ship this piece</button>}
-        </>
-      );
-    }
-    return <button className="tap o-link o-ship-open is-quiet" title="Not paid yet" aria-expanded={!!shipOpen[o.id]} onClick={()=>toggleShip(o)}>Ship this piece</button>;
+  // The tracking as it reads: the carrier (or Pickup / hand delivery) and its live link.
+  const trackingShown = (o) => {
+    const link = orderTrackingLink(o);
+    const { carrier, number } = orderTracking(o);
+    // A web address may break after its dots (track.<wbr>example.<wbr>com), never inside a word.
+    const shown = carrier === "other"
+      ? (link ? new URL(link).hostname.split(".").flatMap((part, i) => i ? [".", <wbr key={i} />, part] : [part]) : "")
+      : number;
+    return (<>
+      <span className="o-carrier">{isPickup(o) ? PICKUP_LABEL : carrier === "other" ? "Tracking link" : carrierLabel(carrier) || "Tracking"}</span>
+      {!isPickup(o) && shown && (link
+        ? <a className="track-link" href={link} target="_blank" rel="noopener noreferrer">{shown} ↗</a>
+        : <span className="o-track-no">{shown}</span>)}
+    </>);
+  };
+  // The one quiet figure the row keeps: what sending it really cost, once known (the rest is in Details).
+  const costHint = (o) => {
+    const amount = costsState === "ok" && shipsCounted(o, costs[o.id]) ? costAmount(costs[o.id]) : null;
+    return amount === null ? null : <span className="o-cost-hint">Shipping ${amount.toFixed(2)}</span>;
+  };
+  // "Ship": ONE way in to send a piece, where "Shipped with a carrier" and "Ship this piece" used to sit side by side.
+  // The order's window opens on the choice: buy the label here, shipped another way (its tracking), or a pickup.
+  const openShipping = (o) => { setStatusErr(""); noteTrack(o.id, null); setMenuFor(null); setDetailsFor(null); setAsk({ kind:"ship", id:o.id }); };
+  const openDetails = (o) => { setMenuFor(null); setDetailsFor(o.id); };
+  const nextCell = (o) => {
+    const step = nextStep(o);
+    return (
+      <div className="o-next">
+        {step === "address" && <button className="tap o-btn o-next-btn is-address" onClick={()=>openShip(o)}>Add address</button>}
+        {step === "ship" && <button className="tap o-btn o-btn-ink o-next-btn" aria-haspopup="dialog" onClick={()=>openShipping(o)}>Ship</button>}
+        {step === "tracking" && <button className="tap o-btn o-next-btn" aria-haspopup="dialog" onClick={()=>openShipping(o)}>Add tracking</button>}
+        {step === "out" && <div className="o-track">{trackingShown(o)}</div>}
+        {costHint(o)}
+      </div>
+    );
+  };
+  // The ways a piece goes out, in the Ship window. Picking one shows its own form under the choice.
+  const dropId = (id) => (m) => { const next = { ...m }; delete next[id]; return next; };
+  const chooseWay = (o, way) => {
+    noteTrack(o.id, null);
+    if (way === "label") { setTrack(dropId(o.id)); setShipOpen(sh => ({ ...sh, [o.id]: true })); return; }
+    setShipOpen(dropId(o.id));
+    if (way === "track") { shipByCarrier(o); return; }
+    setTrack(dropId(o.id)); setAsk({ kind:"pickup", id:o.id });
   };
   // The panel's shipping questions and the tracking form (the panel opens under the order).
   const trackPanel = (o) => {
@@ -517,14 +525,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     const sending = doing === "send" ? "Sending…" : "Send";
     const notNow = doing === "save" ? "Saving…" : "Not now";
     return (<>
-      {asking("ship", o.id) ? (
-        <div className="mark-paid-ask">
-          <span>How did it go out?</span>
-          <button className="tap mark-paid-yes" onClick={()=>shipByCarrier(o)}>Carrier</button>
-          <button className="tap mark-paid-yes" onClick={()=>setAsk({ kind:"pickup", id:o.id })}>{PICKUP_LABEL}</button>
-          <button className="tap mark-paid-no" onClick={()=>setAsk(null)}>Cancel</button>
-        </div>
-      ) : asking("pickup", o.id) ? (
+      {asking("pickup", o.id) ? (
         <div className="mark-paid-ask">
           <span>{PICKUP_LABEL}. Email {clientLabel(o)}?</span>
           <button className="tap mark-paid-yes" onClick={()=>savePickup(o, true)} disabled={busy}>{sending}</button>
@@ -533,14 +534,14 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
         </div>
       ) : draft ? (
         <div className="track">
-          <span className="o-panel-head">{hasTrackingSaved(o) && !fromMenu(o) ? "Edit the tracking" : "Shipped with a carrier"}</span>
+          <span className="o-panel-head">{hasTrackingSaved(o) && !fromMenu(o) ? "Edit the tracking" : "Its carrier and tracking"}</span>
           <div className="track-form">
             <select aria-label="Carrier" value={draft.carrier} onChange={e=>editTrack(o.id, { carrier:e.target.value, err:"", guessed:false })}>
               <option value="">Carrier…</option>
               {CARRIERS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
             {draft.carrier === "other"
-              ? <input type="url" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} aria-label="Tracking link" placeholder="Tracking link (https://…)"
+              ? <input type="url" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} aria-label="Tracking link" placeholder="Tracking link, e.g. https://…"
                   value={draft.url} onChange={e=>editTrack(o.id, { url:e.target.value, err:"" })} />
               : <input type="text" autoCapitalize="characters" autoComplete="off" spellCheck={false} aria-label="Tracking number" placeholder="Tracking number"
                   value={draft.number} onChange={e=>typeNumber(o.id, e.target.value)} />}
@@ -590,42 +591,47 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // "Ship to": the orange flag and Add while the order still has to go out and has no address
   // (needsAddress, src/lib/orderRow.js), else the short address and Edit (the whole address is in
   // the pop-up, and in the tooltip), else a quiet "No address" and Add.
-  const shipToCell = (o) => needsAddress(o) ? (
-    <div className="o-shipto o-shipto-flag">
-      <span className="order-flag"><span className="order-flag-dot" aria-hidden="true" />Needs address</span>
-      <button className="tap o-btn o-btn-add" aria-label="Add the shipping address" onClick={()=>openShip(o)}>Add</button>
-    </div>
-  ) : hasShipAddress(o) ? (
-    <div className="o-shipto-text">
-      <span className="o-ship-short" title={shipLines(o).join("\n")}>{shipShort(o)}</span>{" "}
-      <button className="tap o-link" aria-label="Edit the shipping address" onClick={()=>openShip(o)}>Edit</button>
-    </div>
-  ) : (
-    <div className="o-shipto-text">
-      <span className="o-quiet">No address</span>{" "}
-      <button className="tap o-link" aria-label="Add the shipping address" onClick={()=>openShip(o)}>Add</button>
-    </div>
-  );
-  // 👁 Open stays in sight; Link, Resend and Delete (last, in red) wait in "More".
+  const shipToCell = (o) => {
+    const note = shipNote[o.id];
+    return (<>
+      {hasShipAddress(o) ? (
+        <div className="o-shipto-text">
+          <span className="o-ship-short" title={shipLines(o).join("\n")}>{shipShort(o)}</span>{" "}
+          <button className="tap o-link" aria-label="Edit the shipping address" onClick={()=>openShip(o)}>Edit</button>
+        </div>
+      ) : needsAddress(o) ? (
+        <div className="o-shipto o-shipto-flag">
+          <span className="order-flag"><span className="order-flag-dot" aria-hidden="true" />Needs address</span>
+        </div>
+      ) : (
+        <div className="o-shipto-text">
+          <span className="o-quiet">{isPickup(o) ? PICKUP_LABEL : "No address"}</span>{" "}
+          {!isPickup(o) && <button className="tap o-link" aria-label="Add the shipping address" onClick={()=>openShip(o)}>Add</button>}
+        </div>
+      )}
+      {note && <p className={note.ok ? "o-saved" : "track-err"} role="status">{note.text}</p>}
+    </>);
+  };
+  // Details opens the order's window; More holds Open (the collector's invoice page), Link, Resend and Delete (last, in
+  // red). The notes are in Details.
   const pickFromMenu = (kind, o) => { setMenuFor(null); setAsk({ kind, id:o.id }); };
   const actionsCell = (o) => (
     <div className="o-actions-in">
       {unfinishedCard(o) && couponCell(o)}
+      <button className="tap o-btn o-details-btn" aria-haspopup="dialog" onClick={()=>openDetails(o)}>Details</button>
+      <button className="tap o-btn o-more-btn" aria-haspopup="dialog" aria-expanded={menuFor === o.id} onClick={()=>openMore(o)}>More</button>
+    </div>
+  );
+  const openMore = (o) => { closeSheet(o); setDetailsFor(null); setAsk(null); setMenuFor(o.id); };
+  // The "More" window's list: each one opens its own question in the same window.
+  const moreList = (o) => (
+    <div className="o-more-list" role="group" aria-label="More for this order">
       {o.invoice_token && (
-        <a className="tap o-btn" href={invoiceLink(window.location.origin, o.invoice_token, { shopView: true })} target="_blank" rel="noopener noreferrer">👁 Open</a>
+        <a className="tap" href={invoiceLink(window.location.origin, o.invoice_token, { shopView: true })} target="_blank" rel="noopener noreferrer" onClick={()=>setMenuFor(null)}>👁 Open the invoice</a>
       )}
-      <span className="o-more" ref={menuFor === o.id ? menuRef : undefined}>
-        <button className="tap o-btn o-more-btn" aria-expanded={menuFor === o.id} onClick={()=>setMenuFor(m => m === o.id ? null : o.id)}>More</button>
-        {menuFor === o.id && (
-          <span className="o-menu">
-            {o.invoice_token && <button className="tap" onClick={()=>pickFromMenu("link", o)}>🔗 Link</button>}
-            {o.invoice_token && <button className="tap" onClick={()=>pickFromMenu("resend", o)} disabled={resending[o.id]}>{resending[o.id] ? "Sending…" : "✉ Resend"}</button>}
-            <button className="tap o-menu-danger" onClick={()=>pickFromMenu("delete", o)}>Delete</button>
-          </span>
-        )}
-      </span>
-      {/* Order details (notes) last, Open first: Andy, 2026-11-17 */}
-      {o.notes && <button className="tap o-btn o-notes-btn" aria-expanded={!!expanded[o.id]} onClick={()=>toggleExpand(o.id)}>Notes</button>}
+      {o.invoice_token && <button className="tap" onClick={()=>pickFromMenu("link", o)}>🔗 Link</button>}
+      {o.invoice_token && <button className="tap" onClick={()=>pickFromMenu("resend", o)} disabled={resending[o.id]}>{resending[o.id] ? "Sending…" : "✉ Resend"}</button>}
+      <button className="tap o-menu-danger" onClick={()=>pickFromMenu("delete", o)}>Delete</button>
     </div>
   );
   // ── The coupon for a checkout that wasn't finished. Only on Andy's tap, asked on the order
@@ -709,48 +715,124 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       </button>
     );
   };
-  // The panel under an order: open only while one of its questions, forms, notes or messages is.
-  const panelOpen = (o) => ask?.id === o.id || !!shipOpen[o.id] || !!costOpen[o.id] || (!!crOpen[o.id] && !!crs[o.id]) || !!track[o.id] || !!shipNote[o.id] || !!trackNote[o.id] || !!couponNote[o.id] || (!!expanded[o.id] && !!o.notes);
+  // The panel under an order: since 2026-12-14 the order's own window (OrderDialog.jsx), never under the row. Open
+  // while one of its questions, forms or messages is, or its Details.
+  const shipView = (o) => asking("ship", o.id) || asking("pickup", o.id) || !!shipOpen[o.id] || !!track[o.id] || asking("untrack", o.id);
+  const panelOpen = (o) => menuFor === o.id || detailsFor === o.id || ask?.id === o.id || !!shipOpen[o.id] || !!costOpen[o.id] || (!!crOpen[o.id] && !!crs[o.id]) || !!track[o.id] || !!trackNote[o.id] || !!couponNote[o.id];
+  const closeSheet = (o) => {
+    setMenuFor(m => m === o.id ? null : m);
+    setAsk(a => a?.id === o.id ? null : a);
+    setDetailsFor(d => d === o.id ? null : d);
+    [setShipOpen, setCostOpen, setCrOpen, setTrack, setTrackNote, setCouponNote].forEach(set => set(dropId(o.id)));
+  };
+  const sheetTitle = (o) => asking("paid", o.id) ? "Mark paid"
+    : asking("resend", o.id) ? "Send the invoice again"
+    : asking("link", o.id) ? "The collector's invoice link"
+    : asking("delete", o.id) ? "Delete this order"
+    : asking("coupon", o.id) ? "Send a coupon"
+    : menuFor === o.id ? "More for this order"
+    : detailsFor === o.id ? "Order details"
+    : shipView(o) || trackNote[o.id] ? (hasTrackingSaved(o) ? "Shipping" : "Ship this piece")
+    : orderRef(o);
+  // Ship: how it goes out, then that way's own form (the label and its prices, the tracking, or the pickup's email).
+  const shipChoice = (o) => {
+    const via = shipOpen[o.id] ? "label" : track[o.id] ? "track" : asking("pickup", o.id) ? "pickup" : null;
+    const way = (key, name, what) => (
+      <button type="button" className={`tap o-way${via === key ? " is-on" : ""}`} aria-pressed={via === key} onClick={()=>chooseWay(o, key)}>
+        <span className="o-way-name">{name}</span><span className="o-way-what">{what}</span>
+      </button>
+    );
+    return (
+      <div className="o-ship">
+        {!hasTrackingSaved(o) && (
+          <div className="o-ways" role="group" aria-label="How is it going out?">
+            <p className="o-ways-q">How is it going out?</p>
+            <div className="o-ways-in">
+              {way("label", "Buy the label here", "USPS, UPS or FedEx, prices first")}
+              {way("track", "Shipped another way", "Add its tracking number")}
+              {way("pickup", PICKUP_LABEL, "No carrier, no label")}
+            </div>
+          </div>
+        )}
+        {shipOpen[o.id] && shipPanel(o)}
+        {trackPanel(o)}
+      </div>
+    );
+  };
+  const shipPanel = (o) => (
+    <ShipPanel bare order={o} art={findArtwork(catalog, o.item_title)}
+      onLabel={(t) => { if (t) setOrders(list => list.map(x => x.id === o.id ? { ...x, ...t } : x)); setCostsAgain(n => n + 1); }}
+      onMarkShipped={() => { setShipOpen(dropId(o.id)); shipByCarrier(o); }} />
+  );
+  // Details: Shipping (where to, the tracking, the label, what it really cost), From Costa Rica, then the notes.
+  const detailsView = (o) => (<>
+    <section className="o-sec" aria-label="Shipping">
+      <h3 className="o-sec-head">Shipping</h3>
+      <div className="o-sec-row">
+        <span className="o-sec-k">Ship to</span>
+        <span className="o-sec-v">{hasShipAddress(o) ? shipLines(o).join(", ") : isPickup(o) ? PICKUP_LABEL : "No address yet"}</span>
+        {!isPickup(o) && <button className="tap o-link" aria-label={hasShipAddress(o) ? "Edit the shipping address" : "Add the shipping address"} onClick={()=>openShip(o)}>{hasShipAddress(o) ? "Edit" : "Add"}</button>}
+      </div>
+      <div className="o-sec-row">
+        <span className="o-sec-k">Tracking</span>
+        {hasTrackingSaved(o) ? (<>
+          <span className="o-sec-v o-track">{trackingShown(o)}</span>
+          <span className="o-inline-btns">
+            {!isPickup(o) && <button className="tap o-link" aria-expanded={!!shipOpen[o.id]} onClick={()=>toggleShip(o)}>Label</button>}
+            <button className="tap o-link" onClick={()=>openTrack(o)}>Edit</button>
+            <button className="tap o-link" onClick={()=>{ noteTrack(o.id, null); setAsk({ kind:"untrack", id:o.id }); }}>Remove</button>
+          </span>
+        </>) : (<>
+          <span className="o-sec-v o-quiet">Not sent yet</span>
+          <button className="tap o-link" aria-haspopup="dialog" onClick={()=>openShipping(o)}>Ship…</button>
+        </>)}
+      </div>
+      {shipOpen[o.id] && shipPanel(o)}
+      {trackPanel(o)}
+      {costsState === "ok" && shipsCounted(o, costs[o.id]) && (
+        <ShipCostLine cost={costs[o.id]} open={!!costOpen[o.id]} onOpen={() => setCostOpen(c => ({ ...c, [o.id]: !c[o.id] }))} />
+      )}
+      {costOpen[o.id] && (
+        <ShipCostForm order={o} cost={costs[o.id]} onClose={() => setCostOpen(dropId(o.id))}
+          onSaved={(cost) => {
+            setCosts(c => { const next = { ...c }; if (cost) next[o.id] = cost; else delete next[o.id]; return next; });
+            setCostOpen(dropId(o.id));
+          }} />
+      )}
+    </section>
+    {crState === "ok" && crs[o.id] && (
+      <section className="o-sec" aria-label="From Costa Rica">
+        <h3 className="o-sec-head">From Costa Rica</h3>
+        <p className="o-sec-lede">{CR_COMPARE}</p>
+        <CrLine cr={crs[o.id]} open={!!crOpen[o.id]} onOpen={() => setCrOpen(c => ({ ...c, [o.id]: !c[o.id] }))} />
+        {crOpen[o.id] && (
+          <CrPanel order={o} cr={crs[o.id]} onClose={() => setCrOpen(dropId(o.id))}
+            onSaved={(cr) => { setCrs(c => ({ ...c, [o.id]: cr })); setCrOpen(dropId(o.id)); }} />
+        )}
+      </section>
+    )}
+    <section className="o-sec" aria-label="Notes">
+      <h3 className="o-sec-head">Notes</h3>
+      <p className="o-notes-text">{o.notes || "No notes on this order."}</p>
+    </section>
+  </>);
   const panel = (o) => {
-    const notes = [shipNote[o.id], trackNote[o.id]].filter(Boolean);
+    const note = trackNote[o.id];
     const sent = couponNote[o.id];
     return (
       <div className="o-panel">
+        {menuFor === o.id && moreList(o)}
         {asking("paid", o.id) && paidByAsk(o.payment_methods, method => updateStatus(o.id, "paid", method))}
         {asking("resend", o.id) && resendAsk(o)}
         {asking("link", o.id) && linkAsk(o)}
         {asking("delete", o.id) && deleteAsk(o)}
         {asking("coupon", o.id) && couponAsk(o)}
-        {shipOpen[o.id] && (
-          <ShipPanel order={o} art={findArtwork(catalog, o.item_title)}
-            onLabel={(t) => { if (t) setOrders(list => list.map(x => x.id === o.id ? { ...x, ...t } : x)); setCostsAgain(n => n + 1); }}
-            onMarkShipped={() => { setShipOpen(s => ({ ...s, [o.id]: false })); shipByCarrier(o); }} />
-        )}
-        {costOpen[o.id] && (
-          <ShipCostForm order={o} cost={costs[o.id]} onClose={() => setCostOpen(c => ({ ...c, [o.id]: false }))}
-            onSaved={(cost) => {
-              setCosts(c => { const next = { ...c }; if (cost) next[o.id] = cost; else delete next[o.id]; return next; });
-              setCostOpen(c => ({ ...c, [o.id]: false }));
-            }} />
-        )}
-        {crOpen[o.id] && crs[o.id] && (
-          <CrPanel order={o} cr={crs[o.id]} onClose={() => setCrOpen(c => ({ ...c, [o.id]: false }))}
-            onSaved={(cr) => { setCrs(c => ({ ...c, [o.id]: cr })); setCrOpen(c => ({ ...c, [o.id]: false })); }} />
-        )}
-        {trackPanel(o)}
-        {notes.map((note, i) => <p key={i} className={note.ok ? "track-ok" : "track-err"} role="status">{note.text}</p>)}
+        {detailsFor === o.id ? detailsView(o) : shipView(o) && shipChoice(o)}
+        {note && <p className={note.ok ? "track-ok" : "track-err"} role="status">{note.text}</p>}
         {sent && (sent.ok ? <p style={DONE_TEXT} role="status">{sent.text}</p> : <p className="track-err" role="status">{sent.text}</p>)}
-        {expanded[o.id] && o.notes && (
-          <div className="o-notes">
-            <p className="o-panel-head">Order details</p>
-            <p className="o-notes-text">{o.notes}</p>
-          </div>
-        )}
       </div>
     );
   };
-  const [expanded, setExpanded] = useState({});
-  const toggleExpand = (id) => setExpanded(prev => ({...prev,[id]:!prev[id]}));
   const clientName = (email) => clients.find(c => c.email === email)?.name;
   const matches = (o) => o.client_email?.toLowerCase().includes(search.toLowerCase()) ||
     o.item_title?.toLowerCase().includes(search.toLowerCase()) ||
@@ -810,6 +892,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // The red number on the Orders tab follows the Pending chip, at once (only once the orders were read).
   useEffect(() => { if (ordersRead) onPending?.(statusCounts.pending); }, [ordersRead, statusCounts.pending, onPending]);
   const shipOrder = shipFor == null ? null : orders.find(o => o.id === shipFor) || null;
+  const sheetOrder = orders.find(panelOpen) || null;
   const money = (o) => o.amount ? `$${Number(o.amount).toLocaleString()}` : "—";
   const shortDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"}) : "";
   // A long email may wrap, and it is easier to read broken just before the @.
@@ -817,15 +900,14 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // The orders' table: the main list, and the small "Didn't finish paying" list, in the same rows.
   const ordersTable = (list) => (
     <table className="crm-table crm-cards orders-table">
-      <thead><tr><th>Artwork</th><th>Client</th><th>Amount</th><th>Status</th><th>Ship to</th><th>Shipping</th><th aria-label="Open, More and Notes"></th></tr></thead>
+      <thead><tr><th>Artwork</th><th>Client</th><th>Amount</th><th>Status</th><th>Ship to</th><th>Shipping</th><th aria-label="Details and More"></th></tr></thead>
       <tbody>{list.map(o=>{
         const status = o.status || "pending";
         const name = o.client_name || clientName(o.client_email);
-        const open = panelOpen(o);
         const art = findArtwork(catalog, o.item_title);
         return (
         <Fragment key={o.id}>
-          <tr className={`order-row${open ? " is-open" : ""}`} data-order={o.id}>
+          <tr className={`order-row${panelOpen(o) ? " is-picked" : ""}`} data-order={o.id}>
             <td data-label="Artwork" className="crm-wide o-art">
               <div className="o-art-in">
                 <ArtThumb key={art?.image || ""} art={art} />
@@ -849,6 +931,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                   {statusOptions(status).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
                 </select>
               </span>
+              {isPaid(status) && paidWords(o.paid_method) && <span className="o-paid-by">{paidWords(o.paid_method)}</span>}
               {/* Mark paid: two taps, because it emails the client a receipt. The second
                   tap says how the money came (Andy, 2026-11-17: the invoice says "Paid by ...").
                   Picking Paid in the menu above opens the same question, from any status. */}
@@ -858,14 +941,9 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               {approvalNote(o) && <div className="o-note">{approvalNote(o)}</div>}
             </td>
             <td data-label="Ship to" className="crm-wide o-shipto-cell">{shipToCell(o)}</td>
-            <td data-label="Shipping" className="crm-wide o-shipping">{shippingCell(o)}</td>
+            <td data-label="Shipping" className="crm-wide o-shipping">{nextCell(o)}</td>
             <td data-label="Actions" className="crm-wide o-actions">{actionsCell(o)}</td>
           </tr>
-          {open && (
-            <tr className="order-panel" data-order={o.id}>
-              <td colSpan={7}>{panel(o)}</td>
-            </tr>
-          )}
         </Fragment>
         );
       })}</tbody>
@@ -884,21 +962,19 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
         </div>
       </div>
 
-      {ordersRead && <ShippingSoFar orders={shop} costs={costs} state={costsState} crs={crs} crState={crState} />}
-
       {invSent && <div className="ok-msg" style={{marginBottom:12}}>{invSent}</div>}
       {invErr && !sendingInvoice && <p role="alert" style={{color:"#c0392b",fontSize:17,lineHeight:1.5,margin:"0 0 12px",overflowWrap:"anywhere"}}>⚠ {invErr}</p>}
       {statusErr && <div className="warn-msg" role="alert" style={{marginBottom:12}}>⚠ {statusErr}</div>}
 
       {sendingInvoice && (
-        <div className="crm-add-form" style={{maxWidth:"100%",borderTop:"3px solid var(--sidebar-bg)"}}>
-          <h3 style={{marginBottom:4}}>Send Invoice to Client</h3>
-          <p style={{color:"var(--muted)",marginBottom:20}}>Client receives an email with a link to the invoice. After they confirm it, the page shows the ways to pay you tick below.</p>
-          <div className="crm-2col" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:32}}>
+        <section className="crm-add-form o-form o-form-invoice" aria-label="Send invoice">
+          <h3 className="o-form-title">Send Invoice to Client</h3>
+          <p className="o-form-lede">Client receives an email with a link to the invoice. After they confirm it, the page shows the ways to pay you tick below.</p>
+          <div className="crm-2col o-form-grid">
 
             {/* LEFT — Client */}
-            <div>
-              <p style={{letterSpacing:".14em",textTransform:"uppercase",color:"var(--muted)",marginBottom:14,borderBottom:"1px solid var(--border)",paddingBottom:8}}>Client</p>
+            <div className="o-form-col">
+              <p className="o-form-sec">Client</p>
               <div className="fld">
                 <label>Select Client</label>
                 <select value={inv.clientMode==="new" ? "__new__" : inv.client_email}
@@ -916,19 +992,24 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               </div>
               {inv.clientMode==="new" && (
                 <>
-                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                    <div className="fld"><label>First Name *</label><input value={inv.newFirst} onChange={e=>iv("newFirst",e.target.value)} placeholder="Jane" /></div>
-                    <div className="fld"><label>Last Name</label><input value={inv.newLast} onChange={e=>iv("newLast",e.target.value)} placeholder="Smith" /></div>
+                  <PasteToFill only={["first","last","email","phone"]}
+                    onFill={(fields) => setInv(x => ({ ...x, ...(fields.first ? { newFirst: fields.first } : {}), ...(fields.last ? { newLast: fields.last } : {}), ...(fields.email ? { newEmail: fields.email } : {}), ...(fields.phone ? { newPhone: fields.phone } : {}) }))}
+                    onClear={() => setInv(x => ({ ...x, newFirst:"", newLast:"", newEmail:"", newPhone:"" }))} />
+                  <div className="o-pair">
+                    <div className="fld"><label>First Name *</label><input value={inv.newFirst} onChange={e=>iv("newFirst",e.target.value)} placeholder="e.g. Jane" /></div>
+                    <div className="fld"><label>Last Name</label><input value={inv.newLast} onChange={e=>iv("newLast",e.target.value)} placeholder="e.g. Smith" /></div>
                   </div>
-                  <div className="fld"><label>Email *</label><input type="email" autoCapitalize="none" value={inv.newEmail} onChange={e=>iv("newEmail",e.target.value)} placeholder="jane@email.com" /></div>
-                  <div className="fld"><label>Phone</label><input type="tel" value={inv.newPhone} onChange={e=>iv("newPhone",e.target.value)} placeholder="+1 305 000 0000" /></div>
+                  <div className="o-pair">
+                  <div className="fld"><label>Email *</label><input type="email" autoCapitalize="none" value={inv.newEmail} onChange={e=>iv("newEmail",e.target.value)} placeholder="e.g. jane@email.com" /></div>
+                  <div className="fld"><label>Phone</label><input type="tel" value={inv.newPhone} onChange={e=>iv("newPhone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>
+                  </div>
                 </>
               )}
             </div>
 
             {/* RIGHT — Invoice Details */}
-            <div>
-              <p style={{letterSpacing:".14em",textTransform:"uppercase",color:"var(--muted)",marginBottom:14,borderBottom:"1px solid var(--border)",paddingBottom:8}}>Invoice Details</p>
+            <div className="o-form-col">
+              <p className="o-form-sec">Invoice Details</p>
               <div className="fld">
                 <label>Artwork / Item *</label>
                 <select value="" onChange={e => {
@@ -938,19 +1019,19 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                     if (sellPrice(it) !== null) { iv("amount", String(sellPrice(it))); setInvAmountHint("e.g. 350"); }
                     else { iv("amount", ""); setInvAmountHint("REQUEST — SET PRICE HERE"); }
                   }
-                }} style={{marginBottom:6}}>
+                }} className="o-form-catalog">
                   <option value="">— Select from catalog —</option>
                   {catalog.map(it => <option key={it.id} value={it.id}>{it.title}{sellPrice(it) === null ? " (No price set)" : ""}{it.isSold?" (Sold)":""}</option>)}
                 </select>
                 <input value={inv.item_title} onChange={e=>iv("item_title",e.target.value)} placeholder="Or type a custom item title" />
               </div>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+              <div className="o-pair">
                 <div className="fld"><label>Amount (USD) *</label><input type="number" value={inv.amount} onChange={e=>iv("amount",e.target.value)} placeholder={invAmountHint} /></div>
                 <div className="fld"><label>Due Date (optional)</label><input type="date" value={inv.due_date} onChange={e=>iv("due_date",e.target.value)} /></div>
               </div>
-              <div className="fld"><label>Notes (optional)</label><textarea value={inv.notes} onChange={e=>iv("notes",e.target.value)} placeholder="Any notes visible to the client…" style={{minHeight:60}} /></div>
-              <p style={{letterSpacing:".14em",textTransform:"uppercase",color:"var(--muted)",margin:"14px 0 12px",borderBottom:"1px solid var(--border)",paddingBottom:8}}>Payment Options (shown after client approves)</p>
-              <div style={{display:"flex",flexDirection:"column",gap:10}}>
+              <div className="fld"><label>Notes (optional)</label><textarea value={inv.notes} onChange={e=>iv("notes",e.target.value)} className="o-form-notes" placeholder="Any notes visible to the client…" /></div>
+              <p className="o-form-sec o-form-sec-next">Payment Options (shown after client approves)</p>
+              <div className="o-form-pays">
                 {/* Zelle */}
                 <div>
                   <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:500,color:"var(--ink)"}}>
@@ -991,29 +1072,32 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
             </div>
           </div>
 
-          <div style={{borderTop:"1px solid var(--border)",marginTop:24,paddingTop:20,display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+          {/* The end of the form, held in sight while it is longer than the screen. While the form is open its message
+              sits under Send Invoice, where the eye is (it sat above the form, out of sight). */}
+          <div className="o-form-bar">
             <button className="btn-p" onClick={sendInvoice} disabled={invSending}>
               {invSending ? "Sending…" : "Send Invoice →"}
             </button>
-            <p style={{color:"var(--muted)",margin:0}}>Nothing is charged automatically. Check your accounts for the money.</p>
+            <button type="button" className="btn-s o-form-cancel" onClick={()=>{ setSendingInvoice(false); setInvErr(""); }}>Cancel</button>
+            <p className="o-form-note">Nothing is charged automatically. Check your accounts for the money.</p>
+            {invErr && <p role="alert" className="o-form-err">⚠ {invErr}</p>}
           </div>
-          {/* While the form is open its message sits under Send Invoice, where the eye is (it sat above the form, out of sight). */}
-          {invErr && <p role="alert" style={{color:"#c0392b",fontSize:17,lineHeight:1.5,margin:"12px 0 0",overflowWrap:"anywhere"}}>⚠ {invErr}</p>}
-        </div>
+        </section>
       )}
 
       {adding && (
-        <div className="crm-add-form" style={{maxWidth:"100%"}}>
-          <h3>New Order</h3>
-          <div className="crm-2col" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:32,marginTop:8}}>
+        <section className="crm-add-form o-form" aria-label="New order">
+          <h3 className="o-form-title">New Order</h3>
+          <div className="crm-2col o-form-grid">
 
-            {/* LEFT — Client */}
-            <div>
-              <p style={{letterSpacing:".14em",textTransform:"uppercase",color:"var(--muted)",marginBottom:14,borderBottom:"1px solid var(--border)",paddingBottom:8}}>Client</p>
+            {/* LEFT — Client: who it is for and where it goes. */}
+            <div className="o-form-col">
+              <p className="o-form-sec">Client</p>
               <div className="fld">
                 <label>Select Client</label>
                 <select value={clientMode==="manual" ? "__manual__" : form.client_email}
                   onChange={e => {
+                    clearPasted();
                     if (e.target.value==="__manual__") { setClientMode("manual"); f("client_email",""); setSelectedClient(null); setClientUpdate({}); }
                     else {
                       const c = clients.find(c=>c.email===e.target.value);
@@ -1026,51 +1110,46 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                 </select>
               </div>
               {selectedClient && missingFields.length > 0 && (
-                <div style={{background:"#fff",border:"1px solid var(--border)",padding:"14px 16px",marginBottom:8}}>
-                  <p style={{color:"var(--muted)",marginBottom:12}}>⚠ Some info is missing for this client. Fill in what you know:</p>
+                <div className="o-form-missing">
+                  <p className="o-form-missing-say">⚠ Some info is missing for this client. Fill in what you know:</p>
                   {missingFields.includes("phone") && <div className="fld"><label>Phone</label><input type="tel" value={clientUpdate.phone||""} onChange={e=>cu("phone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>}
                   {missingFields.includes("address") && <div className="fld"><label>Street Address</label><input value={clientUpdate.address||""} onChange={e=>cu("address",e.target.value)} placeholder="e.g. 123 Main St" /></div>}
-                  {(missingFields.includes("city")||missingFields.includes("state")) && (
-                    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                      {missingFields.includes("city") && <div className="fld"><label>City</label><input value={clientUpdate.city||""} onChange={e=>cu("city",e.target.value)} placeholder="e.g. Miami" /></div>}
-                      {missingFields.includes("state") && <div className="fld"><label>State</label><input value={clientUpdate.state||""} onChange={e=>cu("state",e.target.value)} placeholder="e.g. FL" /></div>}
-                    </div>
-                  )}
-                  {(missingFields.includes("zip")||missingFields.includes("country")) && (
-                    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                      {missingFields.includes("zip") && <div className="fld"><label>ZIP Code</label><input value={clientUpdate.zip||""} onChange={e=>cu("zip",e.target.value)} placeholder="e.g. 33101" /></div>}
-                      {missingFields.includes("country") && <div className="fld"><label>Country</label><input value={clientUpdate.country||""} onChange={e=>cu("country",e.target.value)} placeholder="e.g. USA" /></div>}
+                  {["city","state","zip","country"].some(k => missingFields.includes(k)) && (
+                    <div className="o-addr-row">
+                      {missingFields.includes("city") && <div className="fld o-addr-city"><label>City</label><input value={clientUpdate.city||""} onChange={e=>cu("city",e.target.value)} placeholder="e.g. Miami" /></div>}
+                      {missingFields.includes("state") && <div className="fld o-addr-state"><label>State</label><StatePicker value={clientUpdate.state||""} country={clientUpdate.country ?? selectedClient.country} onChange={v=>cu("state",v)} /></div>}
+                      {missingFields.includes("zip") && <div className="fld o-addr-zip"><label>ZIP Code</label><input value={clientUpdate.zip||""} onChange={e=>cu("zip",e.target.value)} placeholder="e.g. 33101" /></div>}
+                      {missingFields.includes("country") && <div className="fld o-addr-country"><label>Country</label><input value={clientUpdate.country||""} onChange={e=>cu("country",e.target.value)} placeholder="e.g. USA" /></div>}
                     </div>
                   )}
                 </div>
               )}
               {clientMode==="manual" && (
                 <>
-                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                    <div className="fld"><label>First Name *</label><input value={manual.first} onChange={e=>m("first",e.target.value)} placeholder="e.g. Jane" /></div>
-                    <div className="fld"><label>Last Name</label><input value={manual.last} onChange={e=>m("last",e.target.value)} placeholder="e.g. Smith" /></div>
+                  <PasteToFill onFill={fillManual} onClear={clearPasted} />
+                  <div className="o-pair">
+                    <div className={gf("first")}><label>First Name *</label><input value={manual.first} onChange={e=>m("first",e.target.value)} placeholder="e.g. Jane" /></div>
+                    <div className={gf("last")}><label>Last Name</label><input value={manual.last} onChange={e=>m("last",e.target.value)} placeholder="e.g. Smith" /></div>
                   </div>
-                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                    <div className="fld"><label>Email *</label><input type="email" autoCapitalize="none" value={manual.email} onChange={e=>m("email",e.target.value)} placeholder="e.g. jane@email.com" /></div>
-                    <div className="fld"><label>Phone</label><input type="tel" value={manual.phone} onChange={e=>m("phone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>
+                  <div className="o-pair">
+                    <div className={gf("email")}><label>Email *</label><input type="email" autoCapitalize="none" value={manual.email} onChange={e=>m("email",e.target.value)} placeholder="e.g. jane@email.com" /></div>
+                    <div className={gf("phone")}><label>Phone</label><input type="tel" value={manual.phone} onChange={e=>m("phone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>
                   </div>
-                  <p style={{letterSpacing:".14em",textTransform:"uppercase",color:"var(--muted)",margin:"12px 0 10px",borderBottom:"1px solid var(--border)",paddingBottom:8}}>Shipping Address</p>
-                  <div className="fld"><label>Street Address</label><input value={manual.address} onChange={e=>m("address",e.target.value)} placeholder="e.g. 123 Main St" /></div>
-                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                    <div className="fld"><label>City</label><input value={manual.city} onChange={e=>m("city",e.target.value)} placeholder="e.g. Miami" /></div>
-                    <div className="fld"><label>State</label><input value={manual.state} onChange={e=>m("state",e.target.value)} placeholder="e.g. FL" /></div>
-                  </div>
-                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                    <div className="fld"><label>ZIP Code</label><input value={manual.zip} onChange={e=>m("zip",e.target.value)} placeholder="e.g. 33101" /></div>
-                    <div className="fld"><label>Country</label><input value={manual.country} onChange={e=>m("country",e.target.value)} placeholder="e.g. USA" /></div>
+                  <p className="o-form-sec o-form-sec-next">Shipping Address</p>
+                  <div className={gf("address")}><label>Street Address</label><input value={manual.address} onChange={e=>m("address",e.target.value)} placeholder="e.g. 123 Main St" /></div>
+                  <div className="o-addr-row">
+                    <div className={`${gf("city")} o-addr-city`}><label>City</label><input value={manual.city} onChange={e=>m("city",e.target.value)} placeholder="e.g. Miami" /></div>
+                    <div className={`${gf("state")} o-addr-state`}><label>State</label><StatePicker value={manual.state} country={manual.country} onChange={v=>m("state",v)} /></div>
+                    <div className={`${gf("zip")} o-addr-zip`}><label>ZIP Code</label><input value={manual.zip} onChange={e=>m("zip",e.target.value)} placeholder="e.g. 33101" /></div>
+                    <div className={`${gf("country")} o-addr-country`}><label>Country</label><input value={manual.country} onChange={e=>m("country",e.target.value)} placeholder="e.g. USA" /></div>
                   </div>
                 </>
               )}
             </div>
 
-            {/* RIGHT — Order Details */}
-            <div>
-              <p style={{letterSpacing:".14em",textTransform:"uppercase",color:"var(--muted)",marginBottom:14,borderBottom:"1px solid var(--border)",paddingBottom:8}}>Order Details</p>
+            {/* RIGHT — Order Details: the piece, its price, where it stands. */}
+            <div className="o-form-col">
+              <p className="o-form-sec">Order Details</p>
               <div className="fld">
                 <label>Artwork / Item *</label>
                 <select value="" onChange={e => {
@@ -1080,13 +1159,13 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                     if (sellPrice(it) !== null) { f("amount", String(sellPrice(it))); setFormAmountHint("e.g. 350"); }
                     else { f("amount", ""); setFormAmountHint("REQUEST — SET PRICE HERE"); }
                   }
-                }} style={{marginBottom:6}}>
+                }} className="o-form-catalog">
                   <option value="">— Select from catalog —</option>
                   {catalog.map(it => <option key={it.id} value={it.id}>{it.title}{sellPrice(it) === null ? " (No price set)" : ""}{it.isSold?" (Sold)":""}</option>)}
                 </select>
                 <input value={form.item_title} onChange={e=>f("item_title",e.target.value)} placeholder="Or type a custom item title" />
               </div>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+              <div className="o-pair">
                 <div className="fld"><label>Amount (USD) *</label><input type="number" value={form.amount} onChange={e=>f("amount",e.target.value)} placeholder={formAmountHint} /></div>
                 <div className="fld"><label>Status</label>
                   <select value={form.status} onChange={e=>pickNewOrderStatus(e.target.value)}>
@@ -1097,16 +1176,25 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               {asking("paid", NEW_ORDER) && (
                 <div className="fld">{paidByAsk(null, method => { setForm(fm => ({...fm, status:"paid", paid_method:method})); setAsk(null); })}</div>
               )}
-              <div className="fld"><label>Notes</label><textarea value={form.notes} onChange={e=>f("notes",e.target.value)} placeholder="Any notes about this order…" style={{minHeight:80}} /></div>
+              {!asking("paid", NEW_ORDER) && form.status === "paid" && paidWords(form.paid_method) && (
+                <p className="o-paid-said" role="status">{paidWords(form.paid_method)}{" "}
+                  <button type="button" className="tap o-link" onClick={() => pickNewOrderStatus("paid")}>Change</button>
+                </p>
+              )}
+              <div className="fld"><label>Notes</label><textarea className="o-form-notes" value={form.notes} onChange={e=>f("notes",e.target.value)} placeholder="Any notes about this order…" /></div>
             </div>
           </div>
 
-          <div style={{borderTop:"1px solid var(--border)",marginTop:24,paddingTop:20}}>
+          {/* The end of the form, held in sight while it is longer than the screen. */}
+          <div className="o-form-bar">
             <button className="btn-p" onClick={save} disabled={addBusy}>{addBusy ? "Saving…" : "Save Order"}</button>
-            {addErr && <p role="alert" style={{color:"#c0392b",fontSize:17,lineHeight:1.5,margin:"12px 0 0",overflowWrap:"anywhere"}}>⚠ {addErr}</p>}
+            <button type="button" className="btn-s o-form-cancel" onClick={()=>{ setAdding(false); setAddErr(""); clearPasted(); }}>Cancel</button>
+            {addErr && <p role="alert" className="o-form-err">⚠ {addErr}</p>}
           </div>
-        </div>
+        </section>
       )}
+      {/* Under the forms, so + Add Order and Send Invoice open right under their buttons. */}
+      {ordersRead && <ShippingSoFar orders={shop} costs={costs} state={costsState} crs={crs} crState={crState} />}
       <div className="o-toolbar">
         <input className="crm-search" type="search" aria-label="Search orders" placeholder="Search by name, email or artwork…" value={search} onChange={e=>setSearch(e.target.value)} />
         <div className="o-chips">
@@ -1134,6 +1222,13 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
         </section>
       )}
       <CartsLeft search={search} show={!loading && (statusFilter === "all" || statusFilter === "pending")} percent={data?.settings?.couponDiscount ?? 15} />
+      {sheetOrder && (
+        <OrderDialog key={sheetOrder.id} order={sheetOrder} art={findArtwork(catalog, sheetOrder.item_title)} title={sheetTitle(sheetOrder)}
+          who={sheetOrder.client_name || clientName(sheetOrder.client_email) || sheetOrder.client_email}
+          where={hasShipAddress(sheetOrder) ? shipShort(sheetOrder) : ""} onClose={()=>closeSheet(sheetOrder)}>
+          {panel(sheetOrder)}
+        </OrderDialog>
+      )}
       {shipOrder && (
         <ShipAddressDialog key={shipOrder.id} order={shipOrder} art={findArtwork(catalog, shipOrder.item_title)}
           prefill={shipPrefill(shipOrder, { client: clientOf(shipOrder), orders })} clientName={clientLabel(shipOrder)}

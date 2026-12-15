@@ -103,7 +103,7 @@ test("cards (tablet and phone): less space between the lines of each order", () 
 
 test("guard: the same facts and controls, nothing hidden or cut short", () => {
   for (const label of ["Artwork", "Client", "Amount", "Status", "Ship to", "Shipping", "Actions"]) assert.match(JSX, new RegExp(`data-label="${label}"`), `${label} is still a column`);
-  for (const text of ["👁 Open", ">More<", ">Notes<", "✓ Mark paid", "Needs address", ">Add<", ">Edit<", ">Remove<", "Shipped with a carrier", "🔗 Link", "✉ Resend", ">Delete<"]) assert.ok(JSX.includes(text), `${text} is still there`);
+  for (const text of ["👁 Open", ">More<", ">Notes<", "✓ Mark paid", "Needs address", ">Add<", ">Edit<", ">Remove<", "Shipped another way", "Its carrier and tracking", "🔗 Link", "✉ Resend", ">Delete<"]) assert.ok(JSX.includes(text), `${text} is still there`);
   // The only thing the Orders part hides is the table's header row, on the cards (each card names its own parts).
   const hidden = [...ORDERS.matchAll(/([^{}]+)\{[^{}]*display:none/g)].map(m => m[1].trim());
   assert.deepEqual(hidden, [".orders-tab .orders-table thead"]);

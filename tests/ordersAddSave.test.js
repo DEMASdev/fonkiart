@@ -91,8 +91,8 @@ async function invoiceForm(tables, { fail, sendEmail } = {}) {
 const invoiceFor = (screen, client) => {
   if (client === "new") {
     pick(screen, "__new__");
-    screen.type(field(screen, "Jane"), "Bo");
-    screen.type(field(screen, "jane@email.com"), "bo@example.com");
+    screen.type(field(screen, "e.g. Jane"), "Bo");
+    screen.type(field(screen, "e.g. jane@email.com"), "bo@example.com");
   } else pick(screen, client);
   screen.type(field(screen, "Or type a custom item title"), "Test Piece");
   screen.type(screen.find(n => n.type === "input" && n.props.type === "number")[0], "350");
@@ -140,5 +140,40 @@ test("Resend: an email that didn't go out is said in red", async () => {
     await press(screen, "✉ Resend");
     await press(screen, "Send again");
     assert.deepEqual(screen.alerts(), ["⚠ Error resending invoice."]);
+  });
+});
+
+test("More opens in the order's own window, never a menu over the next row: the invoice, Link, Resend and Delete, each a tap away", async () => {
+  await quiet(async () => {
+    const { screen } = await ordersTab({ Orders: [order(1, "pending", { invoice_token: "tok-1" }), order(2, "pending")], Clients: [] });
+    await press(screen, "More");
+    const win = () => screen.find((n) => n.props?.role === "dialog")[0];
+    assert.ok(win(), "a window, with the order's own head");
+    assert.match(screen.text(win()), /^Close × More for this order /, "Close first, in reach however far it scrolls");
+    assert.deepEqual(screen.find((n) => n.props?.className === "o-menu"), [], "no drop-down hanging over the rows");
+    const list = screen.find((n) => n.props?.className === "o-more-list")[0];
+    assert.equal(screen.text(list), "👁 Open the invoice 🔗 Link ✉ Resend Delete");
+    await press(screen, "🔗 Link");
+    assert.match(screen.text(win()), /^Close × The collector's invoice link /, "the pick opens in the same window");
+    assert.deepEqual(screen.find((n) => n.props?.className === "o-more-list"), [], "and the list steps aside");
+  });
+});
+
+test("Send Invoice: a second invoice sent soon after the first keeps its 'sent' line its full 4 seconds", async (t) => {
+  await quiet(async () => {
+    const { screen } = await invoiceForm({ Orders: [], Clients: [ANA, { id: 2, name: "Bo Test", email: "bo@example.com" }] }, { sendEmail: async () => {} });
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    invoiceFor(screen, "ana@example.com");
+    await press(screen, "Send Invoice →");
+    assert.match(screen.text(), /Invoice sent to ana@example\.com/);
+    t.mock.timers.tick(3000); await settle();
+    await press(screen, "✉ Send Invoice");
+    invoiceFor(screen, "bo@example.com");
+    await press(screen, "Send Invoice →");
+    assert.match(screen.text(), /Invoice sent to bo@example\.com/);
+    t.mock.timers.tick(1500); await settle();
+    assert.match(screen.text(), /Invoice sent to bo@example\.com/, "the first send's timer no longer wipes the second line");
+    t.mock.timers.tick(2600); await settle();
+    assert.doesNotMatch(screen.text(), /Invoice sent to/, "control: it still goes after its own 4 seconds");
   });
 });

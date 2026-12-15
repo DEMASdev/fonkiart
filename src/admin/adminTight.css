@@ -1,0 +1,164 @@
+/* Admin -> Orders, one glance per order (Andy, 2026-12-14). The row's one next step and its quiet cost; the order's
+   own window (OrderDialog.jsx) where Ship, Details and every question open, never under the row; the three ways a
+   piece goes out; the Details' sections; and the small "?" that says what a cost is. Measures from the Admin rhythm
+   in src/index.css (--a-1 .. --a-5). Text 16px and up; pink #df88b7, gold #b8923f, white. */
+
+/* ── The row ── */
+.orders-tab .o-next { display:flex;flex-wrap:wrap;align-items:center;gap:var(--a-2, 8px) var(--a-3, 12px); }
+.orders-tab .o-next .o-track { flex:1 1 100%; }
+.orders-tab .o-next-btn { padding:6px 18px; }
+.orders-tab .o-next-btn.is-address { color:#9a4a0c;border-color:#f3c49b; }
+.orders-tab .o-next-btn.is-address:hover { background:#fff;border-color:#e8772e; }
+.orders-tab .o-cost-hint { font-size:16px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap; }
+.orders-tab .o-saved { margin:var(--a-1, 4px) 0 0;font-size:16px;color:var(--o-money); }
+.orders-tab .o-details-btn { font-weight:500; }
+
+/* ── The order's window ── */
+.o-dlg-bg { position:fixed;inset:0;z-index:850;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(28,26,24,.45);animation:fi .2s ease; }
+.o-dlg { position:relative;width:100%;max-width:680px;max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);overflow-y:auto;overscroll-behavior:contain;padding:22px 26px 24px;font-size:17px;color:var(--ink);background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 24px 64px rgba(28,26,24,.28);outline:none; }
+.o-dlg-head { display:flex;align-items:center;gap:16px;margin-bottom:16px;padding:0 100px 14px 0;border-bottom:1px solid var(--o-line); }
+.o-dlg-head-text { min-width:0; }
+.o-dlg-title { margin:0;font-family:'Cormorant Garamond',serif;font-size:29px;font-weight:400;line-height:1.1; }
+.o-dlg-piece { margin:4px 0 0;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:21px;line-height:1.2;overflow-wrap:anywhere; }
+.o-dlg-who { margin:4px 0 0;font-size:16px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere; }
+/* Sticky inside the scrolling window: Chrome counts the window's own padding, so top:0 keeps it where it starts. */
+.o-dlg-close { position:sticky;top:0;z-index:3;height:0;display:flex;justify-content:flex-end; }
+.o-dlg-x { display:inline-flex;align-items:center;gap:6px;height:44px;margin:-8px -12px 0 0;padding:0 14px;font-family:inherit;font-size:16px;font-weight:500;line-height:1;color:var(--ink);background:#fff;border:1px solid rgba(184,146,63,.55);border-radius:999px;box-shadow:0 4px 14px rgba(28,26,24,.08);cursor:pointer; }
+.o-dlg-x span { font-size:22px;font-weight:400;color:var(--muted); }
+.o-dlg-x:hover, .o-dlg-x:focus-visible { border-color:#df88b7;outline:none;box-shadow:0 0 0 3px rgba(223,136,183,.25); }
+.o-dlg .o-panel { gap:var(--a-4, 16px);padding:0;border:0;border-radius:0;align-items:stretch; }
+.o-dlg .ship-panel { margin:0;padding:0;border:0;box-shadow:none;background:none; }
+.o-dlg .mark-paid-ask { margin-top:0; }
+
+/* ── Ship: how is it going out? ── */
+.o-ship { display:flex;flex-direction:column;gap:var(--a-4, 16px); }
+.o-ways-q { margin:0 0 var(--a-2, 8px);font-size:17px;font-weight:500; }
+.o-ways-in { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--a-2, 8px); }
+.o-way { display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:var(--a-field-h, 44px);padding:10px 14px;font-family:inherit;text-align:left;color:var(--ink);background:#fff;border:1px solid var(--border);border-radius:var(--a-radius, 10px);cursor:pointer;transition:border-color .15s,box-shadow .15s; }
+.o-way:hover { border-color:var(--gold); }
+.o-way:focus-visible { outline:2px solid var(--gold);outline-offset:2px; }
+.o-way.is-on { border-color:#df88b7;box-shadow:0 0 0 2px rgba(223,136,183,.45); }
+.o-way-name { font-size:17px;font-weight:600;line-height:1.25; }
+.o-way-what { font-size:16px;line-height:1.35;color:var(--muted); }
+
+/* ── Details: Shipping, From Costa Rica, Notes ── */
+.o-sec { display:flex;flex-direction:column;gap:var(--a-2, 8px);padding-top:var(--a-3, 12px);border-top:1px solid var(--o-line); }
+.o-sec:first-child { padding-top:0;border-top:0; }
+.o-sec-head { margin:0;font-size:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--o-money); }
+.o-sec-lede { margin:2px 0 6px;font-size:16px;line-height:1.45;font-style:italic;color:var(--muted); }
+.o-sec-row { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px var(--a-3, 12px); }
+.o-sec-k { flex:0 0 92px;font-size:16px;color:var(--muted); }
+.o-sec-v { flex:1 1 220px;min-width:0;overflow-wrap:anywhere; }
+.o-dlg .o-notes-text { margin:0; }
+
+/* ── The "?" beside a cost, and what it opens ── */
+.info-q { display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin:0 0 0 6px;padding:0;vertical-align:1px;font-family:inherit;font-size:16px;font-weight:600;line-height:1;color:var(--o-money, #7a5b14);background:#fff;border:1px solid var(--border);border-radius:50%;cursor:pointer; }
+.info-q:hover, .info-q:focus-visible, .info-q[aria-expanded="true"] { border-color:var(--gold);background:rgba(223,136,183,.12);outline:none; }
+.info-more { display:block;flex-basis:100%;margin:6px 0 2px;padding:10px 12px;font-size:16px;font-weight:400;line-height:1.5;letter-spacing:0;text-transform:none;color:var(--ink);background:#fff;border-left:3px solid #df88b7;border-radius:0 8px 8px 0;box-shadow:0 1px 4px rgba(28,26,24,.08); }
+
+@media(max-width:700px){
+  /* On a phone the window is the whole screen; Close stays in reach at the top. */
+  .o-dlg-bg { align-items:stretch;padding:0; }
+  .o-dlg { max-width:none;max-height:none;height:100%;padding:14px 14px 24px;border:0;border-radius:0; }
+  .o-dlg-head { gap:12px;margin-bottom:14px;padding-bottom:12px; }
+  .o-dlg-title { font-size:25px; }
+  .o-dlg-piece { font-size:19px; }
+  .o-dlg-x { margin:-4px -4px 0 0; }
+  .o-ways-in { grid-template-columns:1fr; }
+  .o-sec-k { flex-basis:100%; }
+}
+@media (pointer:coarse) {
+  /* A thumb gets the full 44px; the eye still sees the small gold-ringed "?", so a line of text keeps its rhythm. */
+  .info-q { position:relative;z-index:0;width:44px;height:44px;margin:-10px -8px -10px -2px;border:0;background:transparent; }
+  .info-q::before { content:"";position:absolute;inset:9px;z-index:-1;background:#fff;border:1px solid var(--border);border-radius:50%; }
+  .info-q:hover, .info-q:focus-visible, .info-q[aria-expanded="true"] { background:transparent; }
+  .info-q:hover::before, .info-q:focus-visible::before, .info-q[aria-expanded="true"]::before { border-color:var(--gold);background:#fff;box-shadow:inset 0 0 0 20px rgba(223,136,183,.12); }
+  .orders-tab .o-next-btn, .orders-tab .o-details-btn, .orders-tab .o-more-btn { min-height:44px; }
+}
+/* The order whose window is open keeps a soft mark in the list behind it. */
+.orders-tab .orders-table > tbody > tr.order-row.is-picked > td { background:var(--o-soft); }
+@media(max-width:1279px){ .orders-tab .orders-table > tbody > tr.order-row.is-picked { border-color:#df88b7; } .orders-tab .orders-table > tbody > tr.order-row.is-picked > td { background:none; } }
+
+/* ── The two forms (New Order, Send Invoice; Andy, 2026-12-14: "i'm adding an order ... there's so much wasted
+   space"). One screen on a computer, filled top-left to bottom-right: the client and where it goes on the left,
+   the piece and its price on the right. The address reads street, then city · state · ZIP · country on one line.
+   The buttons sit at the form's end in a slim bar that stays in sight while the form is longer than the screen.
+   Words stay 16px and up; only the space between them shrank. */
+.orders-tab .crm-add-form.o-form { max-width:100%;padding:16px 24px 0;border-top:3px solid #df88b7; }
+.orders-tab .crm-add-form.o-form-invoice { border-top-color:#b8923f; }
+.orders-tab .o-form .o-form-title { margin:0 0 4px;font-size:29px;line-height:1.15; }
+.orders-tab .o-form-lede { margin:0 0 var(--a-3, 12px);font-size:16px;line-height:1.45;color:var(--muted); }
+.orders-tab .o-form-grid { display:grid;grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr);gap:0 28px;margin-top:4px; }
+.orders-tab .o-form-sec { margin:0 0 var(--a-2, 8px);padding-bottom:6px;font-size:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#7a5b14;border-bottom:1px solid var(--o-line, #ece6ee); }
+.orders-tab .o-form-sec-next { margin-top:var(--a-2, 8px); }
+.orders-tab .o-form .fld { margin-bottom:8px; }
+.orders-tab .o-form .fld label { margin-bottom:3px;font-size:16px;letter-spacing:.01em;text-transform:none;font-weight:500;color:var(--muted); }
+.orders-tab .o-form .fld input, .orders-tab .o-form .fld select, .orders-tab .o-form .fld textarea { min-height:44px;padding-top:8px;padding-bottom:8px; }
+.orders-tab .o-form .o-form-catalog { margin-bottom:6px; }
+.orders-tab .o-form .o-form-notes { min-height:64px;height:64px; }
+.orders-tab .o-pair { display:grid;grid-template-columns:1fr 1fr;gap:0 10px; }
+.orders-tab .o-addr-row { display:grid;grid-template-columns:minmax(0, 1.5fr) minmax(0, 1.25fr) minmax(0, .9fr) minmax(0, .9fr);gap:0 10px; }
+.orders-tab .o-addr-row > .fld { margin-bottom:8px; }
+.orders-tab .o-form-missing { margin:0 0 var(--a-2, 8px);padding:12px 14px 2px;background:#fff;border:1px solid #f3c49b;border-radius:12px; }
+.orders-tab .o-form-missing-say { margin:0 0 8px;font-size:16px;line-height:1.45;color:#9a4a0c; }
+.orders-tab .o-form-pays { display:flex;flex-direction:column;gap:6px; }
+/* A box the paste filled: a soft pink until it is touched, so the eye checks it once. */
+.orders-tab .o-form .fld.is-guessed input, .orders-tab .o-form .fld.is-guessed select { background-color:rgba(223,136,183,.10);border-color:#df88b7; }
+.orders-tab .o-form-bar { position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px -24px 0;padding:12px 24px;background:rgba(255,255,255,.96);border-top:1px solid var(--o-line, #ece6ee);border-radius:0 0 14px 14px;backdrop-filter:blur(6px); }
+.orders-tab .o-form-bar .btn-p, .orders-tab .o-form-bar .btn-s { min-height:44px; }
+.orders-tab .o-form-note { margin:0;font-size:16px;line-height:1.4;color:var(--muted); }
+.orders-tab .o-form-err { flex:1 1 100%;margin:0;font-size:17px;line-height:1.5;color:#c0392b;overflow-wrap:anywhere; }
+
+/* Paste the collector's details (PasteToFill.jsx). */
+.paste-fill { margin:0 0 10px;padding:10px 12px;background:rgba(223,136,183,.06);border:1px dashed #df88b7;border-radius:12px; }
+.paste-fill-label { display:block;margin:0; }
+.paste-fill-name { display:block;margin-bottom:4px;font-size:16px;font-weight:500;color:var(--ink, #1c1a18); }
+.paste-fill-box { display:block;width:100%;min-height:52px;height:52px;padding:8px 12px;font-family:inherit;font-size:16px;line-height:1.4;color:var(--ink, #1c1a18);background:#fff;border:1px solid var(--border, #e5dde6);border-radius:10px;resize:vertical; }
+.paste-fill-box:focus { outline:none;border-color:#df88b7;height:96px; }
+.paste-fill-row { display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px; }
+.paste-fill-row .o-btn { padding:4px 16px;min-height:36px; }
+.paste-fill-said { margin:8px 0 0;font-size:16px;line-height:1.4;color:var(--muted); }
+/* On a computer the two buttons stand beside the box, so the paste costs one line of the form, not two. */
+@media (min-width:701px) {
+  .paste-fill { display:grid;grid-template-columns:minmax(0, 1fr) auto;column-gap:10px; }
+  .paste-fill-row { flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end;margin-top:0; }
+  .paste-fill-said, .paste-fill-left { grid-column:1 / -1; }
+}
+.paste-fill-left { display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:8px;font-size:16px;line-height:1.4; }
+.paste-fill-left-k { color:#9a4a0c; }
+.paste-fill-line { padding:1px 8px;background:#fff;border:1px solid #f3c49b;border-radius:999px;overflow-wrap:anywhere; }
+
+@media (max-width:700px) {
+  .orders-tab .crm-add-form.o-form { padding:16px 14px 0; }
+  .orders-tab .o-form .o-form-title { font-size:26px; }
+  .orders-tab .o-form-grid { grid-template-columns:1fr;gap:0; }
+  .orders-tab .o-form-grid > .o-form-col + .o-form-col { margin-top:var(--a-2, 8px); }
+  .orders-tab .o-addr-row { grid-template-columns:1fr 1fr; }
+  .orders-tab .o-form-bar { margin:6px -14px 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  .orders-tab .o-form-bar .btn-p { flex:1 1 auto; }
+  .paste-fill-row .o-btn { min-height:44px; }
+}
+@media (max-width:380px) { .orders-tab .o-pair { grid-template-columns:1fr; } }
+/* A phone (Andy, 2026-12-14: "so much wasted space"): an order card reads in pairs, Amount beside Status and Ship to
+   beside Shipping, and its small headings drop the capitals so each sits on one line. The same for "Shipping so far". */
+@media (max-width:700px) {
+  .orders-tab .orders-table > tbody > tr > td.o-shipto-cell, .orders-tab .orders-table > tbody > tr > td.o-shipping { grid-column:auto; }
+  .orders-tab .orders-table > tbody > tr > td[data-label]::before { letter-spacing:.02em;text-transform:none;font-weight:500; }
+  .orders-tab .ship-sofar-figs .ship-sofar-fig dt, .orders-tab .ship-sofar .ship-sofar-cr-k { letter-spacing:.02em;text-transform:none; }
+}
+/* How an order was paid, under its status and on the New Order form once picked: "Paid by Zelle". */
+.orders-tab .o-paid-by { display:block;margin-top:4px;font-size:16px;line-height:1.35;color:#7a5b14; }
+.orders-tab .o-paid-said { display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:-2px 0 8px;font-size:16px;font-weight:500;color:#7a5b14; }
+/* Under "Label prices": what each price already holds, said in the open, not only behind the "?". */
+.ship-rates-note { margin:-2px 0 8px;font-size:16px;line-height:1.45;color:var(--muted); }
+/* "More for this order", in the order's own window: one clean list, one line each, Delete set apart in red. */
+.o-more-list { display:flex;flex-direction:column;gap:2px; }
+.o-more-list > a, .o-more-list > button { display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 14px;font-family:inherit;font-size:17px;line-height:1.3;color:var(--ink);text-align:left;text-decoration:none;background:none;border:0;border-radius:10px;cursor:pointer; }
+.o-more-list > a:hover, .o-more-list > button:hover, .o-more-list > a:focus-visible, .o-more-list > button:focus-visible { background:var(--o-soft, #fbf3f7);outline:none; }
+.o-more-list > button:disabled { opacity:.55;cursor:default; }
+.o-more-list > .o-menu-danger { margin-top:6px;padding-top:12px;color:#c0392b;border-top:1px solid var(--o-line, #ece6ee);border-radius:0 0 10px 10px; }
+.o-more-list > .o-menu-danger:hover { color:#fff;background:#c0392b; }
+/* The parcel's size and weight boxes: a full 44px to tap on a phone, as every other control in the Ship window. */
+@media (pointer:coarse), (max-width:700px) { .ship-size-box input { min-height:44px;box-sizing:border-box; } }
+/* More opens a window now, not a list under the button: no down-arrow on it. */
+.orders-tab .o-more-btn::after { content:none; }

@@ -3,8 +3,9 @@ import { adminAction } from "../lib/adminDb";
 import { isPaid } from "../lib/orderStatus";
 import { hasShipAddress } from "../lib/shipAddress";
 import { hasTrackingSaved } from "../lib/tracking";
-import { PRESETS, presetSize, shipDefaults, insuredFor, parcelOf, money, wholeMoney, daysWords } from "../lib/shipLabel";
+import { PRESETS, presetSize, shipDefaults, insuredFor, parcelOf, money, wholeMoney, daysWords, ratesFor, extraCosts, extraWords, pricesHold, MAX_INSURED } from "../lib/shipLabel";
 import { Switch } from "./SeasonsSettings";
+import InfoTip from "./InfoTip";
 import "./shipPanel.css";
 
 // Admin -> Orders -> "Ship this piece", on the panel under one order (Andy, 2026-12-08: "also i want the site to be
@@ -14,14 +15,20 @@ import "./shipPanel.css";
 // screen shows; here an unpaid order only says it ships once paid. The tracking goes onto the order; the collector
 // is emailed only through the order's own "Mark shipped" question, never by buying a label.
 // onLabel(tracking, label): the order's new tracking, to show in its row, and the label bought (its cost goes under
-// the order's shipping, ShipCost.jsx). onMarkShipped(): opens that question.
+// the order's shipping, ShipCost.jsx). onMarkShipped(): opens that question. bare: inside the Ship dialog, whose own
+// head already names the piece, the collector and where it goes.
+// The prices come on their own as it opens, every extra priced exactly (Andy, 2026-12-14: "let the admin decide that
+// and have the correct info on whats going to be the cost"): the server asks Shippo with and without insurance and the
+// signature at once (every: true), so each switch shows what it adds per carrier, on or off, and flipping one changes
+// every price at once with no new request. The price shown is the price bought: each list keeps its own rate ids.
+// Only a new size asks again ("See prices again").
 const SIDES = [["length", "Length", "in"], ["width", "Width", "in"], ["height", "Height", "in"], ["weight", "Weight", "lb"]];
 const SIGNED_OUT = "Your Admin sign-in has ended. Sign in again in the box on the screen, then try again.";
 const UNREAD = "Shipping couldn't be read just now. Close this and open it again.";
 const asText = (p) => Object.fromEntries(SIDES.map(([k]) => [k, p ? String(p[k]) : ""]));
 const why = (e, other) => (e?.signedOut ? SIGNED_OUT : e?.message || other);
 
-export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
+export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = false }) {
   const paid = isPaid(order.status);
   const d = shipDefaults(art);
   const insured = insuredFor(order);
@@ -31,9 +38,9 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
   const [size, setSize] = useState(() => asText(presetSize(d.preset)));
   const [insure, setInsure] = useState(d.insurance && insured > 0);
   const [sign, setSign] = useState(d.signature);
-  const [rates, setRates] = useState(null); // the prices last seen
+  const [options, setOptions] = useState(null); // the price lists last seen, one per combination of the extras
   const [said, setSaid] = useState("");
-  const [pick, setPick] = useState(null);
+  const [pick, setPick] = useState(null); // "<carrier>|<service>", kept as the switches change
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -51,8 +58,10 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
     return () => { on = false; };
   }, [order.id, paid, again]);
 
-  // Anything changed after the prices came: they no longer match, so they go.
-  const changed = () => { if (rates) setStale(true); setRates(null); setPick(null); setSure(false); setErr(""); };
+  const rates = options ? ratesFor(options, insure, sign) : null;
+  const keyOf = (r) => `${r.carrier}|${r.service}`;
+  // A new size after the prices came: they no longer match, so they go.
+  const changed = () => { if (options) setStale(true); setOptions(null); setPick(null); setSure(false); setErr(""); };
   const choosePreset = (key) => { setPreset(key); setSize(asText(presetSize(key))); changed(); };
   const setSide = (k, v) => { setPreset(null); setSize((s) => ({ ...s, [k]: v })); changed(); };
 
@@ -62,10 +71,10 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
     if (problem) { setErr(problem); return; }
     going.current = true; setBusy("prices"); setErr(""); setStale(false); setSure(false);
     try {
-      const r = await adminAction("ship-rates", { orderId: order.id, parcel, insurance: insure, signature: sign });
-      setRates(r.rates || []);
+      const r = await adminAction("ship-rates", { orderId: order.id, parcel, insurance: insure, signature: sign, every: true });
+      setOptions(r.options || { [`${r.insurance ? "i" : ""}${r.signature ? "s" : ""}`]: r.rates || [] });
       setSaid(r.said || "");
-      setPick(r.rates?.[0]?.id ?? null);
+      setPick(r.rates?.[0] ? keyOf(r.rates[0]) : null);
       setInsure(!!r.insurance); setSign(!!r.signature);
     } catch (e) {
       console.error("Ship prices:", e?.message || e);
@@ -73,7 +82,17 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
     } finally { going.current = false; setBusy(""); }
   };
 
-  const chosen = rates?.find((r) => r.id === pick) || null;
+  // Ready to price: paid, connected, a Ships-from and a ship-to address, no label or tracking yet. Then once, on open.
+  const ready = paid && status?.connected && status.shipsFrom && !status.label && hasShipAddress(order) && !hasTrackingSaved(order);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!ready || asked.current) return;
+    asked.current = true;
+    seePrices();
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const chosen = rates?.find((r) => keyOf(r) === pick) || rates?.[0] || null;
+  const flip = (which) => { (which === "insurance" ? setInsure : setSign)((v) => !v); setSure(false); setErr(""); };
   const buy = async () => {
     if (going.current || !chosen) return;
     going.current = true; setBusy("buy"); setErr("");
@@ -86,24 +105,21 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
       console.error("Ship buy:", e?.message || e);
       setErr(why(e, "The label couldn't be bought just now, and nothing was charged. Please try again."));
       setSure(false);
-      if (/changed/.test(e?.message || "")) { setRates(null); setPick(null); setStale(true); }
+      if (/changed/.test(e?.message || "")) { setOptions(null); setPick(null); setStale(true); }
       setAgain((n) => n + 1);
     } finally { going.current = false; setBusy(""); }
   };
 
-  // What insurance and the signature add, from the price picked (or the cheapest).
-  const shown = chosen || rates?.[0] || null;
-  const cost = (on, what) => {
-    if (!on) return "Off for this label.";
-    if (!shown) return "Its cost shows with the prices.";
-    const x = shown[what];
-    return x != null ? `Adds ${money(x)} to the ${shown.carrierName} price.` : "Included in each price.";
+  // What insurance and the signature add, per carrier, on or off: Shippo's own figures, with and without.
+  const cost = (what) => {
+    if (options) return extraWords(extraCosts(options, what, { insurance: insure, signature: sign }));
+    return busy === "prices" ? "Finding its exact cost…" : "Its exact cost shows with the prices.";
   };
 
   if (!paid) {
     return (
       <section className="ship-panel ship-calm" aria-label="Ship this piece">
-        <h3 className="ship-title">Ship this piece</h3>
+        {!bare && <h3 className="ship-title">Ship this piece</h3>}
         <p className="ship-lead">Ships once payment is received.</p>
         <p className="ship-how">The prices and the label open here as soon as this order is paid.</p>
       </section>
@@ -161,7 +177,7 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
   if (!status.shipsFrom) {
     return (
       <section className="ship-panel ship-calm" aria-label="Ship this piece">
-        <h3 className="ship-title">Ship this piece</h3>
+        {!bare && <h3 className="ship-title">Ship this piece</h3>}
         <p className="ship-lead">Add your Ships-from address in Settings first.</p>
         <p className="ship-how">Admin → Settings → Ships from. It is the return address on every label.</p>
       </section>
@@ -170,19 +186,21 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
   if (!hasShipAddress(order)) {
     return (
       <section className="ship-panel ship-calm" aria-label="Ship this piece">
-        <h3 className="ship-title">Ship this piece</h3>
+        {!bare && <h3 className="ship-title">Ship this piece</h3>}
         <p className="ship-lead">Add the collector's shipping address first.</p>
-        <p className="ship-how">Ship to → Add, on this order. The prices open here once it is in.</p>
+        <p className="ship-how">{bare ? "Ship to → Add, in this order's row or its Details. The prices open here once it is in." : "Ship to → Add, on this order. The prices open here once it is in."}</p>
       </section>
     );
   }
 
   return (
     <section className="ship-panel" aria-label="Ship this piece">
-      <div className="ship-head">
-        <h3 className="ship-title">Ship this piece</h3>
-        <p className="ship-to">{`To ${order.ship_name || "the collector"} · ${[order.ship_city, order.ship_state].filter(Boolean).join(", ")}`}</p>
-      </div>
+      {!bare && (
+        <div className="ship-head">
+          <h3 className="ship-title">Ship this piece</h3>
+          <p className="ship-to">{`To ${order.ship_name || "the collector"} · ${[order.ship_city, order.ship_state].filter(Boolean).join(", ")}`}</p>
+        </div>
+      )}
       <p className="ship-how">{d.kind === "print" ? "A print: it goes without insurance or a signature unless you switch them on." : "An original: insured for its price and signed for at the door, as fine art should travel."}</p>
 
       <div className="ship-presets" role="group" aria-label="Parcel presets">
@@ -208,30 +226,42 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
       <div className="ship-cover">
         <div className="ship-cover-row">
           <div>
-            <div className="ship-cover-name">Insurance{insured > 0 ? ` for ${wholeMoney(insured)}` : ""}</div>
-            <div className="ship-how">{insured > 0 ? cost(insure, "insurance") : "This order has no price to insure."}</div>
+            <div className="ship-cover-name">Insurance{insured > 0 ? ` for ${wholeMoney(insured)}` : ""}
+              <InfoTip about="insurance">{insured > 0
+                ? `Pays out if the parcel is lost or damaged on the way: up to ${wholeMoney(insured)}, ${insured >= MAX_INSURED && Number(order.amount) > MAX_INSURED ? `the most Shippo covers (the piece sold for ${wholeMoney(order.amount)})` : "the piece's price"}, through Shippo. What it adds is Shippo's own figure for each carrier, with it and without it, for this parcel. Off, the parcel goes with only what the carrier itself includes.`
+                : "This order has no price, so there is nothing to insure it for."}</InfoTip>
+            </div>
+            <div className="ship-how ship-extra">{insured > 0 ? cost("insurance") : "This order has no price to insure."}</div>
           </div>
-          <Switch on={insure} label="Insure this parcel" disabled={!insured || !!busy} onClick={() => { setInsure((v) => !v); changed(); }} />
+          <Switch on={insure} label="Insure this parcel" disabled={!insured || busy === "buy"} onClick={() => flip("insurance")} />
         </div>
         <div className="ship-cover-row">
           <div>
-            <div className="ship-cover-name">Signature at the door</div>
-            <div className="ship-how">{cost(sign, "signature")}</div>
+            <div className="ship-cover-name">Signature at the door
+              <InfoTip about="the signature">The carrier asks someone at the door to sign before leaving the parcel, so the piece is never left on a porch. What it adds is each carrier's own charge, through Shippo, with it and without it, for this parcel.</InfoTip>
+            </div>
+            <div className="ship-how ship-extra">{cost("signature")}</div>
           </div>
-          <Switch on={sign} label="Ask for a signature at the door" disabled={!!busy} onClick={() => { setSign((v) => !v); changed(); }} />
+          <Switch on={sign} label="Ask for a signature at the door" disabled={busy === "buy"} onClick={() => flip("signature")} />
         </div>
       </div>
 
-      <div className="ship-actions">
-        <button type="button" className="ship-btn ship-btn-pink" onClick={seePrices} disabled={!!busy}>{busy === "prices" ? "Finding prices…" : rates ? "See prices again" : "See prices"}</button>
-      </div>
-      {stale && !rates && <p className="ship-how" role="status">Changed. Tap See prices for fresh ones.</p>}
+      {(!options || busy === "prices") && (
+        <div className="ship-actions">
+          <button type="button" className="ship-btn ship-btn-pink" onClick={seePrices} disabled={!!busy}>{busy === "prices" ? "Finding prices…" : stale || err ? "See prices again" : "See prices"}</button>
+        </div>
+      )}
+      {stale && !options && <p className="ship-how" role="status">New size. Tap See prices again for fresh ones.</p>}
 
-      {rates && rates.length > 0 && (
+      {rates && rates.length > 0 && (<>
+        <p className="ship-label ship-rates-head">Label prices
+          <InfoTip about="the label prices">{`The postage Shippo charges the shop's card for this label, ${insure || sign ? `with ${[insure && "the insurance", sign && "the signature"].filter(Boolean).join(" and ")} included` : "with no extras"}, quoted for this parcel just now. The price you pick is the price you pay. The collector pays nothing for shipping and never sees it.`}</InfoTip>
+        </p>
+        <p className="ship-rates-note">{pricesHold(insure, sign)}</p>
         <div className="ship-rates" role="radiogroup" aria-label="Label prices">
           {rates.map((r) => (
-            <label key={r.id} className={`ship-rate${pick === r.id ? " is-picked" : ""}`}>
-              <input type="radio" name={`ship-rate-${order.id}`} checked={pick === r.id} onChange={() => { setPick(r.id); setSure(false); }} disabled={!!busy} />
+            <label key={r.id} className={`ship-rate${chosen?.id === r.id ? " is-picked" : ""}`}>
+              <input type="radio" name={`ship-rate-${order.id}`} checked={chosen?.id === r.id} onChange={() => { setPick(keyOf(r)); setSure(false); }} disabled={!!busy} />
               <span className="ship-carrier">{r.carrierName}</span>
               <span className="ship-service">{r.service}<span className="ship-days">{daysWords(r.days)}</span></span>
               {r.cheapest && <span className="ship-best">Cheapest</span>}
@@ -239,7 +269,7 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped }) {
             </label>
           ))}
         </div>
-      )}
+      </>)}
       {rates && !rates.length && <p className="ship-warn" role="status">No USPS, UPS or FedEx price came back for this parcel.{said ? ` ${said}` : ""}</p>}
 
       {chosen && !sure && (

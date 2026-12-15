@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { SHIP_FIELDS, shipFields, withUsCountry } from "../lib/shipAddress";
 import { neededFields, orderRef } from "../lib/orderRow";
 import ArtThumb from "./ArtThumb";
+import StatePicker from "./StatePicker";
 
 // The shipping address pop-up of Admin -> Orders (Andy, 2026-11-18: "when click add shipping
 // address a pop up should come up with prefilled info of the shipping information .... customer
@@ -99,10 +100,14 @@ export default function ShipAddressDialog({ order, art, prefill, clientName, bus
                     <span className="ship-label-text">{label}</span>
                     {empty && <span className="ship-dlg-needed">Needed</span>}
                   </span>
-                  <input type={column === "ship_phone" ? "tel" : "text"} value={form[column]} autoComplete="off" spellCheck={false}
-                    aria-required={required || undefined}
-                    onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [column]: v })); setErr(""); }}
-                    onBlur={column === "ship_state" ? () => setForm(withUsCountry) : undefined} />
+                  {column === "ship_state"
+                    ? <StatePicker value={form.ship_state} country={form.ship_country} placeholder="" label={label}
+                        aria-required={required || undefined}
+                        onChange={v => { setForm(f => ({ ...f, ship_state: v })); setErr(""); }}
+                        onBlur={() => setForm(withUsCountry)} />
+                    : <input type={column === "ship_phone" ? "tel" : "text"} value={form[column]} autoComplete="off" spellCheck={false}
+                        aria-required={required || undefined}
+                        onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [column]: v })); setErr(""); }} />}
                 </label>
               );
             })}

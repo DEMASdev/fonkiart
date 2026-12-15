@@ -20,6 +20,10 @@ import { payTries } from "../lib/payTries";
 import { holdBack } from "../lib/backInside";
 import { payRows, isStripe, serverWays } from "../lib/payWays";
 
+// Under the total, on the computer's side and the phone's strip alike: the shop pays to send the piece
+// (Andy, 2026-12-14: "for now we pay shipping ... first free for the client").
+const SHIP_FREE = "Shipping is included, with our compliments.";
+
 // The shipping address fields that take a whole line of the form.
 const SHIP_WIDE = new Set(["ship_name", "ship_address", "ship_phone"]);
 
@@ -346,7 +350,8 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
     <span className="inv-strip-text">
       <span className="invoice-label">Artwork / Item</span>
       <span className="inv-strip-title">{order.item_title}</span>
-      <span className="inv-strip-total"><span className="invoice-label">{totalLabel}</span> <span className="inv-strip-money">{amountText}</span></span>
+      <span className="inv-strip-total"><span className="invoice-label">{totalLabel}</span> <span className="inv-strip-money">{amountText}</span>
+        {!isPickup(order) && <span className="inv-strip-ship">{SHIP_FREE}</span>}</span>
     </span>
   );
   const shipGone = order.status === "shipped" || order.status === "delivered";
@@ -402,6 +407,9 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
             <span className="invoice-label">{totalLabel}</span>
             <span className="invoice-value">${Number(order.amount).toLocaleString()}</span>
           </div>
+          {/* The shop pays to send the piece (Andy, 2026-12-14: "for now we pay shipping ... first free for the client"),
+              so the collector reads it under the total. Not on a pickup or hand delivery: nothing ships. */}
+          {!isPickup(order) && <p className="invoice-ship-free">{SHIP_FREE}</p>}
         </div>
       </aside>
       <div className="inv-side-steps">

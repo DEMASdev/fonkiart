@@ -8,6 +8,13 @@ export const DATA = { items: [], settings: {}, categories: [] };
 
 // Admin -> Orders. sendEmail: what sending an email does (the email itself is not built here). adminAction: the
 // server's answers (the coupons' by default; Orders' shipping costs read as none).
+export async function addressBits() {
+  const usStates = await load("src/lib/usStates.js");
+  return {
+    "./StatePicker": await part("src/admin/StatePicker.jsx", { "../lib/usStates": usStates }),
+    "./PasteToFill": await part("src/admin/PasteToFill.jsx", { "../lib/pasteContact": await load("src/lib/pasteContact.js") }),
+  };
+}
 const COUPONS = async () => ({ coupons: {}, choose: true, percent: 15 });
 export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS } = {}) {
   const db = fakeAdminDb(tables, opts);
@@ -17,7 +24,7 @@ export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPe
     "../lib/supabase": { BREVO_SENDER: { name: "Test Shop", email: "shop@example.com" } },
     "../lib/adminDb": { adminDb: db.adminDb, adminAction },
     // What shipping cost the shop (ShipCost.jsx): the real screen, on the same server answers.
-    "./ShipCost": await part("src/admin/ShipCost.jsx", { "../lib/adminDb": { adminAction }, "../lib/shipCost": shipCost, "../lib/shipLabel": await load("src/lib/shipLabel.js") }),
+    "./ShipCost": await part("src/admin/ShipCost.jsx", { "../lib/adminDb": { adminAction }, "../lib/shipCost": shipCost, "../lib/shipLabel": await load("src/lib/shipLabel.js"), "./InfoTip": nothing }),
     "../lib/shipCost": shipCost,
     "../lib/adminLink": await load("src/lib/adminLink.js"),
     "../utils/helpers": { sendEmail },
@@ -25,6 +32,10 @@ export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPe
     "../lib/invoiceView": { invoiceLink: (origin, token) => `${origin}/?invoice=${token}`, findArtwork: () => null },
     "../lib/invoiceNumber": await load("src/lib/invoiceNumber.js"),
     "../components/CopyButton": nothing, "./ArtThumb": nothing, "./CouponAsk": nothing, "./CartsLeft": nothing, "./ShipAddressDialog": nothing, "./ShipPanel": nothing,
+    // The order's window: the real one, so what opens in it is tested where it shows.
+    "./OrderDialog": await part("src/admin/OrderDialog.jsx", { "./ArtThumb": nothing }),
+    // The State box and Paste to fill: the real ones, on the real state list and the real reading of a paste.
+    ...(await addressBits()),
     "../lib/orderStatus": await load("src/lib/orderStatus.js"),
     "../lib/tracking": await load("src/lib/tracking.js"),
     "../lib/shipAddress": await load("src/lib/shipAddress.js"),

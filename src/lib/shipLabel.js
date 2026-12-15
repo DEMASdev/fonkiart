@@ -105,3 +105,53 @@ export function usCountry(text) {
 export const money = (n) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const wholeMoney = (n) => `$${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 export const daysWords = (d) => (Number.isInteger(d) && d > 0 ? `${d} ${d === 1 ? "day" : "days"}` : "Days vary");
+
+// ── The extras, priced exactly (Andy, 2026-12-14: "let the admin decide that and have the correct info on whats going to
+// be the cost"). The server asks Shippo for the same parcel with and without each extra (api/_lib/shipping.js shipRates,
+// every: true) and answers one price list per combination, keyed by extrasKey. Flipping a switch on the screen only
+// changes which list shows: no new request, and the price shown is the price bought (its rate id is that list's own).
+export const extrasKey = (insurance, signature) => `${insurance ? "i" : ""}${signature ? "s" : ""}`;
+// What the listed prices already hold, said under "Label prices" (Andy's live test, 2026-12-14: nothing said "whether the
+// listed prices already include the extras").
+export function pricesHold(insurance, signature) {
+  if (insurance && signature) return "Each price below includes the insurance and the signature.";
+  if (insurance) return "Each price below includes the insurance; no signature.";
+  if (signature) return "Each price below includes the signature; no insurance.";
+  return "Postage only: no insurance, no signature.";
+}
+// The list for these switches, cheapest first and marked; [] when Shippo gave none.
+export function ratesFor(options, insurance, signature) {
+  const list = [...[].concat(options?.[extrasKey(insurance, signature)] ?? [])];
+  list.sort((a, b) => a.amount - b.amount || (a.days ?? 99) - (b.days ?? 99));
+  return list.map((r, i) => ({ ...r, cheapest: i === 0 }));
+}
+const sameService = (a, b) => a.carrier === b.carrier && a.service === b.service;
+const inCents = (n) => Math.round(Number(n) * 100);
+// What one extra adds, per carrier: the same carrier and service, priced with the extra and without it, the other switch
+// as it is. which: "insurance" | "signature". Answers [{ carrier, carrierName, adds, most }] in USPS, UPS, FedEx order:
+// adds the least it adds across that carrier's services, most the most (a carrier can price it differently for Ground
+// and for 2nd Day). Both null when Shippo gave no price for that carrier both ways ("Not offered by ..."): never a guess.
+export function extraCosts(options, which, { insurance, signature }) {
+  const on = ratesFor(options, which === "insurance" ? true : insurance, which === "signature" ? true : signature);
+  const off = ratesFor(options, which === "insurance" ? false : insurance, which === "signature" ? false : signature);
+  return Object.entries(SHIP_CARRIERS).map(([carrier, carrierName]) => {
+    const diffs = on.filter((r) => r.carrier === carrier)
+      .map((r) => [r, off.find((o) => sameService(o, r))])
+      .filter(([r, o]) => o && r.amount >= o.amount)
+      .map(([r, o]) => (inCents(r.amount) - inCents(o.amount)) / 100);
+    return { carrier, carrierName, adds: diffs.length ? Math.min(...diffs) : null, most: diffs.length ? Math.max(...diffs) : null };
+  });
+}
+// The same as words, always carrier by carrier (Andy's live test, 2026-12-14: "state each extra's cost PER CARRIER"):
+// "USPS +$3.95 · UPS +$7.70 · FedEx +$7.60"; by service where a carrier differs: "UPS +$1.21 to $1.80";
+// a carrier with no figure: "Not offered by FedEx".
+const addsWords = (c) => {
+  const most = c.most ?? c.adds;
+  if (most === 0) return "no charge";
+  return most === c.adds ? `+${money(c.adds)}` : `+${money(c.adds)} to ${money(most)}`;
+};
+export function extraWords(costs) {
+  const priced = costs.filter((c) => c.adds !== null);
+  if (!priced.length) return "Not offered by USPS, UPS or FedEx for this parcel.";
+  return costs.map((c) => (c.adds === null ? `Not offered by ${c.carrierName}` : `${c.carrierName} ${addsWords(c)}`)).join(" · ");
+}

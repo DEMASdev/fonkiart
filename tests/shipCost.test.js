@@ -192,6 +192,20 @@ function shopOrders() {
 }
 const rowOf = (screen, id) => screen.find((n) => n.type === "tr" && n.props["data-order"] === id && /order-row/.test(n.props.className))[0];
 const cellOf = (screen, id) => screen.find((n) => n.type === "td" && n.props["data-label"] === "Shipping", rowOf(screen, id))[0];
+// Since 2026-12-14 the row keeps one quiet figure ("Shipping $24.10"); the costs and From Costa Rica live in the order's
+// Details, in its own window (OrderDialog.jsx). These open it, read a section of it, and close it.
+const tap = (n) => n.props.onClick({ preventDefault() {}, stopPropagation() {} });
+const openDetails = (screen, id) => {
+  tap(screen.find((n) => n.type === "button" && screen.text(n) === "Details", rowOf(screen, id))[0]);
+  const [dialog] = screen.find((n) => n.props.role === "dialog" && n.props["data-order"] === id);
+  assert.ok(dialog, `order ${id}: its window opens`);
+  return dialog;
+};
+// A section reads as the browser shows it: its heading, then its lines.
+const said = (screen, section) => section ? section.children.map((c) => screen.text(c)).filter(Boolean).join(" ") : "";
+const sectionOf = (screen, name) => screen.find((n) => n.type === "section" && n.props["aria-label"] === name, screen.find((n) => n.props.role === "dialog")[0])[0];
+const closeDialog = (screen) => tap(screen.find((n) => n.type === "button" && n.props["aria-label"] === "Close")[0]);
+const costLine = (screen) => screen.find((n) => n.type === "div" && /^o-cost\b/.test(n.props.className || ""), sectionOf(screen, "Shipping"))[0];
 
 test("Admin -> Orders: the band at the top, each shipped order's cost (a label's not editable), from ONE request", async () => {
   const asked = [];
@@ -209,14 +223,29 @@ test("Admin -> Orders: the band at the top, each shipped order's cost (a label's
   assert.deepEqual(figs, ["Orders shipped", "3", "Spent on shipping", "$42.80", "Average per order", "$21.40", "Of their sales", "2.1%"]);
   assert.match(screen.text(band), /1 shipped order has no cost yet\. Add it on the order below\./);
   assert.match(screen.text(band), /Only you see this\./);
-  // Each order: the label's cost and where it came from (no button); the typed one with Edit cost; the missing one
+  // The row: one quiet figure once the cost is known, nothing else about it.
+  assert.equal(screen.text(cellOf(screen, 501)), "Shipping $24.10", "delivered: no next step, only what it cost");
+  assert.match(screen.text(cellOf(screen, 502)), /Shipping \$18\.70$/);
+  for (const id of [503, 504, 505, 506]) assert.doesNotMatch(screen.text(cellOf(screen, id)), /\$/, `order ${id}: no figure in the row`);
+  // Its Details: the label's cost and where it came from (no button); the typed one with Edit cost; the missing one
   // quietly, with Add cost; none on an order not gone out, a pickup or an unpaid one.
-  assert.match(screen.text(cellOf(screen, 501)), /Shipping cost \$24\.10 Label bought here$/);
-  assert.equal(screen.find((n) => n.props.className === "o-cost-src", cellOf(screen, 501))[0].props.title, "USPS · Priority Mail");
-  assert.ok(!screen.find((n) => n.type === "button", cellOf(screen, 501)).some((b) => /cost/i.test(screen.text(b))), "a label's cost has no button");
-  assert.match(screen.text(cellOf(screen, 502)), /Shipping cost \$18\.70 Edit cost$/);
-  assert.match(screen.text(cellOf(screen, 503)), /No shipping cost yet Add cost$/);
-  for (const id of [504, 505, 506]) assert.doesNotMatch(screen.text(cellOf(screen, id)), /cost/i, `order ${id}: no cost line`);
+  openDetails(screen, 501);
+  assert.equal(screen.text(costLine(screen)), "Shipping cost $24.10 Label bought here");
+  assert.equal(screen.find((n) => n.props.className === "o-cost-src", costLine(screen))[0].props.title, "USPS · Priority Mail");
+  assert.ok(!screen.find((n) => n.type === "button", costLine(screen)).some((b) => /cost/i.test(screen.text(b))), "a label's cost has no button");
+  closeDialog(screen);
+  assert.equal(screen.find((n) => n.props.role === "dialog").length, 0, "Close closes it");
+  openDetails(screen, 502);
+  assert.equal(screen.text(costLine(screen)), "Shipping cost $18.70 Edit cost");
+  closeDialog(screen);
+  openDetails(screen, 503);
+  assert.equal(screen.text(costLine(screen)), "No shipping cost yet Add cost");
+  closeDialog(screen);
+  for (const id of [504, 505, 506]) {
+    openDetails(screen, id);
+    assert.equal(costLine(screen), undefined, `order ${id}: no cost line`);
+    closeDialog(screen);
+  }
   screen.close();
 });
 
@@ -238,7 +267,7 @@ test("Admin -> Orders: 'Shipping cost (USD)' on the order's panel: a wrong price
   };
   const { screen } = await ordersTab({ Orders: shopOrders(), Clients: [] }, { adminAction });
   await settle();
-  const press = (id, label) => screen.find((n) => n.type === "button" && screen.text(n) === label, rowOf(screen, id))[0].props.onClick({ preventDefault() {}, stopPropagation() {} });
+  const press = (id, label) => { openDetails(screen, id); screen.press(label); };
   const box = () => screen.find((n) => n.type === "input" && n.props.inputMode === "decimal")[0];
   press(503, "Add cost");
   assert.equal(screen.text(screen.find((n) => n.type === "label" && n.props.className === "o-cost-label")[0]), "Shipping cost (USD)");
@@ -253,16 +282,19 @@ test("Admin -> Orders: 'Shipping cost (USD)' on the order's panel: a wrong price
   await settle();
   assert.deepEqual(sets, [{ orderId: 503, amount: 31.4 }]);
   assert.equal(box(), undefined, "the form closes");
-  assert.match(screen.text(cellOf(screen, 503)), /Shipping cost \$31\.40 Edit cost$/);
+  assert.equal(screen.text(costLine(screen)), "Shipping cost $31.40 Edit cost", "its window stays open, the cost in it");
+  assert.equal(screen.text(cellOf(screen, 503)).match(/Shipping \$[\d.]+$/)?.[0], "Shipping $31.40", "and the row's figure");
   assert.match(screen.text(), /Every shipped order has its cost\./);
   assert.match(screen.text(), /Spent on shipping \$74\.20/);
   // Corrected: it opens with what is kept; then taken off.
+  closeDialog(screen);
   press(502, "Edit cost");
   assert.equal(box().props.value, "18.70");
   screen.press("Remove cost");
   await settle();
   assert.deepEqual(sets.at(-1), { orderId: 502, amount: null });
-  assert.match(screen.text(cellOf(screen, 502)), /No shipping cost yet Add cost$/);
+  assert.equal(screen.text(costLine(screen)), "No shipping cost yet Add cost");
+  assert.doesNotMatch(screen.text(cellOf(screen, 502)), /\$/, "the row's figure goes with it");
   screen.close();
 });
 
@@ -540,15 +572,18 @@ test("Admin -> Orders: each order's From Costa Rica line, one request, and the s
   const { screen } = await ordersTab({ Orders: shopOrders(), Clients: [] }, { adminAction });
   await settle();
   assert.deepEqual(asked.filter(([k]) => k === "ship-cr").map(([, p]) => p), [{ ids: ["501", "502", "503", "504", "506"] }], "one request: every order but the pickup");
-  assert.match(screen.text(cellOf(screen, 501)), /From Costa Rica \$185\.00 FedEx Economy est\. Priority \$217\.90 · before fuel and area surcharge Kept since Dec 10 Box & quote$/);
-  assert.match(screen.text(cellOf(screen, 502)), /From Costa Rica \$96\.40 DHL quote FedEx Economy est\. \$185\.00, before fuel and area surcharge Kept since Dec 11 Edit quote$/);
-  assert.match(screen.text(cellOf(screen, 503)), /From Costa Rica \$185\.00 FedEx Economy est\..* Kept when it ships Box & quote$/);
-  assert.match(screen.text(cellOf(screen, 504)), /From Costa Rica No FedEx estimate for this address Kept when it ships Box & quote$/);
-  assert.match(screen.text(cellOf(screen, 506)), /\$104\.50 FedEx Economy est\./, "a pending order too: what it would cost");
-  assert.doesNotMatch(screen.text(cellOf(screen, 505)), /Costa Rica/, "a pickup: nothing");
+  // Never in the row: in each order's Details, said plainly, the surcharges and the lock-in said there only.
+  for (const id of [501, 502, 503, 504, 505, 506]) assert.doesNotMatch(screen.text(rowOf(screen, id)), /Costa Rica|Economy|estimate|surcharge|Kept|Box & quote/, `order ${id}: the row stays clean`);
+  const cr = (id) => { openDetails(screen, id); const words = said(screen, sectionOf(screen, "From Costa Rica")); closeDialog(screen); return words; };
+  assert.equal(cr(501), "From Costa Rica For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here. $185.00 FedEx Economy estimate Priority $217.90. Both before FedEx's weekly fuel charge and an area charge of up to $45 Locked in since Dec 10 Box & quote");
+  assert.equal(cr(502), "From Costa Rica For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here. $96.40 DHL quote FedEx Economy estimate $185.00, before FedEx's weekly fuel charge and an area charge of up to $45 Locked in since Dec 11 Edit quote");
+  assert.match(cr(503), /^From Costa Rica For comparison only: what this piece would cost to send from Costa Rica\. Not the price of a label here\. \$185\.00 FedEx Economy estimate .* Locks in when it ships; until then it follows FedEx's prices Box & quote$/);
+  assert.equal(cr(504), "From Costa Rica For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here. No FedEx estimate for this address Locks in when it ships; until then it follows FedEx's prices Box & quote");
+  assert.match(cr(506), /\$104\.50 FedEx Economy estimate/, "a pending order too: what it would cost");
+  assert.equal(cr(505), "", "a pickup: nothing");
   // Shipping so far: the same two orders with a US cost ($42.80), from Costa Rica: $185.00 + the $96.40 quote.
   const [band] = screen.find((n) => n.type === "section" && n.props["aria-label"] === "Shipping so far");
-  assert.match(screen.text(band), /The same 2 orders from Costa Rica \$281\.40 FedEx Economy est\., before fuel and area surcharge · 1 of 2 by a real quote · about 6\.6 times their US cost/);
+  assert.match(screen.text(band), /The same 2 orders from Costa Rica \$281\.40 FedEx Economy est\., before FedEx's weekly fuel charge and an area charge of up to \$45 · 1 of 2 by a real quote · about 6\.6 times their US cost/);
   screen.close();
   // Not read: said calmly in the band, and no line shown as if there were none.
   const failing = await ordersTab({ Orders: shopOrders(), Clients: [] }, { adminAction: async (kind) => { if (kind === "ship-cr") throw new Error("Server error"); return kind === "ship-costs" ? { costs: { 501: { amount: 24.1, source: "label" } } } : { coupons: {} }; } });
@@ -576,13 +611,15 @@ test("Admin -> Orders: the From Costa Rica panel: the box choice opens, a quote 
   };
   const { screen } = await ordersTab({ Orders: shopOrders(), Clients: [] }, { adminAction });
   await settle();
-  screen.find((n) => n.type === "button" && screen.text(n) === "Box & quote", rowOf(screen, 503))[0].props.onClick({});
+  openDetails(screen, 503);
+  screen.press("Box & quote");
   const panel = () => screen.find((n) => n.props.className === "cr-panel")[0];
-  assert.ok(panel(), "the panel opens under the order");
+  assert.ok(panel(), "the panel opens in the order's window");
+  assert.equal(screen.find((n) => n.props.className === "cr-panel", sectionOf(screen, "From Costa Rica")).length, 1, "...in its From Costa Rica section");
   assert.match(screen.text(panel()), /From Costa Rica What this piece would cost to send from Costa Rica to the collector\. Only you see this\./);
   assert.match(screen.text(panel()), /Medium 24 × 20 × 5 in, 12 lb the usual box for this piece Change box/);
   assert.match(screen.text(panel()), /International Economy \$185\.00 ?International Priority \$217\.90/);
-  assert.match(screen.text(panel()), /Billed at 8 kg ?: the greater of 5\.4 kg on the scale and 7\.9 kg by its size, rounded up as FedEx does\. From FedEx's 2026 Costa Rica price list ?, in force from Jan 5, 2026 ?\. An estimate, before fuel and area surcharge ?\./);
+  assert.match(screen.text(panel()), /Billed at 8 kg ?: the greater of 5\.4 kg on the scale and 7\.9 kg by its size, rounded up as FedEx does\. From FedEx's 2026 Costa Rica price list ?, in force from Jan 5, 2026 ?\. An estimate, before FedEx's weekly fuel charge and an area charge of up to \$45 ?\./);
   assert.equal(screen.find((n) => n.type === "a", panel())[0].props.href, "https://www.fedex.com/content/dam/fedex/international/rates/fedex-rates-all-es-cr-2026.pdf");
   assert.match(screen.text(panel()), /Until this order goes out, its estimate follows FedEx's current price list\. It is kept with the order when it ships, or as soon as you save here\./);
   // The box choice, open: the five boxes, each with what it comes to.
@@ -606,7 +643,7 @@ test("Admin -> Orders: the From Costa Rica panel: the box choice opens, a quote 
   await settle();
   assert.deepEqual(sets, [{ orderId: 503, box: "mini", quote: { carrier: "dhl", amount: 96.4 } }]);
   assert.equal(panel(), undefined, "the panel closes");
-  assert.match(screen.text(cellOf(screen, 503)), /From Costa Rica \$96\.40 DHL quote FedEx Economy est\. \$104\.50, before fuel and area surcharge Kept since Dec 14 Edit quote$/);
+  assert.equal(said(screen, sectionOf(screen, "From Costa Rica")), "From Costa Rica For comparison only: what this piece would cost to send from Costa Rica. Not the price of a label here. $96.40 DHL quote FedEx Economy estimate $104.50, before FedEx's weekly fuel charge and an area charge of up to $45 Locked in since Dec 14 Edit quote");
   // Opened again: kept, said so; the quote can be taken off.
   screen.press("Edit quote");
   assert.match(screen.text(panel()), /Kept with this order since Dec 14, 2026\. A newer FedEx price list never changes it; only choosing another box prices it again\./);
@@ -614,7 +651,7 @@ test("Admin -> Orders: the From Costa Rica panel: the box choice opens, a quote 
   screen.press("Remove quote");
   await settle();
   assert.deepEqual(sets.at(-1), { orderId: 503, quote: null });
-  assert.match(screen.text(cellOf(screen, 503)), /From Costa Rica \$104\.50 FedEx Economy est\./);
+  assert.match(said(screen, sectionOf(screen, "From Costa Rica")), /From Costa Rica For comparison only: what this piece would cost to send from Costa Rica\. Not the price of a label here\. \$104\.50 FedEx Economy estimate/);
   screen.close();
 });
 
@@ -622,7 +659,10 @@ test("From Costa Rica: hidden from collectors, like the rest: only Admin's files
   const all = [...walk("api"), ...walk("src"), "index.html"];
   const code = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const naming = all.filter((f) => /ship-cr\b|shipCrs?\b|CR_DIR|crFile|crEstimate|crFigure|crSoFar|CrLine|CrPanel|CR_RATES|From Costa Rica|Costa Rica/.test(code(f))).sort();
-  assert.deepEqual(naming, ["api/_lib/erasePerson.js", "api/_lib/shipping.js", "api/admin.js", "src/admin/OrdersTab.jsx", "src/admin/ShipCost.jsx", "src/lib/crShipRates.js", "src/lib/shipCost.js"]);
+  // pasteContact.js: the country's NAME, so a pasted Costa Rica address is read as one (New Order, Admin only); no figure.
+  assert.deepEqual(naming, ["api/_lib/erasePerson.js", "api/_lib/shipping.js", "api/admin.js", "src/admin/OrdersTab.jsx", "src/admin/ShipCost.jsx", "src/lib/crShipRates.js", "src/lib/pasteContact.js", "src/lib/shipCost.js"]);
+  assert.doesNotMatch(code("src/lib/pasteContact.js"), /economy|priority|estimate|fedex|dhl|crShipRates|shipCost/i, "the paste parser holds no price");
+  assert.ok(all.filter((f) => /from "[./\w]*\/pasteContact(\.js)?"/.test(read(f))).every((f) => f.startsWith("src/admin/")), "...and only Admin loads it");
   // Control: the scan sees the buyer's side.
   assert.ok(all.includes("api/catalog-feed.js") && all.includes("api/_lib/emails.js") && all.includes("src/pages/InvoicePage.jsx") && all.includes("src/pages/CartPage.jsx"));
   // A collector's invoice page and their signed-in orders, with a Costa Rica note kept for the order.
