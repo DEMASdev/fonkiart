@@ -28,11 +28,12 @@ test("Pending Tasks: Go -> on the Venmo and Cash App tasks opens Venmo and Cash 
   const { where } = await widget();
   assert.deepEqual(where["Set your Venmo handle in Settings"], ["settings", "venmo"]);
   assert.deepEqual(where["Set your Cash App cashtag in Settings"], ["settings", "cashapp"]);
+  assert.deepEqual(where["Add your PayPal in Settings"], ["settings", "paypal"], "PayPal opens PayPal");
 });
 
 test("control: every Go -> into Settings names a section Settings has; Zelle still opens Zelle", async () => {
   const { c, where } = await widget();
-  const { SETTINGS_SECTIONS } = await part("src/admin/SettingsForm.jsx", { "../constants": c, "./CardStatus": { default: () => null }, "./CollectionCovers": { default: () => null }, "./SeasonsSettings": { default: () => null }, "./PayOnSwitch": { default: () => null }, "./CollectionPins": { default: () => null }, "./LookVotes": { default: () => null }, "./ShipsFrom": { default: () => null }, "./InstagramShop": { default: () => null }, "../lib/shopSettings": { SETTINGS_UNREAD: {} } });
+  const { SETTINGS_SECTIONS } = await part("src/admin/SettingsForm.jsx", { "../constants": c, "./CardStatus": { default: () => null }, "./CollectionCovers": { default: () => null }, "./SeasonsSettings": { default: () => null }, "./PayOnSwitch": { default: () => null }, "./PayPalSettings": { default: () => null }, "./CollectionPins": { default: () => null }, "./LookVotes": { default: () => null }, "./ShipsFrom": { default: () => null }, "./InstagramShop": { default: () => null }, "../lib/shopSettings": { SETTINGS_UNREAD: {} } });
   const sections = SETTINGS_SECTIONS.map(([id]) => id);
   for (const [text, [kind, to]] of Object.entries(where)) if (kind === "settings") assert.ok(sections.includes(to), `${text}: ${to} is a Settings section`);
   assert.deepEqual(where["Confirm Zelle contact is correct"], ["settings", "zelle"]);

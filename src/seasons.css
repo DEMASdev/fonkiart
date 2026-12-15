@@ -47,3 +47,10 @@
 .pay-on { margin:0 0 22px; }
 .pay-on .seasons-master-name { font-size:24px; }
 .pay-on-wait { color:#1c1a18;font-weight:500; }
+
+/* Settings -> PayPal (src/admin/PayPalSettings.jsx): its fee in one line, with Admin's own "?" (adminTight.css .info-q),
+   whose detail opens right under the line. */
+.pay-fee-line { margin:0 0 18px;font-size:16px;line-height:1.55;color:#1c1a18; }
+.pay-fee-line .info-more { margin-top:10px; }
+.pay-fee-src { color:#5b4a5c;font-style:italic; }
+.pay-paypal-save { width:100%; }

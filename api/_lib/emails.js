@@ -492,7 +492,7 @@ export function contactStore({ name, email, message }) {
 // To the shop when a client confirms an invoice (Andy, 2026-11-17: "Invoice confirmed by
 // customer !"). Confirming is NOT paying, and the site never sees money arrive, so the
 // email says so plainly and says what to do once the money is in.
-const PAY_NAMES = { zelle: "Zelle", venmo: "Venmo", cashapp: "Cash App", stripe: "Card" };
+const PAY_NAMES = { zelle: "Zelle", venmo: "Venmo", cashapp: "Cash App", paypal: "PayPal", stripe: "Card" };
 const clientWho = (order) => order.client_name
   ? `${e(order.client_name)}${order.client_email ? ` (${link(`mailto:${order.client_email}`, e(order.client_email))})` : ""}`
   : e(order.client_email || "The customer");
@@ -503,7 +503,7 @@ export function invoiceApproved({ order, invNum }) {
   const amount = `$${money(order.amount)}`;
   const ticked = order.payment_methods ? String(order.payment_methods).split(",").map(m => m.trim()) : [];
   const ways = ticked.map(m => PAY_NAMES[m]).filter(Boolean);
-  // The apps the website can't see (Zelle, Venmo, Cash App): the shop marks those Paid by hand.
+  // The apps the website can't see (Zelle, Venmo, Cash App, PayPal): the shop marks those Paid by hand.
   const byHand = ticked.filter(m => m !== "stripe").map(m => PAY_NAMES[m]).filter(Boolean);
   const card = ticked.includes("stripe");
   return frame("Invoice confirmed by customer",

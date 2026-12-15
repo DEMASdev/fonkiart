@@ -27,7 +27,7 @@ import { joinNewArt } from "./newArtEmail.js";
 import { opCovers } from "./collectionCovers.js";
 import { opPins } from "./collectionPins.js";
 import { opSeasons } from "./seasons.js";
-import { opPayWays, refuseOff } from "./payOn.js";
+import { opPayWays, refuseOff, shopPayPal } from "./payOn.js";
 import { holdQuietly, roomOnly, heldFor } from "./pieceHold.js";
 import { foundLine, roomLine } from "../../src/lib/spokenFor.js";
 import { opLookVote, opLookVoteConfirm } from "./lookVote.js";
@@ -283,7 +283,7 @@ export async function signedInCollector(db, req) {
 }
 
 // What a cart comes to right now. The checkout asks as it opens, and again just before it tells a buyer
-// how much to send with Zelle, Venmo or Cash App, so the amount is the shop's own (a cart keeps a piece
+// how much to send with Zelle, Venmo, Cash App or PayPal, so the amount is the shop's own (a cart keeps a piece
 // as it was when it went in, for weeks), and a piece sold since is said BEFORE any money moves. Nothing
 // is saved or sent. sizes: what their coupon gives, when a code came with it and it still counts.
 // One piece, one collector (pieceHold.js): with holdFor (the collector's email, and the one their saved
@@ -365,17 +365,17 @@ export async function clientOnce(db, d) {
 // counted: its code, and in words what it took off), and the two "order received" emails WAIT
 // (Andy, 2026-11-18: a card order's emails only once it is paid): the rows' notes end with
 // CARD_NOTE until it is paid, by card or another way.
-// Without it (Zelle, Venmo, Cash App) the pieces are priced from the Artworks table all the same, and
+// Without it (Zelle, Venmo, Cash App, PayPal) the pieces are priced from the Artworks table all the same, and
 // those are the amounts the order keeps and both emails say; what the browser sends is only compared.
 // It is NEVER refused then (the buyer may have sent the money already), but for one thing: a way Aliana
-// switched off (body.method: "zelle", "venmo", "cashapp"; api/_lib/payOn.js), refused before anything is
+// switched off (body.method: "zelle", "venmo", "cashapp", "paypal"; api/_lib/payOn.js), refused before anything is
 // saved, held or emailed, so "Off" means off even for a page that still showed it. Anything the shop should know
 // goes in the notes and the shop's email (flags): their screen said another total, a piece was sold
 // already, or the prices couldn't be checked (then the browser's amounts stand, as before).
 // The order's number is its own: FA- and its first row's id (opNextRef's sum). The browser's, or the
 // next one counted here, is only a guess until the rows are in: two people ordering at the same moment
 // used to get the same one.
-// Zelle, Venmo, Cash App: a Private Collectors Room piece is refused (409) unless a signed-in collector
+// Zelle, Venmo, Cash App, PayPal: a Private Collectors Room piece is refused (409) unless a signed-in collector
 // orders it (collector(), from the router); the checkout said so before its steps to send money. Then
 // each original stays HELD for this collector while the shop looks for the money (pieceHold.js "sent").
 // Held by another collector by now (theirs began after this one's hold lapsed): never refused, the money
@@ -494,10 +494,13 @@ async function findInvoice(db, token) {
 // The whole order row (findInvoice selects "*"): the invoice page also reads its tracking
 // (tracking_carrier, tracking_number, tracking_url) for "Track your package". If this is ever
 // narrowed to named columns, keep those three (tests/tracking.test.js checks they come back).
+// settings: the Settings row, with the shop's PayPal (paypalHandle) added from the server's own note (payOn.js), so
+// an invoice with PayPal ticked shows where to send it; none, or a note that can't be read: no PayPal on the page.
 export async function opInvoice(db, body) {
   const order = await findInvoice(db, invoiceToken(body.token));
   const { data: settings } = await db.from("Settings").select("*").eq("id", 1).maybeSingle();
-  return { order, settings: settings || {}, cardReady: cardReady() };
+  const paypalHandle = String(order.payment_methods || "").split(",").includes("paypal") ? await shopPayPal(db) : "";
+  return { order, settings: { ...(settings || {}), paypalHandle }, cardReady: cardReady() };
 }
 
 // Money has arrived: Paid, and everything after it. (Browser copy: src/lib/orderStatus.js.)
@@ -906,7 +909,7 @@ export const STORE_OPS = {
   // clientOnce, handed in like opOrder above).
   "cart-again": (db, req, mail) => opCartAgain(db, req.body || {}, mail, { checkoutDetails, clientOnce, collector: () => signedInCollector(db, req) }),
   "cart-order": (db, req, mail) => opCartOrder(db, req.body || {}, mail),
-  // ...and paying it another way after all (Zelle, Venmo, Cash App): its card page closed, and
+  // ...and paying it another way after all (Zelle, Venmo, Cash App, PayPal): its card page closed, and
   // its "order received" emails then, once (orderReceived, handed in like opOrder above).
   "cart-other": (db, req, mail) => opCartOther(db, req.body || {}, mail, orderReceived, { checkoutDetails, clientOnce }),
   // Is the card form ready to open inside fonkiart.com, and if not, why (stripe.js). Never a key.
@@ -933,7 +936,8 @@ export const STORE_OPS = {
   "pins": (db) => opPins(db),
   // Aliana's seasons switches (seasons.js), for the season falling across the shop.
   "seasons": (db) => opSeasons(db),
-  // Aliana's "Offer at checkout" switches (payOn.js): the shop's own ways switched off, for the checkout's rows.
+  // Aliana's "Offer at checkout" switches (payOn.js): the shop's own ways switched off, and the shop's PayPal, for the
+  // checkout's rows.
   "pay-ways": (db) => opPayWays(db),
   // The Giveaway (lookVote.js): an entry, sent a link to confirm it; and that link, which counts the vote.
   "look-vote": (db, req, mail) => opLookVote(db, req.body || {}, mail, siteUrl()),

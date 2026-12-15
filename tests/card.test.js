@@ -229,10 +229,11 @@ test("Mark paid asks how the money came: the ways the invoice offered (its card 
   assert.deepEqual(offered("zelle,stripe"), ["zelle", "card", "cash", "other"]);
   assert.deepEqual(offered("venmo"), ["venmo", "cash", "other"]);
   assert.deepEqual(offered("cashapp,venmo,zelle"), ["zelle", "venmo", "cashapp", "cash", "other"], "always in the same order");
-  const all = ["zelle", "venmo", "cashapp", "card", "cash", "other"];
-  assert.deepEqual(offered(null), all, "an old invoice saved no ways: all four");
-  assert.deepEqual(offered(""), all, "nothing ticked: all four");
-  assert.deepEqual(markPaidChoices("zelle,venmo,cashapp,stripe").map(([, label]) => label), ["Zelle", "Venmo", "Cash App", "Card", "Cash", "Other"]);
+  assert.deepEqual(offered("paypal,zelle"), ["zelle", "paypal", "cash", "other"], "PayPal, after Cash App's place");
+  const all = ["zelle", "venmo", "cashapp", "paypal", "card", "cash", "other"];
+  assert.deepEqual(offered(null), all, "an old invoice (or a Cart order) saved no ways: every one");
+  assert.deepEqual(offered(""), all, "nothing ticked: every one");
+  assert.deepEqual(markPaidChoices("zelle,venmo,cashapp,paypal,stripe").map(([, label]) => label), ["Zelle", "Venmo", "Cash App", "PayPal", "Card", "Cash", "Other"]);
 });
 
 // Picking Paid in a Status menu (an order's, or "+ Add Order") asks the same question first.

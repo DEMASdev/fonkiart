@@ -13,11 +13,13 @@ const zelle = <svg width="52" height="30" viewBox="0 0 52 30" xmlns="http://www.
 const venmo = <svg width="62" height="30" viewBox="0 0 62 30" xmlns="http://www.w3.org/2000/svg" aria-label="Venmo"><rect width="62" height="30" rx="4" fill="#3D95CE"/><text x="31" y="20" fontFamily="Arial,sans-serif" fontSize="14" fontWeight="bold" fill="#FFFFFF" textAnchor="middle" letterSpacing=".5">Venmo</text></svg>;
 const cashApp = <svg width="86" height="30" viewBox="0 0 86 30" xmlns="http://www.w3.org/2000/svg" aria-label="Cash App"><rect width="86" height="30" rx="4" fill="#00D632"/><text x="43" y="20" fontFamily="Arial,sans-serif" fontSize="14" fontWeight="bold" fill="#FFFFFF" textAnchor="middle" letterSpacing=".3">CASH APP</text></svg>;
 
+const paypal = <svg width="66" height="30" viewBox="0 0 66 30" xmlns="http://www.w3.org/2000/svg" aria-label="PayPal"><rect width="66" height="30" rx="4" fill="#fff" stroke="#e0e0e0" strokeWidth="1"/><text x="33" y="20" fontFamily="Arial,sans-serif" fontSize="15" fontWeight="bold" fontStyle="italic" fill="#003087" textAnchor="end">Pay</text><text x="33" y="20" fontFamily="Arial,sans-serif" fontSize="15" fontWeight="bold" fontStyle="italic" fill="#009CDE" textAnchor="start">Pal</text></svg>;
 // Each way's marks, by its id (src/lib/payWays.js).
 const MARKS = {
   zelle,
   venmo,
   cashapp: cashApp,
+  paypal,
   card: <>{visa}{mastercard}</>, // two cards say "card"; Stripe's form takes the rest too
   klarna,
   bank,

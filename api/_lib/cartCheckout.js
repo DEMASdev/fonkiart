@@ -37,7 +37,7 @@
 // 5. Orders started on Stripe's own page before the card form opened inside fonkiart.com come
 //    back the same way (?cart=FA-...&card=cs_... or &card=cancelled) and are paid exactly as
 //    above, by the card form if paid by card again. No new one is ever made.
-// 6. "cart-other": the buyer pays a saved card order with Zelle, Venmo or Cash App instead. Its
+// 6. "cart-other": the buyer pays a saved card order with Zelle, Venmo, Cash App or PayPal instead. Its
 //    card page is closed first, then, ONCE, the normal "order received" pair goes out for its
 //    rows, exactly as for a Zelle order (Andy's rule, 2026-11-18: a card order's emails only
 //    once it is paid).
@@ -68,14 +68,14 @@ export const CARD_FORM_DOWN = "The secure card form couldn't open right now. Not
 // opCartOther changes these words and sends the pair, once. Orders saved before this rule carry
 // none: their emails went out as they were saved, so nothing is sent for them again.
 export const CARD_NOTE = " · Paying by card";
-// A Map, so only these three count (an object would also answer "toString" or "__proto__").
-const OTHER_WAYS = new Map([["zelle", "Zelle"], ["venmo", "Venmo"], ["cashapp", "Cash App"]]);
+// A Map, so only these four count (an object would also answer "toString" or "__proto__").
+const OTHER_WAYS = new Map([["zelle", "Zelle"], ["venmo", "Venmo"], ["cashapp", "Cash App"], ["paypal", "PayPal"]]);
 // A coupon's words in an order's notes, as storeOps.js opOrder writes them (src/lib/couponSize.js
 // appliedWords): "20% coupon applied", "12.5% coupon applied", "$300 coupon applied", "$1,200 coupon
 // applied". COUPON_RE finds them for the emails, ENDING_RE reads a whole ending (withDetails).
 const COUPON_WORDS = String.raw`(?:\d{1,2}(?:\.\d+)?%|\$(?:0|[1-9]\d{0,2}(?:,\d{3})*)) coupon applied`;
 export const COUPON_RE = new RegExp(String.raw` · (${COUPON_WORDS})\b`);
-export const ENDING_RE = new RegExp(String.raw`^( · ${COUPON_WORDS})?( · Paying by (?:card|Zelle|Venmo|Cash App))?$`);
+export const ENDING_RE = new RegExp(String.raw`^( · ${COUPON_WORDS})?( · Paying by (?:card|Zelle|Venmo|Cash App|PayPal))?$`);
 
 const NOT_PAID = ["pending", "confirmed"]; // as storeOps.js NOT_PAID_STATUSES
 // A bank payment (ACH) on its way, as storeOps.js CLEARING: "Payment processing", not money yet.
@@ -526,7 +526,7 @@ export async function opCartAgain(db, body, mail, helpers = {}) {
   return { ...view, ids, email: rows[0].client_email, session: page.id, clientSecret: page.clientSecret, publishableKey: key };
 }
 
-// "I've Sent the Payment" by Zelle, Venmo or Cash App for a Cart order the checkout saved for a
+// "I've Sent the Payment" by Zelle, Venmo, Cash App or PayPal for a Cart order the checkout saved for a
 // card payment. Nothing is saved again, and the checks are cart-again's: the reference, the
 // rows, the email, the cart's own pieces, every row still Pending. Its card page, if still open,
 // is closed first, so only one way can take the money; a bank payment made there that failed

@@ -51,7 +51,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const blank = { client_email:"", item_title:"", amount:"", status:"pending", notes:"" };
   const [form, setForm] = useState(blank);
   const [manual, setManual] = useState({ first:"", last:"", email:"", phone:"", address:"", city:"", state:"", zip:"", country:US_COUNTRY });
-  const invBlank = { client_email:"", client_name:"", item_title:"", amount:"", notes:"", due_date:"", zelle_contact:"", stripe_link:"", pay_zelle:true, pay_venmo:false, pay_cashapp:false, pay_stripe:false, newFirst:"", newLast:"", newEmail:"", newPhone:"", clientMode:"select" };
+  const invBlank = { client_email:"", client_name:"", item_title:"", amount:"", notes:"", due_date:"", zelle_contact:"", stripe_link:"", pay_zelle:true, pay_venmo:false, pay_cashapp:false, pay_paypal:false, pay_stripe:false, newFirst:"", newLast:"", newEmail:"", newPhone:"", clientMode:"select" };
   const [inv, setInv] = useState(invBlank);
   const iv = (k,v) => setInv(x=>({...x,[k]:v}));
   const [invSending, setInvSending] = useState(false);
@@ -208,7 +208,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       }
       const token = crypto.randomUUID();
       const link = `${window.location.origin}/?invoice=${token}`;
-      const methods = ["zelle","venmo","cashapp","stripe"].filter(m => inv[`pay_${m}`]).join(",");
+      const methods = ["zelle","venmo","cashapp","paypal","stripe"].filter(m => inv[`pay_${m}`]).join(",");
       // The ship-to: the address on file for a client on the list (a new client adds it on the invoice page).
       const shipTo = orderShipTo(inv.clientMode === "new" ? null : clients.find(c=>c.email===inv.client_email));
       const { data: orderData, error: orderErr } = await supabase.from("Orders").insert([{
@@ -1058,6 +1058,14 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                     <input type="checkbox" checked={inv.pay_cashapp} onChange={e=>iv("pay_cashapp",e.target.checked)} />
                     💰 Cash App
                     <span style={{color:"var(--muted)",fontWeight:400}}>(cashtag from Settings)</span>
+                  </label>
+                </div>
+                {/* PayPal */}
+                <div>
+                  <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:500,color:"var(--ink)"}}>
+                    <input type="checkbox" checked={inv.pay_paypal} onChange={e=>iv("pay_paypal",e.target.checked)} />
+                    💙 PayPal
+                    <span style={{color:"var(--muted)",fontWeight:400}}>(email or @name from Settings)</span>
                   </label>
                 </div>
                 {/* Stripe */}

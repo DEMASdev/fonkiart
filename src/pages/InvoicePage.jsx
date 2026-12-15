@@ -259,7 +259,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
     </div>
   );
 
-  const { zelle: payZelle, venmo: payVenmo, cashApp: payCashApp, card: payCard, any: hasAnyPayment } = paymentOptions(order, settings, { cardReady });
+  const { zelle: payZelle, venmo: payVenmo, cashApp: payCashApp, paypal: payPayPal, card: payCard, any: hasAnyPayment } = paymentOptions(order, settings, { cardReady });
   const paid = isPaid(order.status);
   // Paid by bank (ACH), not cleared yet: "Payment processing" in place of the ways to pay.
   const clearing = order.status === PROCESSING;
@@ -288,16 +288,18 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
   const art     = findArtwork(artworks, order.item_title);
   // The pay choices: a row for each way this invoice offers (one alone is chosen already). Under the
   // chosen row: where to send it and what to write in the memo or note, or Stripe's button.
-  const payChoices = payRows({ zelle: !!payZelle, venmo: !!payVenmo, cashApp: !!payCashApp, card: payCard, ways });
+  const payChoices = payRows({ zelle: !!payZelle, venmo: !!payVenmo, cashApp: !!payCashApp, paypal: !!payPayPal, card: payCard, ways });
   const chosenWay = payChoices.length === 1 ? payChoices[0].id : payChoices.some(w => w.id === payWay) ? payWay : null;
   const chooseWay = (id) => {
     tries.leave(); setPaying(false); // the form still opening for another way opens no more
     setPayWay(id); setCalm(""); setRetry(false); setCardMsg("");
     if (isStripe(id) && !shopView) stripeJsReady(); // the form opens sooner when tapped
   };
-  const sendTo = (value, where) => (
+  // how: one line on how to send it, where the app asks (PayPal: "Goods and services").
+  const sendTo = (value, where, how) => (
     <>
       <div className="invoice-pay-value">{value}</div>
+      {how && <p className="pay-row-note">{how}</p>}
       <p className="pay-row-note">Include "{order.item_title}" or <span style={{whiteSpace:"nowrap"}}>"{invNum}"</span> in the {where}.</p>
       <CopyButton text={invNum} size={13} caption="Tap here to copy to your clipboard" />
     </>
@@ -306,6 +308,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
   const payDetail = (id) => id === "zelle" ? sendTo(payZelle, "memo")
     : id === "venmo" ? sendTo(payVenmo, "note")
     : id === "cashapp" ? sendTo(payCashApp, "note")
+    : id === "paypal" ? sendTo(payPayPal, "note", <>Send it as <strong>Goods and services</strong>, for PayPal&apos;s Purchase Protection.</>)
     // The server's own word (a 409): Klarna or a bank payment Stripe won't open for this invoice
     // ("... isn't available for this amount. Please choose another way."), or why it can't be paid
     // by card here. Said calmly under the row, in place of its button: no Try Again, which would
@@ -318,7 +321,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
           {paying ? (id === "card" ? "Opening the secure card form…" : "Opening the secure payment form…") : retry ? "Try Again" : stripeGo[id]}
         </button>
         <p className="pay-row-note">Secure {id === "card" ? "card" : "payment"} form by Stripe, right here on this page. The amount is already filled in.</p>
-        {retry && !paying && (payZelle || payVenmo || payCashApp) && (
+        {retry && !paying && (payZelle || payVenmo || payCashApp || payPayPal) && (
           <button type="button" className="tap pay-other" onClick={() => waysTop.current?.scrollIntoView({ block: "start", behavior: "smooth" })}>Choose Another Way to Pay&nbsp;↑</button>
         )}
       </>
@@ -487,7 +490,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
             <div ref={waysTop} style={{borderTop:"1px solid var(--ok-line)",paddingTop:20}}>
               <p style={{fontSize:"var(--inv-small)",letterSpacing:".12em",textTransform:"uppercase",color:"var(--ok)",marginBottom:14}}>Send Payment To</p>
               {/* The ways to pay as rows, the same as the Cart's checkout (src/components/PayRows.jsx).
-                  Tapped, a row opens right under it: where to send it (Zelle, Venmo, Cash App), or the
+                  Tapped, a row opens right under it: where to send it (Zelle, Venmo, Cash App, PayPal), or the
                   button that opens Stripe's form right here on this page, with the exact amount (Card,
                   Klarna, a bank transfer: only the ways the server can open now, src/lib/payWays.js). */}
               <PayRows rows={payChoices} value={chosenWay} onChoose={chooseWay} detail={payDetail} />

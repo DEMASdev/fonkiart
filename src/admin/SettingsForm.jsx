@@ -4,6 +4,7 @@ import CardStatus from "./CardStatus";
 import CollectionCovers from "./CollectionCovers";
 import SeasonsSettings from "./SeasonsSettings";
 import PayOnSwitch from "./PayOnSwitch";
+import PayPalSettings from "./PayPalSettings";
 import CollectionPins from "./CollectionPins";
 import LookVotes from "./LookVotes";
 import ShipsFrom from "./ShipsFrom";
@@ -14,6 +15,7 @@ export const SETTINGS_SECTIONS = [
   ["zelle",   "💜 Zelle"],
   ["venmo",   "🔵 Venmo"],
   ["cashapp", "💰 Cash App"],
+  ["paypal",  "💙 PayPal"],
   ["coupon",  "🎟 Coupon Discount"],
   ["stripe",  "💳 Stripe"],
   ["ships",   "📦 Ships from"],
@@ -103,6 +105,9 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
           <p style={{color:"var(--muted)",lineHeight:1.7}}>Leave blank to hide Cash App as a payment option on checkout and invoices.</p>
         </div>
       )}
+
+      {/* The shop's PayPal: saved by its own button (Save PayPal), not by Save All Settings. */}
+      {section === "paypal" && <PayPalSettings />}
 
       {section === "coupon" && (
         <div className="settings-box">
@@ -198,7 +203,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
           <button type="button" className="art-undo" onClick={() => setErr("")}>Close</button>
         </div>
       )}
-      {section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && section !== "igshop" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
+      {section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && section !== "igshop" && section !== "paypal" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
       {/* The shop's order saves on its own, the moment she taps: Save All Settings above is for the categories. */}
       {section === "cats" && <CollectionPins data={data} />}
     </div>

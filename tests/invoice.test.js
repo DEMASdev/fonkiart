@@ -45,12 +45,24 @@ test("a blank Zelle box on the invoice falls back to the Zelle address in Settin
 test("only the ways to pay ticked on the invoice show, and only when they have a value", () => {
   const settings = { zelleContact: "shop@example.com", venmoHandle: "@shop", cashAppHandle: "$shop" };
   const o = paymentOptions({ payment_methods: "venmo,stripe" }, settings, { cardReady: true });
-  assert.deepEqual(o, { zelle: null, venmo: "@shop", cashApp: null, card: true, any: true });
+  assert.deepEqual(o, { zelle: null, venmo: "@shop", cashApp: null, paypal: null, card: true, any: true });
   // Nothing usable: the page must say Fonkiart will email how to pay.
   assert.equal(paymentOptions({ payment_methods: "zelle" }, {}).any, false);
   assert.equal(paymentOptions({ payment_methods: "venmo" }, { venmoHandle: "" }).any, false);
   // Old invoices (no payment_methods saved) show every way that has a value.
-  assert.deepEqual(paymentOptions({}, settings), { zelle: "shop@example.com", venmo: "@shop", cashApp: "$shop", card: false, any: true });
+  assert.deepEqual(paymentOptions({}, settings), { zelle: "shop@example.com", venmo: "@shop", cashApp: "$shop", paypal: null, card: false, any: true });
+});
+
+// PayPal (Andy, 2026-12-14): only on an invoice it was ticked on, and only with the shop's PayPal saved. An old
+// invoice, made before PayPal was a choice, never gains it.
+test("PayPal shows on an invoice only when ticked AND the shop's PayPal is saved", () => {
+  const settings = { zelleContact: "shop@example.com", paypalHandle: "@TestShop" };
+  assert.equal(paymentOptions({ payment_methods: "paypal" }, settings).paypal, "@TestShop");
+  assert.equal(paymentOptions({ payment_methods: "paypal" }, settings).any, true);
+  assert.equal(paymentOptions({ payment_methods: "paypal" }, { paypalHandle: "" }).any, false, "ticked, nothing saved: the page says Fonkiart will email how to pay");
+  assert.equal(paymentOptions({ payment_methods: "zelle" }, settings).paypal, null, "not ticked, not shown");
+  assert.equal(paymentOptions({}, settings).paypal, null, "an old invoice never gains PayPal");
+  assert.equal(paymentOptions({ payment_methods: null }, settings).paypal, null);
 });
 
 test("card shows only when ticked AND Stripe is set up; no pasted link is needed or used", () => {

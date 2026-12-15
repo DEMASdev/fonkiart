@@ -10,7 +10,7 @@ import { adminDb } from "./lib/adminDb";
 import { loadData, saveData } from "./utils/helpers";
 import { keep, keepTab, keptJson } from "./lib/keep";
 import { shopSettings } from "./lib/shopSettings";
-import { loadPayOff, knownPayOff, onPayOff } from "./lib/payOff";
+import { loadPayOff, knownPayOff, knownPayPal, onPayOff } from "./lib/payOff";
 import { isSignInLink, landing } from "./lib/landing";
 import { NAV_ITEMS, DEFAULT_CATEGORIES, DEFAULT_STATE } from "./constants";
 import { NEWS_ID } from "./lib/a11y";
@@ -270,13 +270,15 @@ export default function App() {
     }
   }, []);
 
-  // Aliana's "Offer at checkout" switches (src/lib/payOff.js): which of Zelle, Venmo and Cash App are switched off,
-  // asked once a visit; until known, none (as before the switches). A switch she saves in Admin shows at once.
+  // Aliana's "Offer at checkout" switches (src/lib/payOff.js): which of Zelle, Venmo, Cash App and PayPal are switched
+  // off, and the shop's PayPal (kept with them, never a Settings column), asked once a visit; until known, none off
+  // and no PayPal (as before the switches). A switch or a PayPal she saves in Admin shows at once.
   const [payOff, setPayOff] = useState(knownPayOff);
+  const [paypal, setPayPal] = useState(knownPayPal);
   useEffect(() => {
     let on = true;
-    loadPayOff().then((off) => { if (on && off) setPayOff(off); });
-    const stop = onPayOff((off) => { if (on) setPayOff(off); });
+    loadPayOff().then((off) => { if (on && off) { setPayOff(off); setPayPal(knownPayPal()); } });
+    const stop = onPayOff((off, name) => { if (on) { setPayOff(off); setPayPal(name); } });
     return () => { on = false; stop(); };
   }, []);
 
@@ -442,7 +444,7 @@ export default function App() {
   const deleteArtwork = async (id) => { if (!supabase) return; const { error } = await adminDb.from("Artworks").delete().eq("id", id); if (error) throw error; setArtworks(prev => prev.filter(a => a.id !== id)); };
   const patchArtwork  = async (id, patch) => { if (!supabase) return; const { error } = await adminDb.from("Artworks").update(patch).eq("id", id); if (error) throw error; setArtworks(prev => prev.map(a => a.id === id ? { ...a, ...patch } : a)); };
 
-  const settingsNow = useMemo(() => (data ? { ...data.settings, payOff } : null), [data, payOff]);
+  const settingsNow = useMemo(() => (data ? { ...data.settings, payOff, paypalHandle: paypal } : null), [data, payOff, paypal]);
   const mergedData = data ? { ...data, settings: settingsNow, items: artworks.length > 0 ? artworks : (data.items || []) } : null;
   // "Explore the collection" from a checkout whose piece has just found its collector: the Shop at that piece's
   // collection, or the Shop's All when it is not one of the shop's collections.

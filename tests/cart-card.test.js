@@ -1082,7 +1082,7 @@ test("coming back with a NEW email whose client card can't be saved: the buyer g
   assert.equal(mail2.sent.length, 0);
 });
 
-test("paid another way: the same checks as paying again (reference, rows, email, the cart's own pieces, every row Pending), and only Zelle, Venmo or Cash App", async () => {
+test("paid another way: the same checks as paying again (reference, rows, email, the cart's own pieces, every row Pending), and only Zelle, Venmo, Cash App or PayPal", async () => {
   const stripe = fakeStripe();
   const db = shop();
   const first = await cartCard(db, checkout());
@@ -1099,7 +1099,7 @@ test("paid another way: the same checks as paying again (reference, rows, email,
   ]) {
     await assert.rejects(cartOther(db, otherWay(first, "zelle", over), mail), (e) => e.status === 404 && e.message === "We couldn't find that order.", label);
   }
-  for (const method of [undefined, "", "card", "paypal", "Zelle", "toString", "__proto__", ["zelle"]]) {
+  for (const method of [undefined, "", "card", "klarna", "PayPal", "Zelle", "toString", "__proto__", ["zelle"]]) {
     await assert.rejects(cartOther(db, otherWay(first, method), mail), (e) => e.status === 400 && e.message === "Bad payment method", String(method));
   }
   for (const [label, change] of [["cancelled by the shop", "cancelled"], ["confirmed on an invoice", "confirmed"]]) {
@@ -1114,6 +1114,20 @@ test("paid another way: the same checks as paying again (reference, rows, email,
   // Control: the same order, the email in other capitals and spaces, the cart in another order.
   cartRows(db)[0].status = "pending";
   assert.deepEqual(await cartOther(db, otherWay(first, "cashapp", { email: " Jane@X.co ", titles: ["Madame Mango", "Frida the manatee"] }), mail), { ok: true, ref: "FA-2710" });
+  assert.equal(mail.sent.length, 2);
+});
+
+// PayPal (Andy, 2026-12-14: "just enable paypal"): a card order paid with PayPal instead goes exactly as Cash App.
+test("paid another way with PayPal: the pair goes once and every row reads Paying by PayPal", async () => {
+  fakeStripe();
+  const db = shop();
+  const first = await cartCard(db, checkout());
+  const mail = mailbox();
+  assert.deepEqual(await cartOther(db, otherWay(first, "paypal"), mail), { ok: true, ref: "FA-2710" });
+  assert.deepEqual(mail.sent.map(m => m.to), ["jane@x.co", "shop@fonkiart.com"]);
+  assert.ok(cartRows(db).every(r => r.notes.endsWith(" · Paying by PayPal")), cartRows(db).map(r => r.notes).join(" | "));
+  // Control: the same order a second time sends nothing more.
+  assert.deepEqual(await cartOther(db, otherWay(first, "paypal"), mail), { ok: true, ref: "FA-2710" });
   assert.equal(mail.sent.length, 2);
 });
 

@@ -62,6 +62,6 @@ test("Admin's Pending Tasks: the flat rate and shipping abroad are gone (both de
   const icon = () => null;
   const c = await part("src/constants.js", { "lucide-react": { Home: icon, LayoutGrid: icon, Handshake: icon, Mail: icon, Heart: icon, Sparkles: icon, Tag: icon, Archive: icon, Layers: icon, Image: icon } });
   const ids = c.ADMIN_TASKS.map((t) => t.id);
-  assert.deepEqual(ids, ["venmo", "cashapp", "zelle", "stripe", "social", "photos", "about", "ship-tax", "ship-scope"]);
+  assert.deepEqual(ids, ["venmo", "cashapp", "paypal", "zelle", "stripe", "social", "photos", "about", "ship-tax", "ship-scope"]);
   for (const t of c.ADMIN_TASKS) assert.doesNotMatch(`${t.text} ${t.note || ""}`, /flat rate|ship internationally/i, t.text);
 });

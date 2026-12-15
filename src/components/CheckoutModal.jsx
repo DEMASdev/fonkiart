@@ -54,23 +54,26 @@ function savedAmounts(order, items) {
   });
 }
 
-// onSuccess: an order placed to be paid by Zelle, Venmo or Cash App (the Cart page empties the
+// onSuccess: an order placed to be paid by Zelle, Venmo, Cash App or PayPal (the Cart page empties the
 // cart then). onPaid(titles): a card payment is in (the Cart page empties those pieces). Card
 // payments go through the server and Stripe (api/_lib/cartCheckout.js): ONE order per cart,
 // however the buyer retries, and the card form opens inside fonkiart.com or not at all.
 // onExplore(collection): "Explore the collection", once a piece has just found its collector: the checkout closes
 // and the Shop opens at that piece's collection (the Cart page, App.jsx); without it, the checkout only closes.
 export default function CheckoutModal({ items, settings, onClose, onSuccess, onPaid, fullPage, onExplore }) {
-  // Venmo and Cash App: the shop's own name for each in Admin -> Settings, or none, and then that way
-  // is not offered at all (Settings: "Leave blank to hide ..."), as on the invoice page. A name is
+  // Venmo, Cash App and PayPal: the shop's own name for each in Admin -> Settings, or none, and then that
+  // way is not offered at all (Settings: "Leave blank to hide ..."), as on the invoice page. A name is
   // never made up here: it would tell the buyer to send money to whoever owns it (src/lib/payWays.js).
   const venmoHandle   = shopName(settings.venmoHandle);
   const cashAppHandle = shopName(settings.cashAppHandle);
+  const paypalHandle  = shopName(settings.paypalHandle);
+  // A PayPal email may wrap on a phone: after its "@", never in the middle of a word.
+  const atBreak = (s) => { const at = s.indexOf("@"); return at > 0 ? <>{s.slice(0, at + 1)}<wbr />{s.slice(at + 1)}</> : s; };
   const shopWays = cartWays(settings);
   const [picked, setMethod] = useState(null);
-  // The way chosen, only while it is offered: Venmo or Cash App without a name is never the way, so
-  // no step ever says "Send via Venmo" with no one to send it to.
-  const method = (picked === "zelle" && !shopWays.zelle) || (picked === "venmo" && !shopWays.venmo) || (picked === "cashapp" && !shopWays.cashApp) ? null : picked;
+  // The way chosen, only while it is offered: Venmo, Cash App or PayPal without a name is never the way,
+  // so no step ever says "Send via Venmo" with no one to send it to.
+  const method = (picked === "zelle" && !shopWays.zelle) || (picked === "venmo" && !shopWays.venmo) || (picked === "cashapp" && !shopWays.cashApp) || (picked === "paypal" && !shopWays.paypal) ? null : picked;
   const [step, setStep] = useState(1);
   const [done, setDone] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -201,7 +204,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const canNext = method && checked && detailsOk;
   const money = (n) => `$${Number(n).toLocaleString()}`;
   const couponKept = !!saved?.coupon; // the saved order's own coupon: applied, and it stays
-  // Zelle, Venmo, Cash App: what the buyer writes in the payment's memo or note, so Fonkiart can
+  // Zelle, Venmo, Cash App, PayPal: what the buyer writes in the payment's memo or note, so Fonkiart can
   // match it (the order's number shows once they tap "I've Sent the Payment").
   const memo = items.length === 1 ? items[0].title : `${items[0]?.title} + ${items.length - 1} more`;
 
@@ -226,7 +229,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     if (isStripe(method)) { setStep(3); startCard(); return; }
     sendByHand();
   };
-  // Zelle, Venmo, Cash App: step 3 says how much to send, and the money then moves where the shop can't
+  // Zelle, Venmo, Cash App, PayPal: step 3 says how much to send, and the money then moves where the shop can't
   // stop it. So the shop is asked once more: a piece sold since is said here, and a price or a coupon
   // that changed shows as it is now. Out of reach, it goes on as it stands: the server checks the order
   // all the same, and tells Fonkiart (storeOps.js opOrder).
@@ -299,7 +302,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const keepTyped = () => saveCardOrder({ ...savedNow.current, customer });
   // markSold intentionally removed — Andy marks sold manually in Admin after verifying payment received
   const finish = () => { over.current = true; setDone(true); onSuccess?.(); };
-  // Zelle, Venmo, Cash App. A card order this cart already saved is the order: nothing is saved
+  // Zelle, Venmo, Cash App, PayPal. A card order this cart already saved is the order: nothing is saved
   // again. The server closes its card page and only now sends its "order received" emails, once
   // (cart-other: a card order's emails wait until it is paid, api/_lib/cartCheckout.js), with the
   // details as they are on the screen now. If the card payment came through after all, that
@@ -335,6 +338,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const handleConfirmZelle   = confirmPaid;
   const handleConfirmVenmo   = confirmPaid;
   const handleConfirmCashApp = confirmPaid;
+  const handleConfirmPayPal  = confirmPaid;
 
   // The card payment is in (or a bank payment made, still clearing: order.processing): the saved
   // order is done with, the thank-you shows, and the Cart page empties those pieces.
@@ -641,7 +645,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
     </section>
   );
   // How to pay: one row each (src/components/PayRows.jsx), Stripe's only for the ways the server
-  // can open right now, Venmo and Cash App only with the shop's name for each (src/lib/payWays.js).
+  // can open right now, Venmo, Cash App and PayPal only with the shop's name for each (src/lib/payWays.js).
   const rows = payRows({ ...shopWays, ways });
   // A piece has just found its collector (src/lib/spokenFor.js), said by the shop just before the steps to send
   // money, or by the card payment: the line stays as it is, and the ways to pay and Continue give way to one
@@ -672,7 +676,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
       <strong className="checkout-terms-final">{SALES_FINAL}</strong>{" "}{DAMAGED}
     </p>
   );
-  const sendWay = step === 3 && (method === "zelle" || method === "venmo" || method === "cashapp");
+  const sendWay = step === 3 && (method === "zelle" || method === "venmo" || method === "cashapp" || method === "paypal");
   const termsWide = sendWay && termsLine(true);
   const sendVia = (name, to, how) => (
     <div className="pay-detail">
@@ -768,6 +772,11 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
               {method === "cashapp" && sendVia("Cash App",
                 <div className="zelle-contact">{cashAppHandle}</div>,
                 <>1. Open Cash App → Search <strong>{cashAppHandle}</strong><br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong><br />3. Note: write <strong>{memo}</strong> in the Cash App note<br />4. Confirm below — we ship once payment clears ✓</>)}
+              {/* PayPal (Andy, 2026-12-14): "Goods and services", so the collector's purchase is protected by PayPal and
+                  the collector pays no fee for it (the shop does: Admin -> Settings -> PayPal says how much). */}
+              {method === "paypal" && sendVia("PayPal",
+                <div className="zelle-contact">{atBreak(paypalHandle)}</div>,
+                <>1. Open PayPal → Send to <strong>{paypalHandle}</strong><br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong><br />3. Choose <strong>Goods and services</strong>, for PayPal&apos;s Purchase Protection<br />4. Note: write <strong>{memo}</strong> in the PayPal note<br />5. Confirm below — we ship once payment clears ✓</>)}
               {isStripe(method) && <h2 className="checkout-q">{stripeQ}</h2>}
               {!sendWay && termsLine(false)}
               {isStripe(method) && pay && (
@@ -776,6 +785,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
               {method==="zelle"   && <button className="confirm-btn" onClick={handleConfirmZelle}   disabled={saving}>{saving?"Saving…":"✓ I've Sent the Payment"}</button>}
               {method==="venmo"   && <button className="confirm-btn" onClick={handleConfirmVenmo}   disabled={saving}>{saving?"Saving…":"✓ I've Sent the Payment"}</button>}
               {method==="cashapp" && <button className="confirm-btn" onClick={handleConfirmCashApp} disabled={saving}>{saving?"Saving…":"✓ I've Sent the Payment"}</button>}
+              {method==="paypal"  && <button className="confirm-btn" onClick={handleConfirmPayPal}  disabled={saving}>{saving?"Saving…":"✓ I've Sent the Payment"}</button>}
               {isStripe(method) && calm && <p className="pay-calm" role="status">{calm}</p>}
               {/* Stripe's ways: Continue already opened the form. Here only while it opens, or once it couldn't. */}
               {isStripe(method) && !pay && (saving

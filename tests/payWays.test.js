@@ -85,7 +85,7 @@ test("each mark beside a way is the footer's own badge: its colours and its word
   const marks = read("src/components/PayMarks.jsx");
   const footer = read("src/components/Footer.jsx");
   const svgs = [...marks.matchAll(/const (\w+) = (<svg[\s\S]*?<\/svg>);/g)];
-  assert.deepEqual(svgs.map(m => m[1]), ["visa", "mastercard", "klarna", "bank", "zelle", "venmo", "cashApp"]);
+  assert.deepEqual(svgs.map(m => m[1]), ["visa", "mastercard", "klarna", "bank", "zelle", "venmo", "cashApp", "paypal"]);
   // A badge, as the eye knows it: the name it says, every colour in it, and its words in order.
   const look = (svg) => ({
     name: svg.match(/aria-label="([^"]+)"/)?.[1],
@@ -98,7 +98,7 @@ test("each mark beside a way is the footer's own badge: its colours and its word
     assert.deepEqual(footers.find(f => f.name === mine.name), mine, `${name}: the footer's own colours and words`);
   }
   assert.notDeepEqual(look(svgs[0][2].replace("#1A1F71", "#1A1F72")), footers.find(f => f.name === "Visa"), "control: a changed colour is not the footer's");
-  assert.match(marks, /const MARKS = \{\s*zelle,\s*venmo,\s*cashapp: cashApp,\s*card: <>\{visa\}\{mastercard\}<\/>,[^\n]*\n\s*klarna,\s*bank,\s*\};/, "each way's marks, by its row's id");
+  assert.match(marks, /const MARKS = \{\s*zelle,\s*venmo,\s*cashapp: cashApp,\s*paypal,\s*card: <>\{visa\}\{mastercard\}<\/>,[^\n]*\n\s*klarna,\s*bank,\s*\};/, "each way's marks, by its row's id");
 });
 
 test("the server is asked which ways it opens, and told the way chosen: the Cart's checkout (cart-card, cart-again) and the invoice page (card-checkout)", () => {
@@ -122,12 +122,13 @@ test("NO MADE-UP NAME: the Cart's checkout offers Venmo and Cash App only with t
   assert.equal(typeof cartWays, "function", "cartWays");
   assert.equal(typeof shopName, "function", "shopName");
   for (const none of ["", "   ", undefined, null, 0, {}]) {
-    assert.deepEqual(cartWays({ zelleContact: none, venmoHandle: none, cashAppHandle: none }), { zelle: false, venmo: false, cashApp: false }, String(JSON.stringify(none)));
+    assert.deepEqual(cartWays({ zelleContact: none, venmoHandle: none, cashAppHandle: none, paypalHandle: none }), { zelle: false, venmo: false, cashApp: false, paypal: false }, String(JSON.stringify(none)));
     assert.equal(shopName(none), "", String(JSON.stringify(none)));
   }
-  for (const settings of [undefined, null, {}]) assert.deepEqual(cartWays(settings), { zelle: false, venmo: false, cashApp: false }, String(JSON.stringify(settings)));
-  assert.deepEqual(cartWays({ zelleContact: "z@example.com", venmoHandle: "", cashAppHandle: "$Shop-Cash-Test" }), { zelle: true, venmo: false, cashApp: true }, "as the live shop is: Cash App only");
-  assert.deepEqual(cartWays({ zelleContact: "z@example.com", venmoHandle: " @Shop-Venmo-Test ", cashAppHandle: "" }), { zelle: true, venmo: true, cashApp: false });
+  for (const settings of [undefined, null, {}]) assert.deepEqual(cartWays(settings), { zelle: false, venmo: false, cashApp: false, paypal: false }, String(JSON.stringify(settings)));
+  assert.deepEqual(cartWays({ zelleContact: "z@example.com", venmoHandle: "", cashAppHandle: "$Shop-Cash-Test" }), { zelle: true, venmo: false, cashApp: true, paypal: false }, "as the live shop is: Cash App only");
+  assert.deepEqual(cartWays({ zelleContact: "z@example.com", venmoHandle: " @Shop-Venmo-Test ", cashAppHandle: "" }), { zelle: true, venmo: true, cashApp: false, paypal: false });
+  assert.deepEqual(cartWays({ paypalHandle: "@Shop-PayPal-Test" }), { zelle: false, venmo: false, cashApp: false, paypal: true }, "PayPal: only with the shop's own PayPal");
   assert.equal(shopName("  @Shop-Venmo-Test "), "@Shop-Venmo-Test", "trimmed, nothing added");
   assert.deepEqual(ids(payRows({ ...cartWays({ zelleContact: "z@example.com", venmoHandle: "", cashAppHandle: "" }), ways: ALL })), ["zelle", "card", "klarna", "bank"]);
   assert.deepEqual(ids(payRows({ ...cartWays({ zelleContact: "z@example.com", venmoHandle: "@V", cashAppHandle: "$C" }), ways: ALL })), ["zelle", "venmo", "cashapp", "card", "klarna", "bank"], "control: with both names, both rows");
@@ -138,7 +139,7 @@ test("NO MADE-UP NAME: nowhere in src/ or api/ is a Venmo or Cash App name writt
     .filter(f => /\.(js|jsx)$/.test(f)).map(f => `${dir}/${f}`));
   assert.ok(files.includes("src/components/CheckoutModal.jsx") && files.includes("src/admin/SettingsForm.jsx") && files.includes("api/_lib/cartCheckout.js") && files.length > 50, `control: the scan reads the shop (${files.length} files)`);
   const MADE_UP = /["'`][@$]fonkiart["'`]/;                                          // a name written in, as a whole
-  const STAND_IN = /(venmoHandle|cashAppHandle)\s*(\|\||\?\?)\s*(["'`])(?!\3)/;       // the shop's name, or some other
+  const STAND_IN = /(venmoHandle|cashAppHandle|paypalHandle)\s*(\|\||\?\?)\s*(["'`])(?!\3)/;       // the shop's name, or some other
   for (const f of files) {
     const text = read(f);
     assert.doesNotMatch(text, MADE_UP, `${f}: a payment name written in`);
@@ -146,6 +147,7 @@ test("NO MADE-UP NAME: nowhere in src/ or api/ is a Venmo or Cash App name writt
   }
   assert.match('const venmoHandle   = settings.venmoHandle   || "@fonkiart";', STAND_IN, "control: the scan sees a stand-in");
   assert.match('settings.cashAppHandle ?? `$fonkiart`', STAND_IN, "control: and with ??");
+  assert.match('settings.paypalHandle || "@fonkiart"', STAND_IN, "control: and for PayPal");
   assert.match('placeholder="$fonkiart"', MADE_UP, "control: the scan sees a name written in");
   assert.doesNotMatch('value={s.venmoHandle||""}', STAND_IN, "control: an empty box for an empty name is not a stand-in");
   assert.doesNotMatch('placeholder="https://tiktok.com/@fonkiart"', MADE_UP, "control: a social link is not a payment name");
@@ -170,14 +172,17 @@ test("THE FOOTER: Accepted Payments shows Venmo and Cash App exactly when the Ca
     [{ zelleContact: "", venmoHandle: "@V", cashAppHandle: "$C" }, ["Venmo", "Cash App"], "Zelle box EMPTY: no Zelle badge, the rest as before"],
     [{ zelleContact: "  ", venmoHandle: "", cashAppHandle: "" }, [], "Zelle box blank: nothing of the shop's own"],
     [{ ...Z, venmoHandle: "@V", cashAppHandle: "$C" }, ["Zelle", "Venmo", "Cash App"], "control: with all three, all three badges"],
+    [{ ...Z, venmoHandle: "@V", cashAppHandle: "$C", paypalHandle: "@P" }, ["Zelle", "Venmo", "Cash App", "PayPal"], "the shop's PayPal saved: its badge too"],
+    [{ ...Z, paypalHandle: "@P", payOff: ["paypal"] }, ["Zelle"], "PayPal saved but switched off: no badge"],
     [undefined, [], "still loading: neither"],
     [null, [], "still loading: neither"],
   ];
   for (const [settings, own, why] of SETTINGS) {
     const shown = badges(settings);
     assert.deepEqual(shown, [...ALWAYS, ...own], why);
-    const checkout = payRows({ ...payWays.cartWays(settings), card: false }).map((r) => r.label).filter((l) => l === "Zelle" || l === "Venmo" || l === "Cash App");
-    assert.deepEqual(shown.filter((l) => l === "Zelle" || l === "Venmo" || l === "Cash App"), checkout, `${why}: the same as the checkout's rows`);
+    const shops = (l) => l === "Zelle" || l === "Venmo" || l === "Cash App" || l === "PayPal";
+    const checkout = payRows({ ...payWays.cartWays(settings), card: false }).map((r) => r.label).filter(shops);
+    assert.deepEqual(shown.filter(shops), checkout, `${why}: the same as the checkout's rows`);
   }
 });
 

@@ -71,7 +71,7 @@ test("the Discover badge: DISCOVER reads whole, the orange dot covers no letter,
 
 test("every payment badge is the same size: a 48 x 30 box", () => {
   const boxes = [...footer.matchAll(/<svg [^\n]*?aria-label="([^"]+)"/g)].map(m => [m[1], attr(m[0], "viewBox")]);
-  assert.equal(boxes.length, 10, "ten badges");
+  assert.equal(boxes.length, 11, "eleven badges");
   for (const [name, box] of boxes) assert.equal(box, "0 0 48 30", `${name}: ${box}`);
 });
 

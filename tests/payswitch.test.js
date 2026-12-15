@@ -4,6 +4,8 @@
 // nothing saved is ON, so what showed before the switches keeps showing until she turns it off; and the server
 // refuses an order for a way that is off. Also: the marks beside the ways to pay read at 14px or more (2026-12-10).
 // Every test here fails on the shop before (0bb2428): no switch, no note, no refusal, marks at 5 to 10px.
+// PayPal joined them (Andy, 2026-12-14: "just enable paypal"): its own switch, and the shop's PayPal kept in the same
+// note; with none saved PayPal shows nowhere.
 // FAKE data only: every name, email and handle here is made up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -14,8 +16,8 @@ const NOTE = "pay-ways.json";
 const ways = () => load("src/lib/payWays.js");
 const server = () => load("api/_lib/payOn.js");
 const db = (note) => fakeDb({}, note === undefined ? {} : { [NOTE]: typeof note === "string" ? note : JSON.stringify(note) });
-const FILLED = { zelleContact: "shop-zelle@example.test", venmoHandle: "@test-shop", cashAppHandle: "$TestShop" };
-const ALL_ON = { zelle: true, venmo: true, cashApp: true };
+const FILLED = { zelleContact: "shop-zelle@example.test", venmoHandle: "@test-shop", cashAppHandle: "$TestShop", paypalHandle: "@TestShopPayPal" };
+const ALL_ON = { zelle: true, venmo: true, cashApp: true, paypal: true };
 
 // ── what the checkout offers ─────────────────────────────────────────
 
@@ -24,48 +26,55 @@ test("a switch with nothing saved is ON: each way filled in shows, exactly as be
   for (const payOff of [undefined, null, [], "zelle", { zelle: true }]) {
     assert.deepEqual(cartWays({ ...FILLED, payOff }), ALL_ON, JSON.stringify(payOff ?? null));
   }
-  assert.deepEqual(payRows({ ...cartWays(FILLED), ways: ["card"] }).map((r) => r.id), ["zelle", "venmo", "cashapp", "card"]);
+  assert.deepEqual(payRows({ ...cartWays(FILLED), ways: ["card"] }).map((r) => r.id), ["zelle", "venmo", "cashapp", "paypal", "card"]);
 });
 
 test("OFF hides a way even when it is filled in; the others stay", async () => {
   const { cartWays, payRows } = await ways();
-  assert.deepEqual(cartWays({ ...FILLED, payOff: ["zelle"] }), { zelle: false, venmo: true, cashApp: true });
-  assert.deepEqual(cartWays({ ...FILLED, payOff: ["venmo", "cashapp"] }), { zelle: true, venmo: false, cashApp: false });
-  assert.deepEqual(cartWays({ ...FILLED, payOff: ["zelle", "venmo", "cashapp"] }), { zelle: false, venmo: false, cashApp: false });
-  assert.deepEqual(cartWays({ ...FILLED, payOff: ["card", "nothing"] }), ALL_ON, "a name that is not one of the three changes nothing");
-  assert.deepEqual(payRows({ ...cartWays({ ...FILLED, payOff: ["zelle"] }), ways: ["card"] }).map((r) => r.id), ["venmo", "cashapp", "card"]);
+  assert.deepEqual(cartWays({ ...FILLED, payOff: ["zelle"] }), { zelle: false, venmo: true, cashApp: true, paypal: true });
+  assert.deepEqual(cartWays({ ...FILLED, payOff: ["venmo", "cashapp"] }), { zelle: true, venmo: false, cashApp: false, paypal: true });
+  assert.deepEqual(cartWays({ ...FILLED, payOff: ["paypal"] }), { zelle: true, venmo: true, cashApp: true, paypal: false });
+  assert.deepEqual(cartWays({ ...FILLED, payOff: ["zelle", "venmo", "cashapp", "paypal"] }), { zelle: false, venmo: false, cashApp: false, paypal: false });
+  assert.deepEqual(cartWays({ ...FILLED, payOff: ["card", "nothing"] }), ALL_ON, "a name that is not one of the four changes nothing");
+  assert.deepEqual(payRows({ ...cartWays({ ...FILLED, payOff: ["zelle"] }), ways: ["card"] }).map((r) => r.id), ["venmo", "cashapp", "paypal", "card"]);
 });
 
 test("ON with its box empty stays hidden: no way is ever offered without the shop's own details", async () => {
   const { cartWays } = await ways();
   for (const empty of ["", "   ", undefined, null]) {
-    assert.deepEqual(cartWays({ zelleContact: empty, venmoHandle: empty, cashAppHandle: empty, payOff: [] }), { zelle: false, venmo: false, cashApp: false }, JSON.stringify(empty ?? null));
+    assert.deepEqual(cartWays({ zelleContact: empty, venmoHandle: empty, cashAppHandle: empty, paypalHandle: empty, payOff: [] }), { zelle: false, venmo: false, cashApp: false, paypal: false }, JSON.stringify(empty ?? null));
   }
-  assert.deepEqual(cartWays({ ...FILLED, venmoHandle: "", payOff: [] }), { zelle: true, venmo: false, cashApp: true });
+  assert.deepEqual(cartWays({ ...FILLED, venmoHandle: "", payOff: [] }), { zelle: true, venmo: false, cashApp: true, paypal: true });
+  assert.deepEqual(cartWays({ ...FILLED, paypalHandle: "", payOff: [] }), { zelle: true, venmo: true, cashApp: true, paypal: false }, "no PayPal saved: no PayPal");
 });
 
 test("the shop reads the switches once a visit; a read that fails offers what it did before, and Admin's save shows in this tab at once", async () => {
-  const { loadPayOff, keepPayOff, onPayOff, knownPayOff } = await import(`../src/lib/payOff.js?fresh=${Date.now()}`);
+  const { loadPayOff, keepPayOff, keepPayPal, onPayOff, knownPayOff, knownPayPal } = await import(`../src/lib/payOff.js?fresh=${Date.now()}`);
   const asked = [];
   const down = (url) => { asked.push(url); return Promise.resolve({ ok: false, status: 503 }); };
   assert.equal(await quiet(() => loadPayOff(down)), null, "not known: none off");
   assert.equal(knownPayOff(), null);
-  const up = (url) => { asked.push(url); return Promise.resolve({ ok: true, json: async () => ({ off: ["venmo", "x"] }) }); };
+  assert.equal(knownPayPal(), "", "not known: no PayPal");
+  const up = (url) => { asked.push(url); return Promise.resolve({ ok: true, json: async () => ({ off: ["venmo", "x"], paypal: "paypal.me/TestShop" }) }); };
   assert.deepEqual(await loadPayOff(up), ["venmo"]);
+  assert.equal(knownPayPal(), "@TestShop", "the shop's PayPal comes with it, cleaned");
   assert.deepEqual(await loadPayOff(up), ["venmo"], "asked once, then kept");
   assert.deepEqual(asked, ["/api/store?op=pay-ways", "/api/store?op=pay-ways"], "the failed read is asked again, the good one is not");
   const heard = [];
-  const stop = onPayOff((off) => heard.push(off));
+  const stop = onPayOff((off, paypal) => heard.push([off, paypal]));
   keepPayOff(["zelle"]);
+  keepPayPal("shop-paypal@example.test");
+  keepPayPal("not a paypal name!");
   stop();
   keepPayOff([]);
-  assert.deepEqual([heard, knownPayOff()], [[["zelle"]], []]);
+  assert.deepEqual([heard, knownPayOff()], [[[["zelle"], "@TestShop"], [["zelle"], "shop-paypal@example.test"], [["zelle"], ""]], []]);
 });
 
 test("App hands the switches to the shop with its settings, and Settings never saves them into its row", async () => {
   const app = read("src/App.jsx");
-  assert.match(app, /loadPayOff\(\)\.then\(\(off\) => \{ if \(on && off\) setPayOff\(off\); \}\)/);
-  assert.match(app, /useMemo\(\(\) => \(data \? \{ \.\.\.data\.settings, payOff \} : null\), \[data, payOff\]\)/, "one settings object until either changes");
+  assert.match(app, /loadPayOff\(\)\.then\(\(off\) => \{ if \(on && off\) \{ setPayOff\(off\); setPayPal\(knownPayPal\(\)\); \} \}\)/);
+  assert.match(app, /onPayOff\(\(off, name\) => \{ if \(on\) \{ setPayOff\(off\); setPayPal\(name\); \} \}\)/, "Admin's save shows in this tab at once");
+  assert.match(app, /useMemo\(\(\) => \(data \? \{ \.\.\.data\.settings, payOff, paypalHandle: paypal \} : null\), \[data, payOff, paypal\]\)/, "one settings object until any changes");
   assert.match(app, /const mergedData = data \? \{ \.\.\.data, settings: settingsNow,/);
   const { shopSettings } = await load("src/lib/shopSettings.js");
   const saved = [];
@@ -74,8 +83,9 @@ test("App hands the switches to the shop with its settings, and Settings never s
   const admin = { from: () => ({ upsert: async (r) => { saved.push(r); return { error: null }; } }) };
   const shop = shopSettings({ db: reader, admin });
   const { settings } = await shop.load();
-  await shop.save({ ...settings, payOff: ["zelle"] }, ["Prints"]);
+  await shop.save({ ...settings, payOff: ["zelle"], paypalHandle: "@TestShopPayPal" }, ["Prints"]);
   assert.equal("payOff" in saved[0], false, "never a column of the row");
+  assert.equal("paypalHandle" in saved[0], false, "nor the shop's PayPal: it has no column");
   assert.equal(saved[0].zelleContact, FILLED.zelleContact, "control: the rest is saved");
 });
 
@@ -83,19 +93,23 @@ test("App hands the switches to the shop with its settings, and Settings never s
 
 test("server: nothing saved is all on; a note is read cleaned; the shop and Admin read the same", async () => {
   const { opPayWays, adminPayWays } = await server();
-  assert.deepEqual(await opPayWays(db()), { off: [] });
-  assert.deepEqual(await opPayWays(db({ off: ["cashapp", "card", "x"], secret: 1 })), { off: ["cashapp"] });
-  assert.deepEqual(await adminPayWays(db({ off: ["venmo"] })), { off: ["venmo"] });
-  assert.deepEqual((await ways()).OWN_WAYS, ["zelle", "venmo", "cashapp"]);
+  assert.deepEqual(await opPayWays(db()), { off: [], paypal: "" });
+  assert.deepEqual(await opPayWays(db({ off: ["cashapp", "card", "x"], secret: 1 })), { off: ["cashapp"], paypal: "" });
+  assert.deepEqual(await opPayWays(db({ off: [], paypal: "https://paypal.me/TestShop/" })), { off: [], paypal: "@TestShop" });
+  assert.deepEqual(await opPayWays(db({ off: [], paypal: "<script>" })), { off: [], paypal: "" }, "a note that isn't a PayPal shows none");
+  assert.deepEqual(await adminPayWays(db({ off: ["venmo"], paypal: "shop-paypal@example.test" })), { off: ["venmo"], paypal: "shop-paypal@example.test" });
+  assert.deepEqual((await ways()).OWN_WAYS, ["zelle", "venmo", "cashapp", "paypal"]);
 });
 
 test("server: one switch saved at a time; a wrong ask is refused and writes nothing; one that can't be read is not written over", async () => {
   const { adminPayWaysSet } = await server();
   const d = db();
-  assert.deepEqual(await adminPayWaysSet(d, { way: "venmo", on: false }), { off: ["venmo"] });
-  assert.deepEqual(JSON.parse(d.files[NOTE]), { off: ["venmo"] });
-  assert.deepEqual(await adminPayWaysSet(d, { way: "zelle", on: false }), { off: ["zelle", "venmo"] });
-  assert.deepEqual(await adminPayWaysSet(d, { way: "venmo", on: true }), { off: ["zelle"] });
+  assert.deepEqual(await adminPayWaysSet(d, { way: "venmo", on: false }), { off: ["venmo"], paypal: "" });
+  assert.deepEqual(JSON.parse(d.files[NOTE]), { off: ["venmo"], paypal: "" });
+  assert.deepEqual(await adminPayWaysSet(d, { way: "zelle", on: false }), { off: ["zelle", "venmo"], paypal: "" });
+  assert.deepEqual(await adminPayWaysSet(d, { way: "venmo", on: true }), { off: ["zelle"], paypal: "" });
+  const p = db({ off: [], paypal: "@TestShop" });
+  assert.deepEqual(await adminPayWaysSet(p, { way: "paypal", on: false }), { off: ["paypal"], paypal: "@TestShop" }, "a switch keeps the shop's PayPal");
   const e = db();
   await assert.rejects(adminPayWaysSet(e, { way: "zelle" }), /On or off/);
   await assert.rejects(adminPayWaysSet(e, { way: "zelle", on: "no" }), /On or off/);
@@ -118,13 +132,14 @@ test("server: an order for a way that is OFF is refused (409) before anything is
   const { opOrder } = await load("api/_lib/storeOps.js");
   const { opCartOther } = await load("api/_lib/cartCheckout.js");
   const { wayOffLine } = await server();
-  for (const method of ["zelle", "venmo", "cashapp"]) {
+  for (const method of ["zelle", "venmo", "cashapp", "paypal"]) {
     const d = db({ off: [method] });
     const { touched, mail } = watched();
     await assert.rejects(opOrder(d, { ...ORDER, method }, mail), (e) => e.status === 409 && e.message === wayOffLine(method), `order: ${method}`);
     await assert.rejects(opCartOther(d, { ref: "FA-1001", email: "buyer@example.test", method }, mail, async () => {}), (e) => e.status === 409 && e.message === wayOffLine(method), `cart-other: ${method}`);
     assert.deepEqual([d.log.filter((l) => !/^select/.test(l)), d.writes(), touched], [[], [], []], `${method}: nothing saved, held or sent`);
   }
+  assert.match(wayOffLine("paypal"), /^PayPal isn't offered just now, so this order wasn't placed\./);
   assert.match(wayOffLine("cashapp"), /^Cash App isn't offered just now, so this order wasn't placed\. Please go back and choose another way to pay\./);
   assert.doesNotMatch(wayOffLine("zelle"), /undefined|null/);
 });
@@ -147,11 +162,11 @@ test("server: the check refuses nothing else: a way that is on, a card, a page f
 test("doors: the shop reads by GET /api/store?op=pay-ways (no sign-in); Admin's two kinds sit behind its sign-in; no new function", async () => {
   const { STORE_OPS, GET_OPS } = await load("api/_lib/storeOps.js");
   assert.equal(GET_OPS.has("pay-ways"), true);
-  assert.deepEqual(await STORE_OPS["pay-ways"](db({ off: ["zelle"] }), { body: {} }), { off: ["zelle"] });
+  assert.deepEqual(await STORE_OPS["pay-ways"](db({ off: ["zelle"] }), { body: {} }), { off: ["zelle"], paypal: "" });
   const admin = read("api/admin.js");
   const gate = admin.indexOf('return res.status(401).json({ error: { message: "Admin login required" } });');
   assert.ok(gate > 0, "control: the sign-in gate is found");
-  for (const kind of ["pay-ways", "pay-ways-set"]) assert.ok(admin.indexOf(`body.kind === "${kind}"`) > gate, `${kind}: after the sign-in gate`);
+  for (const kind of ["pay-ways", "pay-ways-set", "pay-paypal-set"]) assert.ok(admin.indexOf(`body.kind === "${kind}"`) > gate, `${kind}: after the sign-in gate`);
   const { NOTES } = await load("api/_lib/erasePerson.js");
   assert.match(NOTES[NOTE], /^holds nobody/);
   assert.equal(read("api/_lib/payOn.js").includes("from(\"Settings\")"), false, "no database change: a note, as the seasons are");
@@ -220,7 +235,7 @@ test("Admin: On with the box empty says what is missing; a switch that can't be 
 test("the marks beside the ways to pay: every word at 14px or more, each drawn one unit to one pixel, so 14 is what the eye reads", () => {
   const marks = read("src/components/PayMarks.jsx");
   const svgs = [...marks.matchAll(/const (\w+) = (<svg[\s\S]*?<\/svg>);/g)];
-  assert.equal(svgs.length, 7, "control: the marks are read");
+  assert.equal(svgs.length, 8, "control: the marks are read");
   const sizes = svgs.flatMap(([, , svg]) => [...svg.matchAll(/<text[^>]*fontSize="([\d.]+)"/g)].map((m) => Number(m[1])));
   assert.ok(sizes.length >= 6, `control: the words are read (${sizes.length})`);
   assert.deepEqual(sizes.filter((n) => n < 14), []);

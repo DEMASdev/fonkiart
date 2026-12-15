@@ -80,7 +80,7 @@ export const NOTES = {
   "collection-covers.json": "holds nobody: the cover photo chosen for each collection",
   "collection-pins.json": "holds nobody: the collections pinned to the top of the shop, in their order",
   "seasons.json": "holds nobody: the seasons switched on or off for the shop",
-  "pay-ways.json": "holds nobody: the shop's own ways to pay (Zelle, Venmo, Cash App) switched off at checkout",
+  "pay-ways.json": "holds nobody: the shop's own ways to pay (Zelle, Venmo, Cash App, PayPal) switched off at checkout, and the shop's own PayPal the collectors send to",
   "ships-from.json": "holds nobody: the shop's own Ships-from address for its shipping labels",
   "ship-quotes/": "holds no email or name: the last label prices seen for an order, by the order's number (shipping.js)",
   "ship-labels/": "holds no email or name: the label bought for an order, by the order's number: carrier, tracking number, cost and Shippo's link to the label (the label itself, kept at Shippo, shows the address it went to); kept with the sale (shipping.js)",
@@ -133,7 +133,7 @@ export function orderFate(o, now = new Date()) {
 const KEEP_BITS = [
   /^Order Ref: FA-\d{1,9}$/,
   /^(?:\d{1,2}(?:\.\d+)?%|\$(?:0|[1-9]\d{0,2}(?:,\d{3})*)) coupon applied$/,
-  /^Paying by (?:card|Zelle|Venmo|Cash App|Klarna|Link|bank)$/i,
+  /^Paying by (?:card|Zelle|Venmo|Cash App|PayPal|Klarna|Link|bank)$/i,
   /^⚠ (?:Their screen said \$[\d,.]+|Prices not checked by the website|“[^”]{1,300}” was sold already)$/,
 ];
 const ERASED_BIT = /^Personal details erased on request \d{4}-\d{2}-\d{2}$/;

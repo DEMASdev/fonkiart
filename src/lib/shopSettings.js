@@ -31,8 +31,9 @@ export function shopSettings({ db, admin, otherCategories = [] }) {
         return null;
       }
     },
-    // payOff: the "Offer at checkout" switches, the server's own (src/lib/payOff.js), never a column of this row.
-    async save({ navVisible, payOff: _payOff, ...settings }, categories) {
+    // payOff and paypalHandle: the "Offer at checkout" switches and the shop's PayPal, the server's own
+    // (src/lib/payOff.js), never a column of this row: a field the row has no column for would fail the whole save.
+    async save({ navVisible, payOff: _payOff, paypalHandle: _paypal, ...settings }, categories) {
       if (db && !read) throw new Error(SETTINGS_UNREAD);
       if (navVisible !== undefined) keep.set(NAV, JSON.stringify(navVisible));
       if (!db) return;

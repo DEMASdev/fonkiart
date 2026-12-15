@@ -36,7 +36,9 @@ export function canApprove({ approved, shopView }) {
 // link ? is it needed ?"). A Stripe link can't be told the amount, so the website now asks
 // Stripe for a payment page with the invoice's exact amount (api/_lib/stripe.js). The card
 // option shows when it's ticked on the invoice AND the Stripe key is set up (cardReady).
-// payment_methods is null on old invoices: then every way that has a value shows.
+// payment_methods is null on old invoices: then every way that has a value shows. PayPal only when
+// ticked on the invoice itself (it came after those), and only with the shop's PayPal, which the
+// server adds to the settings it hands this page (api/_lib/storeOps.js opInvoice): none, no PayPal.
 export function paymentOptions(order = {}, settings = {}, { cardReady = false } = {}) {
   const methods = order.payment_methods ? String(order.payment_methods).split(",") : null;
   const allowed = (m) => !methods || methods.includes(m);
@@ -44,8 +46,9 @@ export function paymentOptions(order = {}, settings = {}, { cardReady = false } 
   const zelle   = allowed("zelle")   ? (val(order.zelle_contact) || val(settings.zelleContact)) : null;
   const venmo   = allowed("venmo")   ? val(settings.venmoHandle)   : null;
   const cashApp = allowed("cashapp") ? val(settings.cashAppHandle) : null;
+  const paypal  = methods?.includes("paypal") ? val(settings.paypalHandle) : null;
   const card    = allowed("stripe") && cardReady === true;
-  return { zelle, venmo, cashApp, card, any: !!(zelle || venmo || cashApp || card) };
+  return { zelle, venmo, cashApp, paypal, card, any: !!(zelle || venmo || cashApp || paypal || card) };
 }
 
 // The artwork an invoice is for (Andy, 2026-11-17: "can't see the artwork i'm paying for").
@@ -71,9 +74,9 @@ export function paidCongrats(status) {
 // How a paid invoice was paid, in words for "Paid by <label> ✓" (Andy, 2026-11-17: "should say
 // Thank you for your payment ! then under Paid by ... and the method used"). The order's
 // paid_method holds one of: card, link, klarna, bank (those three only Stripe records:
-// api/_lib/stripe.js paidWith), zelle, venmo, cashapp, cash, other. "other", empty (older orders)
+// api/_lib/stripe.js paidWith), zelle, venmo, cashapp, paypal, cash, other. "other", empty (older orders)
 // or a word not on this list: null, and the page says just "Paid ✓".
-const PAID_BY = new Map([["card", "card"], ["link", "Link"], ["klarna", "Klarna"], ["bank", "bank (ACH)"], ["zelle", "Zelle"], ["venmo", "Venmo"], ["cashapp", "Cash App"], ["cash", "cash"]]);
+const PAID_BY = new Map([["card", "card"], ["link", "Link"], ["klarna", "Klarna"], ["bank", "bank (ACH)"], ["zelle", "Zelle"], ["venmo", "Venmo"], ["cashapp", "Cash App"], ["paypal", "PayPal"], ["cash", "cash"]]);
 export function paidByLabel(method) {
   return PAID_BY.get(String(method ?? "").trim().toLowerCase()) ?? null;
 }

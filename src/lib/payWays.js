@@ -1,6 +1,6 @@
 // The ways to pay, as the Cart's checkout (step 2) and the invoice page show them, one row each
-// (src/components/PayRows.jsx). First the shop's own: Zelle, Venmo, Cash App (Venmo and Cash App
-// only with the shop's own name for each in Settings, below: shopName). Then Stripe's, each
+// (src/components/PayRows.jsx). First the shop's own: Zelle, Venmo, Cash App, PayPal (Venmo, Cash App
+// and PayPal only with the shop's own name for each in Settings, below: shopName). Then Stripe's, each
 // paid in Stripe's form right on fonkiart.com (src/components/CardCheckout.jsx): a card (and Link,
 // Stripe's saved-card checkout, inside the same form), Klarna, a bank transfer (ACH). Andy,
 // 2026-11-21: "also paying options look what strip offers .. klarma , Secure Link
@@ -29,40 +29,62 @@ export function stripeRows(ways) {
   ].filter(Boolean);
 }
 
-// Every row, in order. zelle, venmo, cashApp, card: whether each is offered here (the invoice
-// page: what the shop ticked on it, Venmo and Cash App only with a name in Settings,
-// src/lib/invoiceView.js; the Cart's checkout: the card ways always, Zelle, Venmo and Cash App
-// only with their contact or name in Settings, cartWays below). ways: the server's.
-export function payRows({ zelle = true, venmo = true, cashApp = true, card = true, ways } = {}) {
+// Every row, in order. zelle, venmo, cashApp, paypal, card: whether each is offered here (the
+// invoice page: what the shop ticked on it, Venmo, Cash App and PayPal only with a name in
+// Settings, src/lib/invoiceView.js; the Cart's checkout: the card ways always, Zelle, Venmo, Cash
+// App and PayPal only with their contact or name in Settings, cartWays below). ways: the server's.
+// PayPal is never offered unless asked for: a page from before it passes no paypal, so none shows.
+// Its line says what the collector gains: a Goods and services payment carries PayPal's Purchase
+// Protection, and the collector pays no fee for it (the shop does, Admin -> Settings -> PayPal).
+export function payRows({ zelle = true, venmo = true, cashApp = true, paypal = false, card = true, ways } = {}) {
   return [
     zelle && { id: "zelle", label: "Zelle", sub: "Instant · Free" },
     venmo && { id: "venmo", label: "Venmo", sub: "Instant · Free" },
     cashApp && { id: "cashapp", label: "Cash App", sub: "Instant · Free" },
+    paypal && { id: "paypal", label: "PayPal", sub: "Instant · Purchase Protection" },
     ...(card ? stripeRows(ways) : []),
   ].filter(Boolean);
 }
 
-// The shop's own name for Venmo or Cash App, as typed in Admin -> Settings, trimmed: "" when none is
+// The shop's own name for Venmo, Cash App or PayPal, as typed in Admin -> Settings, trimmed: "" when none is
 // set. Settings says "Leave blank to hide Venmo (Cash App) as a payment option on checkout and
 // invoices", so a way with no name is not offered, and no name is ever made up for it: a made-up
 // one would tell a buyer to send money to whoever owns that name.
 export const shopName = (name) => (typeof name === "string" ? name.trim() : "");
 // The shop's own ways, by row id, each with Aliana's "Offer at checkout" switch (Admin -> Settings),
 // kept by the server (api/_lib/payOn.js), and handed to the shop as the ways switched off.
-export const OWN_WAYS = ["zelle", "venmo", "cashapp"];
+export const OWN_WAYS = ["zelle", "venmo", "cashapp", "paypal"];
+// The shop's PayPal as the collectors send to it (Admin -> Settings -> PayPal, kept by the server in the same note
+// as the switches, api/_lib/payOn.js), or null when what was typed is neither: an email, kept as typed (trimmed); or
+// a paypal.me name, kept as "@name", the way PayPal's own app finds it under Send. A paypal.me name is 1 to 20
+// letters and numbers, and may come as a link: "paypal.me/name", "www.paypal.com/paypalme/name". "" stays
+// "": PayPal hidden. The server and Settings use this one, so what Settings accepts is what the server keeps.
+const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
+export function payPalOf(value) {
+  if (typeof value !== "string") return null;
+  const typed = value.trim();
+  if (!typed) return "";
+  if (typed.length > 254) return null;
+  if (EMAIL.test(typed)) return typed;
+  const name = typed.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/^(?:paypal\.me|paypal\.com\/paypalme)\//i, "").replace(/^@/, "").replace(/\/+$/, "");
+  return /^[A-Za-z0-9]{1,20}$/.test(name) ? `@${name}` : null;
+}
+export const PAYPAL_ASK = "Please enter the PayPal email, or the paypal.me name (e.g. paypal.me/yourname).";
 // The ways switched off, known ids only. Nothing saved, not read yet, or not readable: none, so a way
 // with no switch saved is ON, and what showed before the switches keeps showing until she turns it off.
 export const payOffOf = (off) => (Array.isArray(off) ? OWN_WAYS.filter((w) => off.includes(w)) : []);
 // Which of the shop's own ways the Cart's checkout offers, as payRows' flags (Andy, 2026-12-02: "if we
 // have active the payment method and the information for it is entered in the admin it should show"):
 // each only switched ON (settings.payOff, src/lib/payOff.js) AND filled in: Zelle with its email or
-// phone in Settings, Venmo and Cash App with the shop's name for each.
+// phone in Settings, Venmo and Cash App with the shop's name for each, PayPal with the shop's PayPal
+// (settings.paypalHandle: handed in by App.jsx from the server's note, never a Settings column).
 export const cartWays = (settings) => {
   const off = payOffOf(settings?.payOff);
   return {
     zelle: !off.includes("zelle") && !!shopName(settings?.zelleContact),
     venmo: !off.includes("venmo") && !!shopName(settings?.venmoHandle),
     cashApp: !off.includes("cashapp") && !!shopName(settings?.cashAppHandle),
+    paypal: !off.includes("paypal") && !!shopName(settings?.paypalHandle),
   };
 };
 

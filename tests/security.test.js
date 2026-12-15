@@ -120,19 +120,19 @@ test("browser recorder produces the chain the server replays", async () => {
 });
 
 // "Mark paid" saves how the money came; the paid invoice says "Paid by ..." (Andy, 2026-11-17).
-test("admin proxy: an order's paid_method is card, zelle, venmo, cashapp, cash or other; anything else is a 400 and nothing is saved", async () => {
+test("admin proxy: an order's paid_method is card, zelle, venmo, cashapp, paypal, cash or other; anything else is a 400 and nothing is saved", async () => {
   // The query exactly as the admin's Mark paid sends it (src/admin/OrdersTab.jsx), through JSON like the real request.
   const markPaid = async (paid_method) => {
     let seen = null;
     await recordQuery("Orders", async (p) => { seen = p; return {}; }).update({ status: "paid", paid_method }).eq("id", 1);
     return JSON.parse(JSON.stringify(seen.chain));
   };
-  for (const method of ["card", "zelle", "venmo", "cashapp", "cash", "other"]) {
+  for (const method of ["card", "zelle", "venmo", "cashapp", "paypal", "cash", "other"]) {
     const db = fakeDb({ Orders: [{ id: 1, status: "confirmed" }] });
     assert.equal((await runQuery(db, "Orders", await markPaid(method))).error, null, method);
     assert.deepEqual(db.tables.Orders, [{ id: 1, status: "paid", paid_method: method }], method);
   }
-  for (const bad of ["Zelle", "stripe", "paypal", "", " cash", null, 1, ["cash"], { cash: true }]) {
+  for (const bad of ["Zelle", "stripe", "PayPal", "paypal.me", "", " cash", null, 1, ["cash"], { cash: true }]) {
     const db = fakeDb({ Orders: [{ id: 1, status: "confirmed" }] });
     await assert.rejects(runQuery(db, "Orders", await markPaid(bad)),
       e => e instanceof InputError && e.status === 400 && e.message === "Bad payment method", JSON.stringify(bad));

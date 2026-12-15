@@ -28,6 +28,7 @@ export const PAID_METHODS = [
   ["zelle", "Zelle"],
   ["venmo", "Venmo"],
   ["cashapp", "Cash App"],
+  ["paypal", "PayPal"],
   ["card", "Card"],
   ["link", "Link"],
   ["klarna", "Klarna"],
@@ -47,10 +48,10 @@ export function paidWords(method) {
 }
 
 // An invoice's ways to pay (its payment_methods, e.g. "zelle,stripe"), as paid_method values.
-const INVOICE_WAYS = new Map([["zelle", "zelle"], ["venmo", "venmo"], ["cashapp", "cashapp"], ["stripe", "card"]]);
+const INVOICE_WAYS = new Map([["zelle", "zelle"], ["venmo", "venmo"], ["cashapp", "cashapp"], ["paypal", "paypal"], ["stripe", "card"]]);
 
 // "Mark paid" asks how the money came: one button per way the invoice offered, then Cash and
-// Other. An old invoice saved no ways (null): all four.
+// Other. An old invoice (or a Cart order) saved no ways (null): every one of them.
 export function markPaidChoices(paymentMethods) {
   const offered = String(paymentMethods || "").split(",").map(m => INVOICE_WAYS.get(m.trim())).filter(Boolean);
   const ways = offered.length ? offered : [...INVOICE_WAYS.values()];
