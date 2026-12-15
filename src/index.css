@@ -1820,10 +1820,11 @@ html[data-motion="off"] .motion-switch-name, html[data-motion="off"] .motion-swi
    is, the price); the steps ask one thing each, with few boxes and lines.
    - Computer (900px and up): two halves. The wall on the left (one piece stays in view while the
      steps scroll; several stack, each big), a thin gold line, the steps on the right.
-   - Tablet (641px to 899px), and a phone beside Stripe's own form: the art first, full width
-     (several pieces side by side, to swipe), then a thin gold line and the steps.
-   - Phone (640px and under): the art on the left, the step on the right ("A phone", below). The
-     Purchase window is the whole screen and the Cart's checkout runs edge to edge.
+   - Tablet (641px to 899px): the art first, full width (several pieces side by side, to swipe),
+     then a thin gold line and the steps.
+   - Phone (640px and under): the art on the left, the step on the right, for where to send it and
+     how to pay; the payment step takes the whole width, the piece a small header above it ("A
+     phone", below). The Purchase window is the whole screen and the Cart's checkout runs edge to edge.
    Text 16px and up (normal 17px); money in Cormorant Garamond 600 with lining figures.
    White, a thin gold line and the site's pink, never cream or sand (Andy, 2026-11-21: "i do not
    like the sand , creme colors !! do not use any of those colors"); the quiet words a neutral
@@ -1872,15 +1873,26 @@ html[data-motion="off"] .motion-switch-name, html[data-motion="off"] .motion-swi
 /* The payment: the amount large, the steps quiet, and no box around them. */
 .checkout-gallery .pay-detail { background:none;border:0;padding:0;margin:0 0 24px; }
 .checkout-gallery .zelle-amount { font-size:46px;line-height:1.05;margin:0 0 16px; }
-.checkout-gallery .zelle-contact { font-size:20px;overflow-wrap:anywhere; }
+.checkout-gallery .zelle-contact { font-size:20px;line-height:1.35; }
+/* Where the money goes (CheckoutModal.jsx, payee; the invoice page, sendTo): the name large, a quiet "Copy" beside it, or under it
+   when the name takes the line. The name wraps only where it naturally parts (Handle.jsx): after its
+   "@", or before a dot in a long part; each part whole, and a part too long for any line free to break. */
+.pay-to { display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px; }
+.pay-to > .zelle-contact, .pay-to > .invoice-pay-value { min-width:0;max-width:100%; }
+.handle-part { white-space:nowrap; }
+.handle-run { overflow-wrap:anywhere; }
+.checkout-gallery .zelle-contact .handle.is-long { font-size:18px; }
+.copy-btn.copy-btn-word { gap:6px;min-height:44px;padding:0 2px;border:0;background:none;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--quiet); }
+.copy-btn.copy-btn-word > span { padding-bottom:2px;border-bottom:1px solid var(--gold); }
+.copy-btn.copy-btn-word:hover, .copy-btn.copy-btn-word:focus-visible { color:var(--ink);border:0; }
+.copy-btn.copy-btn-word.is-copied { color:var(--ok);background:none;border:0; }
+.copy-btn.copy-btn-word.is-copied > span { border-bottom-color:var(--ok-line); }
 .checkout-gallery .zelle-steps { font-size:17px;line-height:1.9;color:var(--quiet);padding-top:14px;border-top:1px solid var(--line); }
 .checkout-gallery .zelle-steps strong { color:var(--ink);font-weight:500; }
 /* The terms before any money moves (CheckoutModal.jsx; Andy, 2026-12-02): the step's own quiet words,
-   the first sentence its own line, a little heavier, the same colour. The copy across a phone's whole
-   width (below, "A phone") is hidden everywhere else. */
+   the first sentence its own line, a little heavier, the same colour. */
 .checkout-gallery .checkout-terms { margin:0 0 20px; }
 .checkout-terms-final { display:block;font-weight:500; }
-.checkout > .checkout-terms-wide { display:none; }
 @media (max-width:899px) {
   /* Several pieces: side by side, each nearly the width of the screen, to swipe. */
   .checkout-wall.is-many .checkout-wall-list { display:grid;grid-auto-flow:column;grid-auto-columns:84%;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 6px;scroll-padding:0 20px;scrollbar-width:none; }
@@ -1896,8 +1908,8 @@ html[data-motion="off"] .motion-switch-name, html[data-motion="off"] .motion-swi
   .checkout-gallery.checkout-fullpage { border:0;box-shadow:none; }
   .checkout-gallery .checkout-q { font-size:29px; }
   /* A phone: the art on the left, the step on the right (Andy, 2026-11-22: "i would like the image
-     to the left and the options to the right"), at every step but Stripe's own form, which keeps
-     the whole width (checkout-side, CheckoutModal.jsx). Two fifths for the art, three for the step,
+     to the left and the options to the right"), for where to send it and how to pay (checkout-side,
+     CheckoutModal.jsx); the payment step has the whole width (below). Two fifths for the art, three for the step,
      a thin gold line between. Several pieces stack down the left, each whole at its own shape. The
      art stays in view while the step scrolls: under the shop's bars while it fits the screen;
      taller, it scrolls until its end shows, then holds (its height, --wall-h, measured by
@@ -1929,18 +1941,30 @@ html[data-motion="off"] .motion-switch-name, html[data-motion="off"] .motion-swi
   .checkout-side .checkout-q { font-size:24px; }
   .checkout-side .checkout-two { grid-template-columns:minmax(0,1fr); }
   .checkout-side .checkout-coupon-row { flex-wrap:wrap; }
-  /* The terms, for Zelle, Venmo and Cash App: across the whole width, over the art and the step, read
-     before the steps that move the money; beside the art the step's column is ~208px of a 390 phone and
-     took 7 lines for them. White over the thin gold line between the columns; its first lines leave the
-     ✕ its corner; the art and the step under it no longer make room for the ✕. The step's own copy is
-     hidden here (CheckoutModal.jsx draws both, as it does the way back). */
-  .checkout-side > .checkout-terms-wide { display:block;grid-column:1 / -1;margin:0;padding:16px 14px 14px;background:#fff;border-bottom:1px solid var(--line); }
-  .checkout-side > .checkout-terms-wide::before { content:"";float:right;width:50px;height:44px; }
-  .checkout.checkout-side > .checkout-terms-wide ~ .checkout-wall, .checkout.checkout-side > .checkout-terms-wide ~ .checkout-steps { padding-top:20px; }
-  .checkout-side .checkout-steps .checkout-terms { display:none; }
   .checkout-side .checkout-coupon-input { flex:1 1 100%; }
   .checkout-side .pay-row { grid-template-columns:22px minmax(0,1fr);grid-template-areas:"dot label" "dot sub" "dot marks";column-gap:10px;padding:12px 8px; }
   .checkout-side .pay-row-marks { margin-top:6px; }
+  /* The payment step, whichever way (checkout-paying, CheckoutModal.jsx; 2026-12-15): the steps get the
+     phone's whole width, where beside the art they had ~208px of a 390 phone (a PayPal email in two
+     pieces, the steps folded line by line). The piece comes first as a small header: its picture whole,
+     never cropped, beside its title, what it is and its price, the gold line over the label at its
+     left. Several pieces one under another, then the total. Under the way back; with none (a card
+     payment being confirmed) it keeps the ✕'s corner. */
+  .checkout.checkout-paying > .checkout-wall { padding:58px 20px 18px; }
+  .checkout.checkout-paying > .way-back + .checkout-wall { padding-top:12px; }
+  .checkout-paying .checkout-wall.is-many .checkout-wall-list { display:block;overflow:visible;margin:0;padding:0; }
+  .checkout-paying .checkout-piece { flex-direction:row;align-items:center;gap:16px;text-align:left; }
+  .checkout-paying .checkout-wall.is-many .checkout-piece + .checkout-piece { margin-top:14px; }
+  .checkout-paying .checkout-frame { --edge:2px;--mat:3px;--star:14px;flex:0 0 auto; }
+  .checkout-paying .checkout-piece-pic, .checkout-paying .checkout-wall.is-many .checkout-piece-pic { max-width:92px;max-height:116px; }
+  .checkout-paying .checkout-piece-label { flex:1 1 auto;min-width:0;margin-top:0; }
+  .checkout-paying .checkout-piece-label::before { margin:0 0 10px; }
+  .checkout-paying .checkout-piece-title { font-size:22px; }
+  .checkout-paying .checkout-piece-meta { margin-top:2px; }
+  .checkout-paying .checkout-piece-price { font-size:22px;margin-top:4px; }
+  .checkout-paying .checkout-wall-total { justify-content:space-between;margin-top:16px;padding-top:12px; }
+  .checkout-paying .checkout-wall-total-sum { font-size:26px; }
+  .checkout-paying .checkout-wall-total-off { text-align:right; }
 }
 @media (min-width:900px) {
   .checkout.checkout-gallery { max-width:1100px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;
@@ -1965,22 +1989,17 @@ html[data-motion="off"] .motion-switch-name, html[data-motion="off"] .motion-swi
   .checkout-gallery > .checkout-x { top:16px;right:18px; }
   .checkout-gallery .checkout-q { font-size:34px; }
 }
-/* The way back (above), in the checkout. Beside the art (a computer; a phone, for Zelle, Venmo and
-   Cash App) it is the top of the step. Where the art and the step are one column (a tablet, and a
-   phone with Stripe's own form) it is the top of the whole checkout, above the art, so the phone's
-   first screen shows it; it leaves the ✕ its corner. It is drawn in both places (CheckoutModal.jsx),
-   one shown. A phone holds it on the screen by clipping the page sideways WITHOUT making it a box of
-   its own (overflow clip, as for the art above). */
+/* The way back (above), in the checkout. Beside the art (a computer) it is the top of the step. Where
+   the art and the step are one column (a tablet, and a phone, whose payment step has the whole width)
+   it is the top of the whole checkout, above the art, so the phone's first screen shows it; it leaves
+   the ✕ its corner. It is drawn in both places (CheckoutModal.jsx), one shown. A phone holds it on the
+   screen by clipping the page sideways WITHOUT making it a box of its own (overflow clip, as for the
+   art above). */
 .checkout > .way-back { display:none; }
 @media (max-width:899px) {
   .checkout > .way-back { display:block;margin:0;padding:8px 68px 8px 20px; }
   .checkout > .way-back + .checkout-wall { padding-top:24px; }
   .checkout-steps .way-back { display:none; }
-}
-@media (max-width:640px) {
-  .checkout-side > .way-back { display:none; }
-  .checkout-side > .way-back + .checkout-wall { padding-top:58px; }
-  .checkout-side .checkout-steps .way-back { display:block; }
 }
 @media (max-width:900px) {
   @supports (overflow:clip) { .content:has(.way-back) { overflow-x:clip; } }
@@ -2007,7 +2026,8 @@ html[data-motion="off"] .motion-switch-name, html[data-motion="off"] .motion-swi
 /* Under the chosen row (the invoice page): what to do next, in line with the name above it. */
 .pay-row-more { padding:2px 16px 20px 48px;border-bottom:1px solid var(--line);box-shadow:inset 3px 0 0 var(--gold);text-align:left; }
 .pay-row.sel:has(+ .pay-row-more) { border-bottom-color:transparent; }
-.pay-row-more .invoice-pay-value { overflow-wrap:anywhere; }
+/* Where to send it: wrapped only where it naturally parts (Handle.jsx; src/index.css, "Where the money goes"). */
+.pay-row-more .invoice-pay-value .handle.is-long { font-size:calc(var(--inv-text) + 1px); }
 .pay-row-note { font-size:16px;line-height:1.55;color:var(--quiet);margin:8px 0 10px; }
 .pay-row-go { margin-top:8px;font-size:17px;letter-spacing:.04em;text-transform:none; }
 .pay-row-err { font-size:17px;line-height:1.6;color:#c0392b;margin-top:10px; }

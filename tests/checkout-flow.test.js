@@ -149,12 +149,9 @@ const findAll = (n, want, out = []) => {
 // The way back to the ways to pay is drawn in two places in the checkout, and the page's styles show
 // one of them (src/index.css, "The way back"; tests/wayBack.test.js): the copy above the art is left
 // out here, so this reads what a person sees.
-// So is "All sales are final" (src/index.css, "the terms"): the copy across a phone's whole width is
-// left out here, and the one in the step read.
 const isWayBack = (n) => typeof n !== "string" && n.props.className === "way-back";
-const isWideTerms = (n) => typeof n !== "string" && String(n.props.className || "").includes("checkout-terms-wide");
 const shown = (n) => typeof n === "string" ? n
-  : { ...n, children: n.children.filter(c => !((isWayBack(c) || isWideTerms(c)) && String(n.props.className).includes("checkout-gallery"))).map(shown) };
+  : { ...n, children: n.children.filter(c => !(isWayBack(c) && String(n.props.className).includes("checkout-gallery"))).map(shown) };
 const screen = (root) => textOf(shown(root.tree));
 function only(root, what, want) {
   const hits = findAll(shown(root.tree), want);
@@ -192,7 +189,8 @@ const VENMO = "@Shop-Venmo-Test", CASHAPP = "$Shop-Cash-Test";
 Object.assign(NO_LINK, { venmoHandle: VENMO, cashAppHandle: CASHAPP });
 const ITS_LINK = "https://pay.example.test/one-print";
 const SHOP_LINK = "https://pay.example.test/whole-cart";
-const CARD_SOON = "Card payment is being set up. Please use Zelle or contact Fonkiart directly.";
+// The server's words with card payments off, for this shop (api/_lib/cartCheckout.js cardSoon: the ways its checkout offers).
+const CARD_SOON = "Card payment is being set up. Please use Zelle, Venmo or Cash App, or contact Fonkiart directly.";
 const NOT_NOW = "The card payment couldn't open right now. Please try again in a moment, or choose another way to pay.";
 // The details as details() types them (the rest of the form left empty), and as an earlier card
 // attempt kept them (savedEarlier: the address too).
@@ -434,6 +432,12 @@ const backInside = await import("../src/lib/backInside.js");
 const CardCheckout = await load("components/CardCheckout.jsx", { react: React, "react/jsx-runtime": runtime, "./PayArt": { default: PayArt }, "./WayBack": { default: WayBack } });
 // The keyboard's part (src/lib/a11y.js), run by this test's own React (tests/a11y.test.js tests it).
 const a11y = await part("src/lib/a11y.js", { react: React });
+// The name to send money to (src/components/Handle.jsx) and its quiet "Copy" (src/components/CopyButton.jsx,
+// word): the real ones; the copy icons drawn as the pictures they are, heard by no one.
+const handleLib = await part("src/components/Handle.jsx", { "react/jsx-runtime": runtime });
+const Handle = handleLib.default;
+const icon = () => element("svg", { "aria-hidden": "true" });
+const CopyButton = await load("components/CopyButton.jsx", { react: React, "react/jsx-runtime": runtime, "lucide-react": { Copy: icon, Check: icon } });
 const CheckoutModal = await load("components/CheckoutModal.jsx", {
   react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
   "../lib/shopEmail": shopEmail, "../lib/salesTerms": salesTerms,
@@ -442,7 +446,7 @@ const CheckoutModal = await load("components/CheckoutModal.jsx", {
   "./OwnArt": { default: OwnArt }, "./Shine": { default: Shine },
   "./PayRows": { default: PayRows }, "../lib/payWays": payWays,
   "./WayBack": { default: WayBack }, "../lib/payTries": payTries, "../lib/backInside": backInside,
-  "../lib/spokenFor": await import("../src/lib/spokenFor.js"),
+  "../lib/spokenFor": await import("../src/lib/spokenFor.js"), "./Handle": { default: Handle }, "./CopyButton": { default: CopyButton },
 });
 const CartPage = await load("pages/CartPage.jsx", {
   react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
@@ -1565,11 +1569,11 @@ test("WAYS: Klarna or a bank transfer: Continue opens Stripe's form for THAT way
 });
 
 // Andy, 2026-12-02: "all sales are final", and his words for a damaged piece (src/lib/salesTerms.js),
-// read BEFORE any money moves. Zelle, Venmo and Cash App: the money moves in the buyer's own app while
-// they follow the steps, so the words open the payment step, above "Send via ..." and its steps. On a
-// phone they are drawn once more across the whole width, over the art and the step, because the
-// step's narrow column beside the art took 7 lines for them (src/index.css; tests/checkout-layout.test.js):
-// one of the two shown. Stripe's ways: under the heading, above its form (its Pay button is inside it).
+// read BEFORE any money moves. Zelle, Venmo, Cash App and PayPal: the money moves in the buyer's own app
+// while they follow the steps, so the words open the payment step, above "Send via ..." and its steps.
+// Drawn once, in the step: on a phone the payment step has the whole width (2026-12-15; src/index.css,
+// tests/checkout-layout.test.js), where beside the art it took 7 lines and needed a second copy across
+// the width. Stripe's ways: under the heading, above its form (its Pay button is inside it).
 // "All sales are final." on a line of its own, a little heavier, in the same quiet colour.
 const isTerms = (n) => typeof n !== "string" && String(n.props.className || "").split(" ").includes("checkout-terms");
 test("ALL SALES ARE FINAL: the payment step says it, and what to do if a piece arrives damaged, for every way to pay, before any money moves", async () => {
@@ -1583,6 +1587,9 @@ test("ALL SALES ARE FINAL: the payment step says it, and what to do if a piece a
       const stripe = heading.startsWith("Pay");
       const { root } = await atWays(ALL_WAYS);
       assert.doesNotMatch(screen(root), /All sales are final/, `${label}: not before the payment step`);
+      const [before] = findAll(root.tree, n => typeof n !== "string" && n.type === "div" && String(n.props.className).includes("checkout-buy"));
+      assert.match(before.props.className, /\bcheckout-side\b/, `${label}: control, how to pay sits beside the art on a phone`);
+      assert.doesNotMatch(before.props.className, /\bcheckout-paying\b/, `${label}: control, not yet the payment step`);
       click(payOption(root, label)); await settle();
       click(button(root, "Continue →")); await settle();
       const text = textOf(steps(root));
@@ -1596,7 +1603,7 @@ test("ALL SALES ARE FINAL: the payment step says it, and what to do if a piece a
       else assert.ok(at < h, `${label}: it opens the step, above "${heading}" and the steps that move the money`);
       // The line: a plain paragraph, 16px, the step's own quiet colour; "All sales are final." its own heavier line.
       const lines = findAll(root.tree, isTerms);
-      assert.equal(lines.length, stripe ? 1 : 2, `${label}: ${stripe ? "once" : "twice, one shown (the phone's across the width)"}`);
+      assert.equal(lines.length, 1, `${label}: once, in the step`);
       for (const line of lines) {
         assert.equal(line.type, "p", label);
         assert.equal(textOf(line), SALES_TERMS, `${label}: Andy's words, exact`);
@@ -1606,18 +1613,14 @@ test("ALL SALES ARE FINAL: the payment step says it, and what to do if a piece a
         assert.equal(textOf(first), SALES_FINAL, `${label}: "${SALES_FINAL}" is the heavier part`);
         assert.equal(first.props.className, "checkout-terms-final", label);
       }
-      // The phone's copy: right in the checkout's box, after the ✕ and before the art, so it can span
-      // the art's column and the step's; only for the ways whose money moves outside the shop.
+      // The payment step, every way: one column on a phone (checkout-paying, the piece a small header
+      // over the step), never the art-beside-the-step layout; nothing of the terms outside the step.
       const boxes = findAll(root.tree, n => typeof n !== "string" && n.type === "div" && String(n.props.className).includes("checkout-buy"));
       assert.equal(boxes.length, 1, `${label}: the checkout's own box`);
       const [box] = boxes;
-      const wide = box.children.findIndex(c => isTerms(c) && c.props.className.includes("checkout-terms-wide"));
-      const art = box.children.findIndex(c => typeof c !== "string" && String(c.props.className).includes("checkout-wall"));
-      if (stripe) assert.equal(wide, -1, `${label}: no copy across the width (Stripe's form keeps the whole width already)`);
-      else {
-        assert.ok(art > 0 && wide > 0 && wide < art, `${label}: across the width, over the art and the step`);
-        assert.match(box.props.className, /\bcheckout-side\b/, `${label}: the phone's art-beside-the-step layout, where that copy is the one shown`);
-      }
+      assert.match(box.props.className, /\bcheckout-paying\b/, `${label}: the payment step's own layout`);
+      assert.doesNotMatch(box.props.className, /\bcheckout-side\b/, `${label}: not beside the art`);
+      assert.equal(box.children.findIndex(isTerms), -1, `${label}: no copy of the terms outside the step`);
     }
   });
 });
@@ -1795,7 +1798,7 @@ const InvoicePage = await load("pages/InvoicePage.jsx", {
   "../lib/shopEmail": shopEmail, "../lib/salesTerms": salesTerms, "../lib/store": store, "../lib/invoiceView": invoiceView,
   "../lib/orderStatus": await import("../src/lib/orderStatus.js"), "../lib/tracking": await import("../src/lib/tracking.js"),
   "../lib/shipAddress": await import("../src/lib/shipAddress.js"), "../lib/invoiceNumber": await import("../src/lib/invoiceNumber.js"),
-  "../components/Pic": { default: Pic }, "../components/Shine": { default: Shine }, "../components/StarFall": { default: StarFall }, "../components/CopyButton": { default: function CopyButton() { return null; } },
+  "../components/Pic": { default: Pic }, "../components/Shine": { default: Shine }, "../components/StarFall": { default: StarFall }, "../components/CopyButton": { default: function CopyButton() { return null; } }, "../components/Handle": { default: Handle },
   "../components/CardCheckout": { default: CardCheckout }, "../components/PayRows": { default: PayRows }, "../components/LoadAgain": { default: function LoadAgain() { return null; } },
   "../lib/stripeJs": stripeJs, "../lib/cartOrder": cartOrder, "../lib/payWays": payWays,
   "../lib/payTries": payTries, "../lib/backInside": backInside,
@@ -2847,12 +2850,50 @@ test("NO MADE-UP NAME: with the shop's name in Settings, Venmo (and Cash App) is
         assert.deepEqual(rowLabels(root), ["Zelle", label, "Card or Link", "Klarna", "Bank transfer (ACH)"], `${label} "${typed}": its row, alone of the two`);
         await choose(root, label);
         assert.deepEqual(findAll(root.tree, n => n.props.className === "zelle-contact").map(textOf), [name], `${label} "${typed}": the name to send to, exactly`);
-        assert.match(textOf(steps(root)), new RegExp(`^Purchase · Step 3 of 3← Choose another way to pay${esc(salesTerms.SALES_TERMS)}Send via ${label}\\$[\\d,]+${esc(name)}1\\. Open ${label} → Search ${esc(name)}\\n2\\. Send \\$`), `${label} "${typed}": that name, twice`);
+        assert.match(textOf(steps(root)), new RegExp(`^Purchase · Step 3 of 3← Choose another way to pay${esc(salesTerms.SALES_TERMS)}Send via ${label}\\$[\\d,]+${esc(name)}Copy1\\. Open ${label} → Search ${esc(name)}\\n2\\. Send \\$`), `${label} "${typed}": that name, twice, a quiet Copy beside the first`);
         assert.doesNotMatch(screen(root), MADE_UP);
         assert.ok(button(root, "✓ I've Sent the Payment"));
       }
     }
   });
+});
+
+// The name to send money to, on the payment step (CheckoutModal.jsx, payee; Handle.jsx; 2026-12-15): long
+// names wrap on a phone only where they naturally part, after the "@" or at a dot, never mid-word, and the
+// steps' own mention of it parts the same way. A quiet "Copy" beside it copies exactly that name, then says
+// "Copied"; never a dialog (src/components/CopyButton.jsx, word).
+test("THE NAME TO SEND TO, every way: whole, parted only after its \"@\" or at a dot, never mid-word; a quiet Copy beside it copies exactly that name and says Copied, never a dialog", async () => {
+  const ZELLE = "fonkiart.studio.payments@example-gallery.test", PAYPAL = "collectors.desk@fonkiart-example.test";
+  const copied = [];
+  const had = Object.getOwnPropertyDescriptor(globalThis.navigator, "clipboard");
+  Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { copied.push(t); } } });
+  try {
+    await quiet(async () => {
+      for (const [label, name] of [["Zelle", ZELLE], ["Venmo", VENMO], ["Cash App", CASHAPP], ["PayPal", PAYPAL]]) {
+        const root = await waysWith({ zelleContact: ZELLE, venmoHandle: VENMO, cashAppHandle: CASHAPP, paypalHandle: PAYPAL });
+        await choose(root, label);
+        const payTo = () => only(root, "where the money goes", n => n.props.className === "pay-to");
+        const [contact] = findAll(payTo(), n => n.props.className === "zelle-contact");
+        assert.equal(textOf(contact), name, `${label}: the name, whole`);
+        const parts = (n) => findAll(n, c => /^handle-(part|run)$/.test(c.props.className)).map(textOf);
+        assert.deepEqual(parts(contact), handleLib.handleParts(name), `${label}: in the parts Handle.jsx makes`);
+        assert.equal(findAll(contact, n => n.type === "wbr").length, parts(contact).length - 1, `${label}: a place to wrap only between its parts`);
+        const [said] = findAll(steps(root), n => n.type === "strong" && textOf(n) === name);
+        assert.deepEqual(parts(said), parts(contact), `${label}: the steps name it the same way`);
+        const copy = findAll(payTo(), n => n.type === "button");
+        assert.deepEqual(copy.map(b => [textOf(b).trim(), b.props["aria-label"]]), [["Copy", `Copy ${name}`]], `${label}: one quiet Copy, saying what it copies`);
+        const dialogs = popups.length;
+        click(copy[0]); await settle();
+        assert.equal(copied.at(-1), name, `${label}: exactly the name copied`);
+        assert.deepEqual(findAll(payTo(), n => n.type === "button").map(b => textOf(b).trim()), ["Copied"], `${label}: it says so, quietly`);
+        assert.equal(popups.length, dialogs, `${label}: never a dialog`);
+      }
+    });
+    assert.deepEqual(handleLib.handleParts(ZELLE), ["fonkiart", ".studio", ".payments@", "example-gallery.test"], "control: a long part parts at its dots, the domain whole");
+    assert.deepEqual(handleLib.handleParts(VENMO), [VENMO], "control: a name starting with its @ stays whole, hyphens and all");
+  } finally {
+    if (had) Object.defineProperty(globalThis.navigator, "clipboard", had); else delete globalThis.navigator.clipboard;
+  }
 });
 
 test("NO MADE-UP NAME: Venmo chosen, then its name taken out of Settings while the checkout is open: no Venmo step with no one to send to, no 'I've Sent the Payment' for it, and the way back", async () => {
@@ -2883,6 +2924,11 @@ test("NO MADE-UP NAME: back from Stripe's own page, the Cart's calm word names o
     [{ venmoHandle: undefined, cashAppHandle: "" }, "Zelle"],
     [{ zelleContact: "" }, "Venmo or Cash App"],
     [{ zelleContact: " ", venmoHandle: "", cashAppHandle: "" }, null],
+    // PayPal (2026-12-15): named only switched on AND with the shop's PayPal saved, as its checkout offers it.
+    [{ paypalHandle: "art@example.test" }, "Zelle, Venmo, Cash App or PayPal"],
+    [{ paypalHandle: "art@example.test", payOff: ["paypal"] }, "Zelle, Venmo or Cash App"],
+    [{ paypalHandle: "" }, "Zelle, Venmo or Cash App"],
+    [{ paypalHandle: "@FonkiartTest", zelleContact: "", venmoHandle: "", cashAppHandle: "" }, "PayPal"],
   ]) {
     freshWorld();
     savedEarlier([PRINT, PRINT2]);

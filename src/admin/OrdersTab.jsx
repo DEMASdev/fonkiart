@@ -141,6 +141,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     dueDate: order.due_date ? fmtDate(order.due_date + "T00:00:00") : "",
     amount: order.amount,
     link,
+    pickup: isPickup(order),
   });
   const f = (k,v) => setForm(fm=>({...fm,[k]:v}));
   // Paste to fill (PasteToFill.jsx): the boxes it filled stay marked softly until each is touched, and Clear puts the

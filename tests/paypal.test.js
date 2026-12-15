@@ -88,14 +88,15 @@ test("the checkout: Send via PayPal with the shop's PayPal, the amount, Goods an
   const modal = read("src/components/CheckoutModal.jsx");
   const steps = modal.slice(modal.indexOf('{method === "paypal" && sendVia("PayPal",'), modal.indexOf('{method==="zelle"  && <button'));
   assert.ok(steps.length > 100, "control: the PayPal steps are found");
-  assert.match(steps, /Open PayPal → Send to <strong>\{paypalHandle\}<\/strong>/);
+  assert.match(steps, /Open PayPal → Send to <strong><Handle text=\{paypalHandle\} \/><\/strong>/);
   assert.match(steps, /Send <strong>\$\{Number\(amountDue\|\|0\)\.toLocaleString\(\)\}<\/strong>/);
   assert.match(steps, /Choose <strong>Goods and services<\/strong>/);
   assert.match(steps, /write <strong>\{memo\}<\/strong> in the PayPal note/);
   assert.match(modal, /const paypalHandle\s+= shopName\(settings\.paypalHandle\);/, "the shop's own PayPal, never a made-up one");
-  assert.match(steps, /<div className="zelle-contact">\{atBreak\(paypalHandle\)\}<\/div>/, "the shop's PayPal, large");
-  assert.match(modal, /const atBreak = \(s\) => \{ const at = s\.indexOf\("@"\); return at > 0 \? <>\{s\.slice\(0, at \+ 1\)\}<wbr \/>\{s\.slice\(at \+ 1\)\}<\/> : s; \};/,
-    "an email wraps after its @ on a phone, never mid-word; a paypal.me name (@name) is left whole");
+  assert.match(steps, /sendVia\("PayPal",\s*payee\(paypalHandle\),/, "the shop's PayPal, large");
+  assert.match(modal, /const payee = \(handle\) => \(\s*<div className="pay-to"><div className="zelle-contact"><Handle text=\{handle\} \/><\/div><CopyButton text=\{handle\} label=\{`Copy \$\{handle\}`\} word \/><\/div>/,
+    "an email wraps after its @ on a phone, never mid-word; a paypal.me name (@name) is left whole (Handle.jsx; tests/checkout-flow.test.js, THE NAME TO SEND TO), with a quiet Copy");
+  assert.doesNotMatch(modal, /atBreak/, "one way to part a name, Handle.jsx, for every way to pay");
   assert.match(modal, /\(picked === "paypal" && !shopWays\.paypal\)/, "not offered: never picked");
   for (const f of ["src/components/CheckoutModal.jsx", "src/pages/InvoicePage.jsx", "src/lib/payWays.js"]) {
     assert.doesNotMatch(read(f), /friends (and|&) family/i, `${f}: a buyer is never pointed to Friends and family`);

@@ -15,6 +15,8 @@ import PayRows from "./PayRows";
 import Pic from "./Pic";
 import OwnArt from "./OwnArt";
 import Shine from "./Shine";
+import Handle from "./Handle";
+import CopyButton from "./CopyButton";
 import { payRows, stripeRows, isStripe, serverWays, shopName, cartWays } from "../lib/payWays";
 import { useDialog, focusHeading } from "../lib/a11y";
 import { sellPrice } from "../lib/salePrice";
@@ -67,8 +69,6 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const venmoHandle   = shopName(settings.venmoHandle);
   const cashAppHandle = shopName(settings.cashAppHandle);
   const paypalHandle  = shopName(settings.paypalHandle);
-  // A PayPal email may wrap on a phone: after its "@", never in the middle of a word.
-  const atBreak = (s) => { const at = s.indexOf("@"); return at > 0 ? <>{s.slice(0, at + 1)}<wbr />{s.slice(at + 1)}</> : s; };
   const shopWays = cartWays(settings);
   const [picked, setMethod] = useState(null);
   // The way chosen, only while it is offered: Venmo, Cash App or PayPal without a name is never the way,
@@ -612,8 +612,8 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   // (the saved order's, the server's, once there is one; else the shop's less a valid coupon). On
   // a computer it is the left half, in view while the steps scroll (several pieces stack, each
   // big); on a phone it is the left column beside the step (several pieces one above the other,
-  // each whole), except beside Stripe's own form, where it comes first, full width, as on a tablet
-  // (several pieces side by side, to swipe). The steps ask one thing each: where to send it, how to
+  // each whole), and on the payment step a small header above it, each picture whole beside its
+  // title and price, so the payment has the whole width. The steps ask one thing each: where to send it, how to
   // pay, then the payment. The card form repeats no pictures (CardCheckout art={false}).
   // src/index.css ("The checkout as a gallery wall") draws it; tests/checkout-layout.test.js holds it.
   const many = items.length > 1;
@@ -660,24 +660,30 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   // the art where the art and the step are one column, else at the top of the step.
   const wayBack = step === 3 && !cardCheck && <WayBack onBack={leavePayment} />;
   // On a phone the art sits on the left and the step on the right (Andy, 2026-11-22: "i would like
-  // the image to the left and the options to the right"), at every step but Stripe's own form: that
-  // keeps the phone's whole width, the art above it, as before. Beside the art it would get only
-  // 199px of a 375 phone, too tight to trust a payment to. src/index.css ("A phone") draws it.
-  const side = !(step === 3 && isStripe(method));
+  // the image to the left and the options to the right") for where to send it and how to pay. The
+  // payment step, whichever way, takes the phone's whole width (2026-12-15): beside the art it had
+  // ~208px of a 390 phone, too narrow to trust a payment to (a PayPal email in two pieces, the steps
+  // folded line by line). There the piece comes first as a small header, its picture whole, its title
+  // and price beside it (paying), then the steps. src/index.css ("A phone") draws both.
+  const side = step !== 3;
+  const paying = step === 3;
   // Before any money moves, whichever way (Andy, 2026-12-02: "all sales are final", and his words for a
   // damaged piece, lib/salesTerms.js), in the step's own quiet words, the first sentence its own line, a
-  // little heavier (src/index.css). Zelle, Venmo and Cash App: the money moves in the buyer's own app while
-  // they follow the steps, so it opens the payment step, above them. Stripe's ways: under the heading,
-  // above its form (its Pay button is inside the form). On a phone, for Zelle, Venmo and Cash App, it is
-  // drawn once more across the whole width, over the art and the step, where the step's narrow column
-  // beside the art took 7 lines (src/index.css, "the terms"): one of the two shown.
-  const termsLine = (wide) => (
-    <p className={wide ? "checkout-terms checkout-terms-wide" : "checkout-terms"} style={{ fontSize:16, lineHeight:1.6, color:"var(--quiet)" }}>
+  // little heavier (src/index.css). Zelle, Venmo, Cash App and PayPal: the money moves in the buyer's own
+  // app while they follow the steps, so it opens the payment step, above them. Stripe's ways: under the
+  // heading, above its form (its Pay button is inside the form). Drawn once: the payment step has the
+  // whole width on a phone too.
+  const termsLine = () => (
+    <p className="checkout-terms" style={{ fontSize:16, lineHeight:1.6, color:"var(--quiet)" }}>
       <strong className="checkout-terms-final">{SALES_FINAL}</strong>{" "}{DAMAGED}
     </p>
   );
   const sendWay = step === 3 && (method === "zelle" || method === "venmo" || method === "cashapp" || method === "paypal");
-  const termsWide = sendWay && termsLine(true);
+  // Where the money goes, large: wrapped only where it naturally parts (Handle.jsx), with a quiet "Copy"
+  // beside it, since the collector types it into their own app (CopyButton.jsx: "Copied", never a dialog).
+  const payee = (handle) => (
+    <div className="pay-to"><div className="zelle-contact"><Handle text={handle} /></div><CopyButton text={handle} label={`Copy ${handle}`} word /></div>
+  );
   const sendVia = (name, to, how) => (
     <div className="pay-detail">
       <h2 className="checkout-q">Send via {name}</h2>
@@ -690,9 +696,8 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
 
   return (
     <div className={fullPage ? "checkout-page-bg checkout-gallery-page" : "modal-bg checkout-gallery-bg"} onClick={fullPage ? undefined : onClose}>
-      <div ref={box} className={`checkout checkout-buy checkout-gallery${fullPage ? " checkout-fullpage" : ""}${side ? " checkout-side" : ""}`} {...asWindow} onClick={e => e.stopPropagation()}>
+      <div ref={box} className={`checkout checkout-buy checkout-gallery${fullPage ? " checkout-fullpage" : ""}${side ? " checkout-side" : ""}${paying ? " checkout-paying" : ""}`} {...asWindow} onClick={e => e.stopPropagation()}>
         <button className="modal-close checkout-x" aria-label="Close" onClick={onClose}>✕</button>
-        {termsWide}
         {wayBack}
         {wall}
         <div ref={stepsBox} className={`checkout-steps${stepsH ? " is-measured" : ""}`} style={stepsH ? { "--steps-h": `${stepsH}px` } : undefined}>
@@ -762,23 +767,23 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
 
           {step === 3 && (
             <>
-              {sendWay && termsLine(false)}
+              {sendWay && termsLine()}
               {method === "zelle" && sendVia("Zelle",
-                <><div style={{ fontSize:16, color:"var(--quiet)", marginBottom:5 }}>Send to this {settings.zelleLabel}:</div><div className="zelle-contact">{settings.zelleContact}</div></>,
-                <>1. Open your bank app → Zelle<br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong> to <strong>{settings.zelleContact}</strong><br />3. Memo: write <strong>{memo}</strong> in your Zelle memo/note<br />4. Confirm below — we ship once payment clears ✓</>)}
+                <><div style={{ fontSize:16, color:"var(--quiet)", marginBottom:5 }}>Send to this {settings.zelleLabel}:</div>{payee(settings.zelleContact)}</>,
+                <>1. Open your bank app → Zelle<br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong> to <strong><Handle text={settings.zelleContact} /></strong><br />3. Memo: write <strong>{memo}</strong> in your Zelle memo/note<br />4. Confirm below — we ship once payment clears ✓</>)}
               {method === "venmo" && sendVia("Venmo",
-                <div className="zelle-contact">{venmoHandle}</div>,
-                <>1. Open Venmo → Search <strong>{venmoHandle}</strong><br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong><br />3. Note: write <strong>{memo}</strong> in the Venmo note<br />4. Confirm below — we ship once payment clears ✓</>)}
+                payee(venmoHandle),
+                <>1. Open Venmo → Search <strong><Handle text={venmoHandle} /></strong><br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong><br />3. Note: write <strong>{memo}</strong> in the Venmo note<br />4. Confirm below — we ship once payment clears ✓</>)}
               {method === "cashapp" && sendVia("Cash App",
-                <div className="zelle-contact">{cashAppHandle}</div>,
-                <>1. Open Cash App → Search <strong>{cashAppHandle}</strong><br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong><br />3. Note: write <strong>{memo}</strong> in the Cash App note<br />4. Confirm below — we ship once payment clears ✓</>)}
+                payee(cashAppHandle),
+                <>1. Open Cash App → Search <strong><Handle text={cashAppHandle} /></strong><br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong><br />3. Note: write <strong>{memo}</strong> in the Cash App note<br />4. Confirm below — we ship once payment clears ✓</>)}
               {/* PayPal (Andy, 2026-12-14): "Goods and services", so the collector's purchase is protected by PayPal and
                   the collector pays no fee for it (the shop does: Admin -> Settings -> PayPal says how much). */}
               {method === "paypal" && sendVia("PayPal",
-                <div className="zelle-contact">{atBreak(paypalHandle)}</div>,
-                <>1. Open PayPal → Send to <strong>{paypalHandle}</strong><br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong><br />3. Choose <strong>Goods and services</strong>, for PayPal&apos;s Purchase Protection<br />4. Note: write <strong>{memo}</strong> in the PayPal note<br />5. Confirm below — we ship once payment clears ✓</>)}
+                payee(paypalHandle),
+                <>1. Open PayPal → Send to <strong><Handle text={paypalHandle} /></strong><br />2. Send <strong>${Number(amountDue||0).toLocaleString()}</strong><br />3. Choose <strong>Goods and services</strong>, for PayPal&apos;s Purchase Protection<br />4. Note: write <strong>{memo}</strong> in the PayPal note<br />5. Confirm below — we ship once payment clears ✓</>)}
               {isStripe(method) && <h2 className="checkout-q">{stripeQ}</h2>}
-              {!sendWay && termsLine(false)}
+              {!sendWay && termsLine()}
               {isStripe(method) && pay && (
                 <CardCheckout pay={pay} artworks={items} art={false} onFail={cardFormFailed} onComplete={cardComplete} check={cardCheck} />
               )}

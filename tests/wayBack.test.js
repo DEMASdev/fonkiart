@@ -222,8 +222,11 @@ test("it is drawn in two places in the checkout and ONE shows at each width: abo
   assert.ok(from > 0, "beside the art on a computer: not above it");
   const after = css.slice(from);
   assert.match(after, /@media \(max-width:899px\) \{\n {2}\.checkout > \.way-back \{ display:block;[^}]*\}\n {2}\.checkout > \.way-back \+ \.checkout-wall \{[^}]*\}\n {2}\.checkout-steps \.way-back \{ display:none; \}\n\}/);
-  assert.match(after, /@media \(max-width:640px\) \{\n {2}\.checkout-side > \.way-back \{ display:none; \}\n {2}\.checkout-side > \.way-back \+ \.checkout-wall \{[^}]*\}\n {2}\.checkout-side \.checkout-steps \.way-back \{ display:block; \}\n\}/);
+  // A phone too: its payment step has the whole width (checkout-paying, 2026-12-15), so the way back is
+  // above the art there, as on a tablet; no phone rule puts it back beside the art.
+  assert.doesNotMatch(css, /\.checkout-side > \.way-back|\.checkout-side \.checkout-steps \.way-back/, "a phone: above the art, never beside it");
   const jsx = read("components/CheckoutModal.jsx");
+  assert.match(jsx, /const side = step !== 3;/, "the way back is on the payment step only, where a phone is never beside the art");
   assert.equal((jsx.match(/\{wayBack\}/g) || []).length, 2, "two places");
   assert.match(jsx, /\{wayBack\}\n\s*\{wall\}/, "above the art");
   assert.match(jsx, /<p className="checkout-eyebrow">[^\n]*\n\s*\{wayBack\}/, "and at the top of the step");

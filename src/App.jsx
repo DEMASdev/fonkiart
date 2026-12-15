@@ -48,7 +48,7 @@ import { liveCart } from "./lib/liveCart";
 import CardReturnPage from "./pages/CardReturnPage";
 import { readCardReturn, dropCardOrder, withoutTitles } from "./lib/cartOrder";
 import { firstEntry, newEntry, samePageAgain } from "./lib/backInside";
-import { readAdminLink, withoutAdminLink, askOpenList } from "./lib/adminLink";
+import { readAdminLink, withoutAdminLink, askOpenList, isAdminDoor } from "./lib/adminLink";
 import { readUnsubscribe, withoutUnsubscribe } from "./lib/unsubscribeLink";
 import ThreadPage from "./pages/ThreadPage";
 import UnsubscribePage from "./pages/UnsubscribePage";
@@ -111,6 +111,9 @@ export default function App() {
   // Admin -> Orders with the list it is about open. Read once (Admin's tab is set to Orders here, before
   // it is read below), then taken out of the address bar.
   const [adminLink]    = useState(() => { const link = readAdminLink(window.location.search); if (link) keep.set("fonkiart-admin-tab", "orders"); return link; });
+  // fonkiart.com/admin (vercel.json sends it to /#/admin): Admin, which asks for its password on a device that isn't
+  // signed in (src/lib/adminLink.js isAdminDoor). Read once, then taken out of the address bar.
+  const [adminDoor]    = useState(() => isAdminDoor(window.location.hash));
   const [deepModal, setDeepModal] = useState(null);
   const [deepPriceInquiry, setDeepPriceInquiry] = useState(null);
   // "#admin-reset=<token>" / "#reset=<token>" are the links in the admin and customer
@@ -128,7 +131,7 @@ export default function App() {
   // site not a chat site").
   // The invoice link (?invoice=<token>) does the same (Andy, 2026-11-17: "should go to
   // the site ... not to some lost page somewhere").
-  const [page, setPage] = useState(() => (threadToken ? "conversation" : invoiceToken ? "invoice" : cardReturn ? "card-return" : unsubToken ? "unsubscribe" : resetLink ? "home" : giveawayToken ? "giveaway-confirm" : adminLink ? "admin" : readPreview(window.location.search) ? "home" : keep.get("fonkiart-page") || "home"));
+  const [page, setPage] = useState(() => (threadToken ? "conversation" : invoiceToken ? "invoice" : cardReturn ? "card-return" : unsubToken ? "unsubscribe" : resetLink ? "home" : giveawayToken ? "giveaway-confirm" : adminDoor ? "admin" : adminLink ? "admin" : readPreview(window.location.search) ? "home" : keep.get("fonkiart-page") || "home"));
   const pageRef = useRef(page);
   useEffect(() => { pageRef.current = page; }, [page]);
   useEffect(() => {
@@ -193,6 +196,9 @@ export default function App() {
     askOpenList(adminLink);
     window.history.replaceState(window.history.state, "", window.location.pathname + withoutAdminLink(window.location.search) + window.location.hash);
   }, [adminLink]);
+  useEffect(() => {
+    if (adminDoor) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }, [adminDoor]);
   const setAdminTab = (t) => { keep.set("fonkiart-admin-tab", t); setAdminTabState(t); };
   // The Collectors Room leads back to where it was opened from (Andy: "when going to the collectors
   // room there's no way back to the orders page"): from Admin, "← Back to Orders". Kept beside the

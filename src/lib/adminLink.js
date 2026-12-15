@@ -22,6 +22,13 @@ export function withoutAdminLink(search) {
   return rest ? `?${rest}` : "";
 }
 
+// fonkiart.com/admin and /admin/, the address Aliana types or bookmarks: vercel.json sends both to /#/admin (the shop
+// is one page, so a path of its own would be Vercel's 404), and App.jsx opens Admin for it, which asks for its
+// password on a device that isn't signed in. Before 2026-12-15 /admin was a 404 and #/admin opened whatever page
+// that browser was on last.
+export const ADMIN_DOOR = "#/admin";
+export const isAdminDoor = (hash) => /^#\/admin\/?$/.test(String(hash ?? ""));
+
 // The wish, kept for this tab only. A private window may refuse storage: then the list just
 // starts closed, as it always did.
 const session = () => { try { return globalThis.sessionStorage || null; } catch { return null; } };

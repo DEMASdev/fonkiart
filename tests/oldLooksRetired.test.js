@@ -61,8 +61,11 @@ test("the old copies are gone, and nothing in the shop points to them", () => {
 });
 
 test("every other line of vercel.json is as it was", () => {
-  const [www, ...old] = cfg.redirects;
+  const [www, ...rest] = cfg.redirects;
   assert.deepEqual(www, { source: "/:path((?!api/).*)", has: [{ type: "host", value: "www.fonkiart.com" }], destination: "https://fonkiart.com/:path", permanent: true }, "the www redirect, first");
+  // Since 2026-12-15, after them, fonkiart.com/admin's two (tests/adminDoor.test.js), and nothing more.
+  const old = rest.slice(0, 8);
+  assert.deepEqual(rest.slice(8).map((r) => r.source), ["/admin", "/admin/(.*)"], "then /admin's two, last");
   assert.equal(old.length, 8, "the eight for the old copies, and nothing more");
   assert.ok(old.every((r) => /^\/new\/[Vv][23](\/\(\.\*\))?$/.test(r.source)), "every new line is one of the old copies'");
   assert.deepEqual(cfg.rewrites, [{ source: "/api/cron/reminders", destination: "/api/store?op=reminders" }, { source: "/feeds/meta-catalog.csv", destination: "/api/catalog-feed" }]);

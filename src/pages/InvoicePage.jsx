@@ -1,6 +1,6 @@
 import { useState, useEffect, useEffectEvent, useRef } from "react";
 import { SHOP_EMAIL } from "../lib/shopEmail";
-import { SALES_FINAL, DAMAGED } from "../lib/salesTerms";
+import { SALES_FINAL, DAMAGED, shipFreeLine } from "../lib/salesTerms";
 import { storeCall } from "../lib/store";
 import { canApprove, paymentOptions, findArtwork, readInvoiceParams, paidCongrats, paidByLabel, BANK_CLEARING } from "../lib/invoiceView";
 import { isPaid, PROCESSING } from "../lib/orderStatus";
@@ -11,6 +11,7 @@ import Pic from "../components/Pic";
 import Shine from "../components/Shine";
 import StarFall from "../components/StarFall";
 import CopyButton from "../components/CopyButton";
+import Handle from "../components/Handle";
 import CardCheckout from "../components/CardCheckout";
 import PayRows from "../components/PayRows";
 import { invoiceNumber } from "../lib/invoiceNumber";
@@ -19,10 +20,6 @@ import { CARD_FORM_DOWN } from "../lib/cartOrder";
 import { payTries } from "../lib/payTries";
 import { holdBack } from "../lib/backInside";
 import { payRows, isStripe, serverWays } from "../lib/payWays";
-
-// Under the total, on the computer's side and the phone's strip alike: the shop pays to send the piece
-// (Andy, 2026-12-14: "for now we pay shipping ... first free for the client").
-const SHIP_FREE = "Shipping is included, with our compliments.";
 
 // The shipping address fields that take a whole line of the form.
 const SHIP_WIDE = new Set(["ship_name", "ship_address", "ship_phone"]);
@@ -270,6 +267,9 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
   // Gone out by pickup / hand delivery (Andy, 2026-11-17): no tracking link; the page says so,
   // and a Shipped one says it is ready, like its email (src/lib/adminEmails.js).
   const pickup = (order.status === "shipped" || order.status === "delivered") && isPickup(order);
+  // Under the total: the shop pays to send the piece (Andy, 2026-12-14: "for now we pay shipping ... first free for the
+  // client"), the invoice email's own line and rule (src/lib/salesTerms.js shipFreeLine); "" on a pickup or hand delivery.
+  const shipLine = shipFreeLine(isPickup(order));
   // Paid, not shipped yet (Andy, 2026-11-17: "also we will be sending you a tracking number
   // or delivery updates if a shipping is needed !").
   const paidNote = order.status === "delivered" ? "Your order was delivered."
@@ -295,10 +295,11 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
     setPayWay(id); setCalm(""); setRetry(false); setCardMsg("");
     if (isStripe(id) && !shopView) stripeJsReady(); // the form opens sooner when tapped
   };
-  // how: one line on how to send it, where the app asks (PayPal: "Goods and services").
+  // how: one line on how to send it, where the app asks (PayPal: "Goods and services"). The name to send
+  // to wraps only where it naturally parts (Handle.jsx), with a quiet "Copy" beside it, as in the checkout.
   const sendTo = (value, where, how) => (
     <>
-      <div className="invoice-pay-value">{value}</div>
+      <div className="pay-to"><div className="invoice-pay-value"><Handle text={value} /></div><CopyButton text={value} label={`Copy ${value}`} word /></div>
       {how && <p className="pay-row-note">{how}</p>}
       <p className="pay-row-note">Include "{order.item_title}" or <span style={{whiteSpace:"nowrap"}}>"{invNum}"</span> in the {where}.</p>
       <CopyButton text={invNum} size={13} caption="Tap here to copy to your clipboard" />
@@ -354,7 +355,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
       <span className="invoice-label">Artwork / Item</span>
       <span className="inv-strip-title">{order.item_title}</span>
       <span className="inv-strip-total"><span className="invoice-label">{totalLabel}</span> <span className="inv-strip-money">{amountText}</span>
-        {!isPickup(order) && <span className="inv-strip-ship">{SHIP_FREE}</span>}</span>
+        {shipLine && <span className="inv-strip-ship">{shipLine}</span>}</span>
     </span>
   );
   const shipGone = order.status === "shipped" || order.status === "delivered";
@@ -412,7 +413,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
           </div>
           {/* The shop pays to send the piece (Andy, 2026-12-14: "for now we pay shipping ... first free for the client"),
               so the collector reads it under the total. Not on a pickup or hand delivery: nothing ships. */}
-          {!isPickup(order) && <p className="invoice-ship-free">{SHIP_FREE}</p>}
+          {shipLine && <p className="invoice-ship-free">{shipLine}</p>}
         </div>
       </aside>
       <div className="inv-side-steps">

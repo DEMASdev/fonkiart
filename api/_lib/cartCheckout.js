@@ -55,10 +55,39 @@ import { foundLine, roomLine } from "../../src/lib/spokenFor.js";
 import { bankFailed, bankFailedShop, bankFailedShopSubject, bankFailedSubject, cartPaidShop, cartPaidSubject, cartReceived, cartReceivedSubject } from "./cartEmails.js";
 import { couponPrices } from "../../src/lib/couponSize.js";
 import { paidAtFor } from "./paidAt.js";
-import { refuseOff } from "./payOn.js";
+import { refuseOff, opPayWays } from "./payOn.js";
+import { orWords, ownWayNames } from "../../src/lib/payWays.js";
 
+// The shop's own ways the Cart's checkout offers right now, by name, in its order ("Zelle", "Venmo", "Cash App",
+// "PayPal"). The checkout's own rule (src/lib/payWays.js ownWayNames): each switched on AND with its contact or
+// name, Zelle's, Venmo's and Cash App's in the Settings row, the shop's PayPal in the pay switches' note
+// (payOn.js), so a line naming them and the checkout can never disagree. A note that can't be read: none off and
+// no PayPal, as the shop itself reads it then (src/lib/payOff.js). Settings that can't be read: none, so no way is
+// ever named that may not be offered.
+export async function shopWaysNow(db) {
+  let note = { off: [], paypal: "" };
+  try { note = await opPayWays(db); } catch (e) {
+    console.error("store: couldn't read the pay switches, so the ways named are the Settings' own, PayPal left out:", e?.message || e);
+  }
+  try {
+    const { data, error } = await db.from("Settings").select("*").eq("id", 1).maybeSingle();
+    if (error) throw error;
+    return ownWayNames({ ...(data || {}), payOff: note.off, paypalHandle: note.paypal });
+  } catch (e) {
+    console.error("store: couldn't read the Settings, so no way to pay is named:", e?.message || e);
+    return [];
+  }
+}
+// The other ways to pay, named where the card can't take an order (shopWaysNow), so a buyer is never sent to a
+// way that isn't there. ways: orWords' "Zelle, Venmo, Cash App or PayPal"; "" when none is offered, and then the
+// buyer is pointed to Fonkiart itself. Read only when a card payment is refused, never on the way to paying.
+export const otherWays = async (db) => orWords(await shopWaysNow(db));
 // The checkout's own words when card payments are off (src/components/CheckoutModal.jsx).
-export const CARD_SOON = "Card payment is being set up. Please use Zelle or contact Fonkiart directly.";
+export const cardSoon = (ways) => `Card payment is being set up. Please ${ways ? `use ${ways}, or ` : ""}contact Fonkiart directly.`;
+// A piece the card can't price (priceCart): it can still be ordered another way.
+export const stillOrder = (ways) => (ways ? `You can still order it with ${ways}.` : "Please contact Fonkiart directly to order it.");
+// A saved order the card can't take here any more (opCartAgain).
+export const notByCard = (ways) => `This order can't be paid by card here. ${ways ? `You can still pay it with ${ways}, or contact Fonkiart.` : "Please contact Fonkiart."}`;
 // ...and when the card form can't open inside fonkiart.com: nothing saved, nothing charged. The
 // browser's copy (src/lib/cartOrder.js) lets the checkout say it calmly, with Try Again and
 // another way to pay; tests/checkout-flow.test.js checks the two agree.
@@ -122,15 +151,16 @@ export const soldLine = (title) => `“${title}” has already been sold. Please
 // carry the id of the piece priced (id), which the order then keeps (storeOps.js opOrder).
 export async function priceCart(db, items, sizes, check) {
   const arts = await Promise.all(items.map(i => findPricedArtworkById(db, i.id, i.title)));
-  const prices = items.map(({ title }, n) => {
+  const prices = [];
+  for (const [n, { title }] of items.entries()) {
     const art = arts[n];
     const name = `“${title}”`;
-    if (!art) throw new InputError(`We couldn't find ${name} in the shop to price it, so it can't be paid by card here. You can still order it with Zelle, Venmo or Cash App.`, 409);
+    if (!art) throw new InputError(`We couldn't find ${name} in the shop to price it, so it can't be paid by card here. ${stillOrder(await otherWays(db))}`, 409);
     if (art.isSold === true) throw new InputError(soldLine(title), 409);
     const price = artPrice(art);
-    if (price === null) throw new InputError(`${name} has no price yet, so it can't be paid by card. You can still order it with Zelle, Venmo or Cash App.`, 409);
-    return price;
-  });
+    if (price === null) throw new InputError(`${name} has no price yet, so it can't be paid by card. ${stillOrder(await otherWays(db))}`, 409);
+    prices.push(price);
+  }
   await check?.(items.map(({ title }, n) => ({ title, art: arts[n] })));
   const { amounts, total, off, size } = couponPrices(prices, sizes);
   return { items: items.map(({ title }, n) => ({ title, amount: amounts[n], image: cardImage(arts[n].image), id: arts[n].id })), total, off, size };
@@ -165,7 +195,7 @@ async function spokenFor(db, op, pieces, who, collector) {
 // saveOrder: opOrder, handed in by the router (storeOps.js) so this file needs nothing from it.
 // collector: is a signed-in collector asking (storeOps.js signedInCollector), handed in likewise.
 export async function opCartCard(db, body, mail, saveOrder, { collector } = {}) {
-  if (!cardReady()) throw new InputError(CARD_SOON, 409);
+  if (!cardReady()) throw new InputError(cardSoon(await otherWays(db)), 409);
   const key = formKey("cart-card", body);
   const check = (pieces) => spokenFor(db, "cart-card", pieces, { emails: [body.customer?.email, ...heldFor(body.holdFor)] }, collector);
   const order = await saveOrder(db, body, mail, { price: (items, sizes) => priceCart(db, items, sizes, check) });
@@ -467,7 +497,7 @@ async function lastPage(op, sessionId, ref, ids) {
 //    gives back the email the rows now hold (the checkout names the order by it next time).
 // helpers: storeOps.js checkoutDetails and clientOnce, handed in by the router.
 export async function opCartAgain(db, body, mail, helpers = {}) {
-  if (!cardReady()) throw new InputError(CARD_SOON, 409);
+  if (!cardReady()) throw new InputError(cardSoon(await otherWays(db)), 409);
   const { ref, ids, rows: found } = await savedCart(db, body);
   const checked = body.customer != null && helpers.checkoutDetails ? helpers.checkoutDetails(body.customer) : null;
   let rows = found;
@@ -485,7 +515,7 @@ export async function opCartAgain(db, body, mail, helpers = {}) {
   if (sold) throw new InputError(`“${sold.item_title}” has already been sold, so this order can't be paid by card. Please contact Fonkiart.`, 409);
   const pageVouches = !!last && last.amount_total === sumCents(rows) && String(last.currency).toLowerCase() === "usd";
   const pricesVouch = rows.every((r, n) => arts[n] && cents(artPrice(arts[n])) === cents(r.amount));
-  if (!pageVouches && !pricesVouch) throw new InputError("This order can't be paid by card here. You can still pay it with Zelle, Venmo or Cash App, or contact Fonkiart.", 409);
+  if (!pageVouches && !pricesVouch) throw new InputError(notByCard(await otherWays(db)), 409);
   const key = formKey("cart-again", body); // before the page before is closed: no form, no change
   // Held for this buyer again while the new form is open; held by another collector by now (this
   // order's last form lapsed): refused, before the page before is touched.

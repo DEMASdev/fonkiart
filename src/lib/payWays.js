@@ -87,6 +87,13 @@ export const cartWays = (settings) => {
     paypal: !off.includes("paypal") && !!shopName(settings?.paypalHandle),
   };
 };
+// The shop's own ways the Cart's checkout offers, by name, in its order ("Zelle", "Venmo", "Cash App",
+// "PayPal"): cartWays' rule, so every line that names them says exactly what the checkout shows. The Cart's
+// "Tap Checkout to pay by card again, or with ..." (src/pages/CartPage.jsx) and the server's "You can still
+// order it with ..." (api/_lib/cartCheckout.js shopWaysNow) both read it.
+export const ownWayNames = (settings) => payRows({ ...cartWays(settings), card: false }).map((r) => r.label);
+// Those names as a buyer reads them: "Zelle, Venmo, Cash App or PayPal", "Zelle or PayPal", "Zelle"; "" for none.
+export const orWords = (names = []) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0] || "");
 
 // The server's `ways` from its card-setup answer, or null when it says nothing (an older server)
 // or could not be reached: then the rows are an older server's (WAYS_BEFORE).

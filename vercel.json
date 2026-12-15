@@ -21,7 +21,9 @@
     { "source": "/new/V3", "destination": "/?look=v3", "permanent": true },
     { "source": "/new/V3/(.*)", "destination": "/?look=v3", "permanent": true },
     { "source": "/new/v3", "destination": "/?look=v3", "permanent": true },
-    { "source": "/new/v3/(.*)", "destination": "/?look=v3", "permanent": true }
+    { "source": "/new/v3/(.*)", "destination": "/?look=v3", "permanent": true },
+    { "source": "/admin", "destination": "/#/admin", "permanent": false },
+    { "source": "/admin/(.*)", "destination": "/#/admin", "permanent": false }
   ],
   "rewrites": [
     { "source": "/api/cron/reminders", "destination": "/api/store?op=reminders" },

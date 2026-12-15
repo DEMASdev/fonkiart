@@ -29,7 +29,8 @@ async function copyText(text) {
 
 // caption: show words on the button too, on a line of its own (Andy, 2026-11-17: the pay
 // lines read better as the sentence, then "Tap here to copy to your clipboard [icon]").
-export default function CopyButton({ text, label = "Copy invoice number", size = 14, caption = "" }) {
+// word: a quiet "Copy" beside a name to send money to (the checkout's payment step), saying "Copied" once done.
+export default function CopyButton({ text, label = "Copy invoice number", size = 14, caption = "", word = false }) {
   const [copied, setCopied] = useState(false);
   const onClick = async (e) => {
     e.preventDefault();
@@ -45,6 +46,13 @@ export default function CopyButton({ text, label = "Copy invoice number", size =
     return (
       <button type="button" className={`copy-btn copy-btn-line${copied ? " is-copied" : ""}`} onClick={onClick} aria-label={copied ? "Copied to your clipboard" : `${label} to your clipboard`}>
         <span>{copied ? "Copied to your clipboard" : caption}</span>{icon}
+      </button>
+    );
+  }
+  if (word) {
+    return (
+      <button type="button" className={`copy-btn copy-btn-word${copied ? " is-copied" : ""}`} onClick={onClick} aria-label={copied ? "Copied" : label}>
+        {icon}<span>{copied ? "Copied" : "Copy"}</span>
       </button>
     );
   }

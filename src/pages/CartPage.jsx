@@ -1,7 +1,7 @@
 import { useState, useEffect, useEffectEvent } from "react";
 import { storeCall } from "../lib/store";
 import { readCardOrder, dropCardOrder, matchesCart, cardOrderBody } from "../lib/cartOrder";
-import { payRows, cartWays } from "../lib/payWays";
+import { ownWayNames, orWords } from "../lib/payWays";
 import ArtworkModal from "../components/ArtworkModal";
 import CheckoutModal from "../components/CheckoutModal";
 import PaidThanks from "../components/PaidThanks";
@@ -70,10 +70,10 @@ export default function CartPage({ cart, removeFromCart, addToCart, items, setti
   // The card payment is in: only now do its pieces leave the cart. The checkout keeps showing
   // the order from this copy until it is closed, as after a Zelle order.
   const paidByCard = (titles) => { setPlaced([...cart]); onPaid?.(titles); };
-  // The shop's own ways the checkout offers, by name ("Zelle, Venmo or Cash App", "Zelle or Cash
-  // App"): each only with its name or contact in Settings (src/lib/payWays.js). None: no "or with".
-  const byHand = payRows({ ...cartWays(settings), card: false }).map(r => r.label);
-  const byHandWords = byHand.length > 1 ? `${byHand.slice(0, -1).join(", ")} or ${byHand.at(-1)}` : byHand[0];
+  // The shop's own ways the checkout offers, by name ("Zelle, Venmo, Cash App or PayPal", "Zelle or
+  // Cash App"): each only switched on and with its name or contact in Settings, the checkout's own rule
+  // (src/lib/payWays.js ownWayNames, as the server's "You can still order it with ..."). None: no "or with".
+  const byHandWords = orWords(ownWayNames(settings));
 
   if (back?.state === "paid") return (
     <div className="inv-embed pay-return">

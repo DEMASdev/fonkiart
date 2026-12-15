@@ -7,7 +7,7 @@
 
 import { orderTracking, orderTrackingLink, carrierLabel, isPickup } from "./tracking.js";
 import { SHOP_EMAIL } from "./shopEmail.js";
-import { SALES_TERMS } from "./salesTerms.js";
+import { SALES_TERMS, shipFreeLine } from "./salesTerms.js";
 
 const C = { ink: "#1c1a18", muted: "#9e7fa0", gold: "#b8923f", line: "#e8c97a" };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -21,7 +21,10 @@ export { esc };
 
 const YOURS = `<p style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:24px;line-height:1.3;color:${C.ink};">Congratulations,<br>you made it yours!</p>`;
 
-export function invoiceEmail({ invNum, invDate, firstName, itemTitle, notes, dueDate, amount, link }) {
+// pickup: the order is picked up or hand delivered (src/lib/tracking.js isPickup): then nothing is said of shipping.
+// Otherwise, under the total, the invoice page's own line (src/lib/salesTerms.js shipFreeLine): shipping is included.
+export function invoiceEmail({ invNum, invDate, firstName, itemTitle, notes, dueDate, amount, link, pickup = false }) {
+  const ship = shipFreeLine(pickup);
   const row = (label, value, size = 16) => `<tr><td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:${C.muted};">${label}</td><td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:${size}px;color:${C.ink};text-align:right;">${value}</td></tr>`;
   const content = `<p style="margin:0 0 18px;font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:${C.muted};">Invoice ${esc(invNum)} · ${esc(invDate)}</p>`
     + `<p style="margin:0 0 8px;">Hi ${esc(firstName)},</p>`
@@ -30,7 +33,9 @@ export function invoiceEmail({ invNum, invDate, firstName, itemTitle, notes, due
     + row("Artwork / Item", esc(itemTitle), 18)
     + (notes ? row("Notes", esc(notes)) : "")
     + (dueDate ? row("Due Date", esc(dueDate)) : "")
-    + `<tr><td style="padding:14px 0 0;font-size:17px;font-weight:bold;color:${C.ink};">Total Due</td><td style="padding:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:25px;font-weight:bold;color:${C.gold};text-align:right;">$${money(amount)}</td></tr></table>`
+    + `<tr><td style="padding:14px 0 0;font-size:17px;font-weight:bold;color:${C.ink};">Total Due</td><td style="padding:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:25px;font-weight:bold;color:${C.gold};text-align:right;">$${money(amount)}</td></tr>`
+    + (ship ? `<tr><td colspan="2" style="padding:6px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:19px;font-style:italic;line-height:1.4;color:${C.muted};text-align:right;">${esc(ship)}</td></tr>` : "")
+    + `</table>`
     + small("You pay after you confirm. The ways to pay show on the invoice page.")
     + button(link, "Review &amp; Confirm →")
     + small(`Questions? Reply to this email or contact us at ${contact()}.`);

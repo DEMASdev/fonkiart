@@ -48,15 +48,17 @@ test("no buyer-facing file shows the shop's Gmail address: only the shop's insid
 test("the Zelle payee is read only to pay by Zelle", () => {
   const reads = others.filter((f) => /zelleContact/.test(read(f)));
   assert.deepEqual(reads.sort(), ["src/components/CheckoutModal.jsx", "src/constants.js", "src/lib/invoiceView.js", "src/lib/payWays.js"], "not the Privacy or Contact page");
-  for (const l of read("src/components/CheckoutModal.jsx").split("\n").filter((x) => x.includes("zelleContact"))) assert.match(l, /zelle-contact|→ Zelle/, l.trim().slice(0, 160));
+  // payee(...) draws the big zelle-contact line, with its Copy (src/components/CheckoutModal.jsx).
+  for (const l of read("src/components/CheckoutModal.jsx").split("\n").filter((x) => x.includes("zelleContact"))) assert.match(l, /zelle-contact|→ Zelle|payee\(settings\.zelleContact\)/, l.trim().slice(0, 160));
   assert.match(read("src/lib/invoiceView.js"), /const zelle {3}= allowed\("zelle"\) {3}\? \(val\(order\.zelle_contact\) \|\| val\(settings\.zelleContact\)\) : null;/);
 });
 
 test("the Zelle line still shows Settings' Zelle email or phone, whatever it is", async () => {
   const { paymentOptions } = await load("src/lib/invoiceView.js");
   for (const zelle of [PHONE, "zelle-payee@example.com"]) assert.equal(paymentOptions({}, { zelleContact: zelle }).zelle, zelle);
-  assert.match(read("src/components/CheckoutModal.jsx"), /<div className="zelle-contact">\{settings\.zelleContact\}<\/div>/, "the address to send the money to");
-  assert.match(read("src/components/CheckoutModal.jsx"), /Send <strong>\$\{Number\(amountDue\|\|0\)\.toLocaleString\(\)\}<\/strong> to <strong>\{settings\.zelleContact\}<\/strong>/);
+  assert.match(read("src/components/CheckoutModal.jsx"), /Send to this \{settings\.zelleLabel\}:<\/div>\{payee\(settings\.zelleContact\)\}/, "the address to send the money to");
+  assert.match(read("src/components/CheckoutModal.jsx"), /const payee = \(handle\) => \(\s*<div className="pay-to"><div className="zelle-contact"><Handle text=\{handle\} \/>/, "large, as it is");
+  assert.match(read("src/components/CheckoutModal.jsx"), /Send <strong>\$\{Number\(amountDue\|\|0\)\.toLocaleString\(\)\}<\/strong> to <strong><Handle text=\{settings\.zelleContact\} \/><\/strong>/);
 });
 
 test("the address the emails are sent from is never shown to a buyer on the site", () => {

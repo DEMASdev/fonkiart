@@ -7,7 +7,8 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { STORE_OPS, GET_OPS, opOrder } from "../api/_lib/storeOps.js";
-import { CARD_SOON, CARD_FORM_DOWN, CARD_NOTE, cartPaidFor, isCartPage } from "../api/_lib/cartCheckout.js";
+import { cardSoon, stillOrder, notByCard, CARD_FORM_DOWN, CARD_NOTE, cartPaidFor, isCartPage } from "../api/_lib/cartCheckout.js";
+import { ownWayNames, orWords } from "../src/lib/payWays.js";
 import { cartReceived, cartPaidShop } from "../api/_lib/cartEmails.js";
 import { readSlot } from "../api/_lib/emails.js";
 import { artPrice } from "../api/_lib/artworks.js";
@@ -144,8 +145,11 @@ const artworks = () => [
   art({ id: "2", title: "Madame Mango", image: PHOTO("mango"), price: "350", salePrice: "300" }), // on sale: 300
   art({ id: "3", title: "Sea Turtle Print", image: PHOTO("turtle"), category: "Art Prints", price: 45 }),
 ];
+// The shop's Settings row as Admin -> Settings keeps it: Zelle, Venmo and Cash App filled in (PayPal lives in the
+// server's own note, payOn.js, none here: so PayPal is not offered, and not named).
+const SETTINGS = { id: 1, couponDiscount: 15, zelleContact: "pay@example.test", venmoHandle: "@Shop-Venmo-Test", cashAppHandle: "$Shop-Cash-Test" };
 const shop = (over = {}, opts = {}) => fakeDb({
-  Settings: [{ id: 1, couponDiscount: 15 }],
+  Settings: [{ ...SETTINGS }],
   Leads: [{ id: 7, email: "jane@x.co", coupon_code: "FK-1111-2222", coupon_used: false }],
   Orders: [{ id: 999, item_title: "An older order", amount: 90, status: "paid", client_email: "old@x.co" }],
   Clients: [],
@@ -283,15 +287,73 @@ test("a piece that is sold, can't be found or has no price refuses the card paym
   }
 });
 
-test("card payments OFF: today's message, and nothing is saved or asked of Stripe", async () => {
+test("card payments OFF: today's message, naming the ways the checkout offers, and nothing is saved or asked of Stripe", async () => {
   delete process.env.STRIPE_SECRET_KEY;
   const stripe = fakeStripe();
   const db = shop(), mail = mailbox();
-  await assert.rejects(cartCard(db, checkout(), mail), (e) => e.status === 409 && e.message === CARD_SOON);
-  assert.equal(CARD_SOON, "Card payment is being set up. Please use Zelle or contact Fonkiart directly.");
+  const said = "Card payment is being set up. Please use Zelle, Venmo or Cash App, or contact Fonkiart directly.";
+  await assert.rejects(cartCard(db, checkout(), mail), (e) => e.status === 409 && e.message === said);
+  assert.equal(cardSoon("Zelle, Venmo or Cash App"), said);
+  assert.equal(cardSoon(""), "Card payment is being set up. Please contact Fonkiart directly.", "no way offered: none named");
   assert.equal(db.writes.length, 0);
   assert.equal(mail.sent.length, 0);
   assert.equal(stripe.calls.length, 0);
+});
+
+// "You can still order it with ...": the ways named are the ones the checkout offers right now, by the checkout's own
+// rule (src/lib/payWays.js cartWays: switched on AND filled in), so the two can never disagree. PayPal is named only
+// with its switch on and the shop's PayPal saved (the server's note, payOn.js); before 2026-12-15 every line said
+// "Zelle, Venmo or Cash App", whatever was on.
+// The note as Storage holds it: given (an object), missing (undefined), or unreadable ("broken").
+const withNote = (db, note) => { db.storage = { from: () => ({
+  download: async (f) => {
+    assert.equal(f, "pay-ways.json");
+    if (note === "broken") return { data: null, error: { statusCode: "500", message: "storage is down" } };
+    if (note === undefined) return { data: null, error: { statusCode: "404", message: "not found" } };
+    return { data: { text: async () => JSON.stringify(note) }, error: null };
+  },
+}) }; return db; };
+test("the other ways named are the checkout's own: PayPal only switched on AND saved, a way off or blank never named", async () => {
+  const PAYPAL = "art@example.test";
+  for (const [label, settings, note, words] of [
+    ["PayPal on and saved", {}, { off: [], paypal: PAYPAL }, "Zelle, Venmo, Cash App or PayPal"],
+    ["PayPal switched off", {}, { off: ["paypal"], paypal: PAYPAL }, "Zelle, Venmo or Cash App"],
+    ["PayPal blank", {}, { off: [], paypal: "" }, "Zelle, Venmo or Cash App"],
+    ["no note yet: none off, no PayPal", {}, undefined, "Zelle, Venmo or Cash App"],
+    ["Zelle and Venmo switched off", {}, { off: ["zelle", "venmo"], paypal: PAYPAL }, "Cash App or PayPal"],
+    ["Venmo blank in Settings", { venmoHandle: "  " }, { off: [], paypal: PAYPAL }, "Zelle, Cash App or PayPal"],
+    ["only PayPal", { zelleContact: "", venmoHandle: "", cashAppHandle: "" }, { off: [], paypal: PAYPAL }, "PayPal"],
+    ["nothing offered", {}, { off: ["zelle", "venmo", "cashapp", "paypal"], paypal: PAYPAL }, ""],
+    ["the note can't be read: PayPal left out", {}, "broken", "Zelle, Venmo or Cash App"],
+  ]) {
+    const row = { ...SETTINGS, ...settings };
+    // The checkout's own reading of the same shop (App.jsx hands it the note's switches and PayPal).
+    const checkoutShows = orWords(ownWayNames({ ...row, payOff: note?.off, paypalHandle: note?.paypal }));
+    if (note !== "broken") assert.equal(checkoutShows, words, `${label}: the checkout offers exactly these`);
+
+    fakeStripe();
+    const priced = withNote(shop({ Settings: [row], Artworks: [art({ price: null }), ...artworks().slice(1)] }), note);
+    await assert.rejects(cartCard(priced, checkout()), (e) => e.status === 409
+      && e.message === `“Frida the manatee” has no price yet, so it can't be paid by card. ${stillOrder(words)}`, label);
+
+    const missing = withNote(shop({ Settings: [row], Artworks: artworks().slice(1) }), note);
+    await assert.rejects(cartCard(missing, checkout()), (e) => e.status === 409
+      && e.message === `We couldn't find “Frida the manatee” in the shop to price it, so it can't be paid by card here. ${stillOrder(words)}`, label);
+
+    const key = process.env.STRIPE_SECRET_KEY;
+    delete process.env.STRIPE_SECRET_KEY;
+    await assert.rejects(cartCard(withNote(shop({ Settings: [row] }), note), checkout()), (e) => e.status === 409 && e.message === cardSoon(words), label);
+    process.env.STRIPE_SECRET_KEY = key;
+  }
+  assert.equal(stillOrder("Zelle, Venmo, Cash App or PayPal"), "You can still order it with Zelle, Venmo, Cash App or PayPal.");
+  assert.equal(stillOrder(""), "Please contact Fonkiart directly to order it.", "none offered: no way named, Fonkiart itself");
+  assert.equal(notByCard("Zelle or PayPal"), "This order can't be paid by card here. You can still pay it with Zelle or PayPal, or contact Fonkiart.");
+  assert.equal(notByCard(""), "This order can't be paid by card here. Please contact Fonkiart.");
+  // The Settings can't be read: no way is named that may not be offered.
+  fakeStripe();
+  const fail = { "Settings.select": "out of reach" };
+  const blind = withNote(shop({ Artworks: [art({ price: null }), ...artworks().slice(1)] }, { fail }), { off: [], paypal: PAYPAL });
+  await assert.rejects(cartCard(blind, checkout()), (e) => e.status === 409 && e.message.endsWith(" Please contact Fonkiart directly to order it."));
 });
 
 // ── inside fonkiart.com, or not at all ──────────────────────────
