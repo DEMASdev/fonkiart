@@ -288,6 +288,9 @@ test("Clients: with the reader off, or failing, the free reader's result stands,
   assert.equal(a.box("Jane Smith").props.value, "Owen Fitzgerald");
   assert.equal(a.box("123 Main St").props.value, "40 Maple Ave", "the free reader's street");
   assert.doesNotMatch(a.screen.text(), /Read by Claude|couldn't help/);
+  // The free reader's ZIP, "0201", is not a US ZIP: it waits at its box (tests/usZip.test.js) until it is fixed, as here.
+  assert.match(a.screen.text(), /A US ZIP has 5 digits, e\.g\. 33036/);
+  a.screen.type(a.box("33101"), "60201");
   await a.screen.press("Save Client"); await settle();
   assert.equal(a.db.rows.Clients[0].name, "Owen Fitzgerald");
   a.screen.close();
