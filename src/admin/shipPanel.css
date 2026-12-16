@@ -72,6 +72,7 @@
 .ships-from-grid .is-wide { grid-column:1 / -1; }
 .ships-from-grid input { width:100%;min-height:44px;padding:8px 10px;font:inherit;font-size:16px;color:#1c1a18;background:#fff;border:1px solid #e8c97a;box-sizing:border-box; }
 .ships-from-grid input:focus-visible { outline:2px solid #df88b7;outline-offset:1px;border-color:#df88b7; }
+.ships-from-hint { font-size:16px;line-height:1.4;color:#5b4a5c;opacity:.85; }
 @media (max-width: 640px) {
   .ship-panel { padding:16px 14px; }
   .ship-sizes { grid-template-columns:repeat(2,minmax(0,1fr)); }

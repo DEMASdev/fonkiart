@@ -63,9 +63,13 @@ export function parcelOf(p) {
 }
 
 // The shop's Ships-from address (Admin -> Settings -> Ships from). Never filled in for her: until it is saved, no
-// prices are asked for.
+// prices are asked for. The one exception is the shop's name (Andy, 2026-12-15, "288a": "FONKIART" on the sender line of
+// every label): left empty, or missing from an address saved before it existed, it is SHOP_NAME, so every label carries
+// it without anyone saving the address again.
+export const SHOP_NAME = "FONKIART";
 export const FROM_FIELDS = [
   ["name", "Name"],
+  ["company", "Shop name"],
   ["street", "Street"],
   ["city", "City"],
   ["state", "State"],
@@ -73,13 +77,13 @@ export const FROM_FIELDS = [
   ["phone", "Phone"],
   ["email", "Email"],
 ];
-const FROM_MAX = { name: 100, street: 200, city: 100, state: 30, zip: 10, phone: 30, email: 200 };
-// { from } (trimmed, the state in capitals) or { problem }: what to tell her.
+const FROM_MAX = { name: 100, company: 100, street: 200, city: 100, state: 30, zip: 10, phone: 30, email: 200 };
+// { from } (trimmed, the state in capitals, the shop's name never empty) or { problem }: what to tell her.
 export function shipsFromOf(v) {
   if (!v || typeof v !== "object") return { problem: "Add the shop's Ships-from address." };
   const from = {};
   for (const [k, label] of FROM_FIELDS) {
-    const s = typeof v[k] === "string" ? v[k].trim() : "";
+    const s = (typeof v[k] === "string" ? v[k].trim() : "") || (k === "company" ? SHOP_NAME : "");
     const word = k === "zip" ? "ZIP" : label.toLowerCase();
     if (!s) return { problem: `Add the ${word}.` };
     if (s.length > FROM_MAX[k]) return { problem: `The ${word} is too long.` };

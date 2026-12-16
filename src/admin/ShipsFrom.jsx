@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { adminAction } from "../lib/adminDb";
-import { FROM_FIELDS, shipsFromOf } from "../lib/shipLabel";
+import { FROM_FIELDS, SHOP_NAME, shipsFromOf } from "../lib/shipLabel";
 import "./shipPanel.css";
 import StatePicker from "./StatePicker";
 
 // Admin -> Settings -> Ships from: the shop's own address, the return address on every shipping label (Orders ->
 // "Ship this piece", api/_lib/shipping.js). Kept on the server, never in this browser, and never filled in for her:
-// until it is saved, no label prices are asked for. Saved by its own button, apart from "Save All Settings".
+// until it is saved, no label prices are asked for. Only the shop's name starts filled in, as FONKIART, the name every
+// label carries (src/lib/shipLabel.js SHOP_NAME). Saved by its own button, apart from "Save All Settings".
 const SIGNED_OUT = "Not saved: your Admin sign-in has ended. Sign in again in the box on the screen, then save again.";
 const UNREAD = "The Ships-from address couldn't be read just now. Reload the page, then try again.";
-const EMPTY = Object.fromEntries(FROM_FIELDS.map(([k]) => [k, ""]));
-const WIDE = new Set(["name", "street", "email"]);
-const AUTO = { name: "organization", street: "street-address", city: "address-level2", state: "address-level1", zip: "postal-code", phone: "tel", email: "email" };
+const EMPTY = { ...Object.fromEntries(FROM_FIELDS.map(([k]) => [k, ""])), company: SHOP_NAME };
+const WIDE = new Set(["name", "company", "street", "email"]);
+const AUTO = { name: "name", company: "organization", street: "street-address", city: "address-level2", state: "address-level1", zip: "postal-code", phone: "tel", email: "email" };
 
 export default function ShipsFrom() {
   const [v, setV] = useState(null);
@@ -60,6 +61,7 @@ export default function ShipsFrom() {
                       onChange={(val) => { setV((x) => ({ ...x, state: val })); setSaid(null); }} />
                   : <input type={k === "email" ? "email" : k === "phone" ? "tel" : "text"} autoComplete={AUTO[k]} value={v[k]} disabled={saving}
                       onChange={(e) => { setV((x) => ({ ...x, [k]: e.target.value })); setSaid(null); }} />}
+                {k === "company" && <span className="ships-from-hint">Printed on every label beside your name.</span>}
               </label>
             ))}
           </div>

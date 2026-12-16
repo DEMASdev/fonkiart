@@ -104,7 +104,13 @@ function toAddress(order) {
   if (order.ship_phone) to.phone = order.ship_phone;
   return to;
 }
-const fromAddress = (f) => ({ name: f.name, street1: f.street, city: f.city, state: f.state, zip: f.zip, country: "US", phone: f.phone, email: f.email });
+// The label's sender: her name and, beside it, the shop's (Shippo's "company", Andy 2026-12-15: "FONKIART" on every
+// label). Left off only when it is the name itself, so the label never prints it twice.
+const fromAddress = (f) => ({
+  name: f.name,
+  ...(f.company && f.company.toLowerCase() !== f.name.toLowerCase() ? { company: f.company } : {}),
+  street1: f.street, city: f.city, state: f.state, zip: f.zip, country: "US", phone: f.phone, email: f.email,
+});
 
 // Shippo's rates -> the three carriers only, cheapest first, with what insurance and the signature add to each.
 // plain: the same parcel's rates without the signature, when the signature is on (its cost is the difference).

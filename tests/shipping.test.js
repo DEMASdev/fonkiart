@@ -172,7 +172,7 @@ test("the prices: USPS, UPS and FedEx only (no DHL, no other currency), cheapest
   assert.deepEqual(Object.keys(quote.rates).sort(), ["rate-fedex-home-01", "rate-ups-ground-01", "rate-usps-priority-01"]);
   // Shippo given the shop's address, the collector's, the parcel in inches and pounds, and asked to answer at once
   const [, body] = shippo.calls[0];
-  assert.deepEqual(body.address_from, { name: "Demo Studio", street1: "2 Example Ave", city: "Miami", state: "FL", zip: "33102", country: "US", phone: "305-555-0100", email: "studio@example.test" });
+  assert.deepEqual(body.address_from, { name: "Demo Studio", company: "FONKIART", street1: "2 Example Ave", city: "Miami", state: "FL", zip: "33102", country: "US", phone: "305-555-0100", email: "studio@example.test" });
   assert.deepEqual(body.address_to, { name: "Demo Collector", street1: "1 Example Way", city: "Miami", state: "FL", zip: "33101", country: "US" });
   assert.deepEqual(body.parcels, [{ length: "24", width: "20", height: "5", distance_unit: "in", weight: "12", mass_unit: "lb" }]);
   assert.equal(body.async, false);
@@ -543,7 +543,42 @@ test("Admin: a print opens on the Print tube with both switches off, its prices 
   s.close();
 });
 
-test("Admin -> Settings -> Ships from: never filled in for her, checked, saved on the server; the look: 16px and up, no popups", async () => {
+test("FONKIART on the sender line of every label (Andy, 2026-12-15, 288a): missing or empty is FONKIART, her own is kept, over 100 is said; Shippo is sent it as the company, never twice", async () => {
+  const { shipsFromOf, SHOP_NAME } = await load("src/lib/shipLabel.js");
+  assert.equal(SHOP_NAME, "FONKIART");
+  // the address saved before the field existed (no company at all), an empty one and a blank one: all FONKIART
+  assert.equal(shipsFromOf(FROM).from.company, "FONKIART");
+  assert.equal(shipsFromOf({ ...FROM, company: "" }).from.company, "FONKIART");
+  assert.equal(shipsFromOf({ ...FROM, company: "   " }).from.company, "FONKIART");
+  assert.equal(shipsFromOf({ ...FROM, company: null }).from.company, "FONKIART");
+  // her own, trimmed and kept as typed
+  assert.equal(shipsFromOf({ ...FROM, company: "  Fonkiart Studio IslaMorada " }).from.company, "Fonkiart Studio IslaMorada");
+  // 100 is fine, 101 is said in plain words and nothing is kept
+  assert.equal(shipsFromOf({ ...FROM, company: "F".repeat(100) }).from.company.length, 100);
+  assert.deepEqual(shipsFromOf({ ...FROM, company: "F".repeat(101) }), { problem: "The shop name is too long." });
+  // the server: the old saved address (no company) reads back with FONKIART; a too-long one is refused, never saved
+  const s = await ship();
+  const db = fakeShop();
+  assert.deepEqual(await s.shipsFromRead(db), { from: { ...FROM, company: "FONKIART", state: "FL" } });
+  await refused(s.shipsFromSet(db, { from: { ...FROM, company: "F".repeat(101) } }), 400, /^The shop name is too long\.$/);
+  assert.deepEqual(JSON.parse(db.files["ships-from.json"]), FROM, "the saved address untouched");
+  // Shippo is sent it as the address's company: FONKIART for the old address, her own when she typed one
+  const sentFrom = async (from) => {
+    const shippo = fakeShippo();
+    await s.shipRates(fakeShop({ from }), { orderId: 41, parcel: PARCEL, signature: false }, { shippo });
+    return shippo.calls.map(([, b]) => b.address_from);
+  };
+  assert.deepEqual((await sentFrom(FROM)).map((f) => [f.name, f.company]), [["Demo Studio", "FONKIART"]]);
+  assert.deepEqual((await sentFrom({ ...FROM, company: "Fonkiart Studio" })).map((f) => [f.name, f.company]), [["Demo Studio", "Fonkiart Studio"]]);
+  // every price list of the Ship dialog (every: true) carries it too
+  const every = fakeShippo();
+  await s.shipRates(fakeShop(), { orderId: 41, parcel: PARCEL, every: true }, { shippo: every });
+  assert.deepEqual([every.calls.length, every.calls.every(([, b]) => b.address_from.company === "FONKIART")], [4, true]);
+  // her name already IS the shop's name: printed once, not twice
+  assert.deepEqual((await sentFrom({ ...FROM, name: "Fonkiart" })).map((f) => [f.name, "company" in f]), [["Fonkiart", false]]);
+});
+
+test("Admin -> Settings -> Ships from: never filled in for her but the shop's name (FONKIART), checked, saved on the server; the look: 16px and up, no popups", async () => {
   const s = await ship();
   const db = fakeShop({ from: null });
   const adminAction = async (kind, payload = {}) => (kind === "ships-from" ? s.shipsFromRead(db) : s.shipsFromSet(db, payload));
@@ -551,14 +586,16 @@ test("Admin -> Settings -> Ships from: never filled in for her, checked, saved o
   const sc = draw(Screen, {});
   await settle();
   const inputs = () => sc.find((n) => n.type === "input");
-  assert.deepEqual(inputs().map((n) => n.props.value), ["", "", "", "", "", "", ""], "nothing prefilled");
+  assert.deepEqual(inputs().map((n) => n.props.value), ["", "FONKIART", "", "", "", "", "", ""], "nothing prefilled but the shop's name");
+  assert.deepEqual(inputs().slice(0, 2).map((n) => n.props.autoComplete), ["name", "organization"]);
+  assert.match(sc.text(), /Shop name\s*Printed on every label beside your name\./);
   const submit = () => sc.find((n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
   await submit();
   assert.deepEqual([sc.alerts(), db.files["ships-from.json"]], [["Add the name."], undefined]);
-  ["Demo Studio", "2 Example Ave", "Miami", "fl", "33102", "305-555-0100", "studio@example.test"].forEach((v, i) => sc.type(inputs()[i], v));
+  ["Demo Studio", "FONKIART", "2 Example Ave", "Miami", "fl", "33102", "305-555-0100", "studio@example.test"].forEach((v, i) => sc.type(inputs()[i], v));
   await submit();
   await settle();
-  assert.deepEqual(JSON.parse(db.files["ships-from.json"]), { ...FROM, state: "FL" });
+  assert.deepEqual(JSON.parse(db.files["ships-from.json"]), { ...FROM, company: "FONKIART", state: "FL" });
   assert.match(sc.text(), /✓ Saved\. Every new label goes out from this address\./);
   sc.close();
   // a wrong ZIP is said, and not saved
