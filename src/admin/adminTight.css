@@ -34,6 +34,13 @@
 .o-dlg .ship-panel { margin:0;padding:0;border:0;box-shadow:none;background:none; }
 .o-dlg .mark-paid-ask { margin-top:0; }
 
+/* ── "Saved. Ship this piece now?", right after Save Order (Andy, 2026-12-16): one line, Ship now and Later. ── */
+.o-shipnow { display:flex;flex-direction:column;gap:var(--a-4, 16px); }
+.o-shipnow-say { margin:0;font-size:17px;line-height:1.5;color:var(--ink); }
+.o-shipnow-btns { display:flex;flex-wrap:wrap;gap:var(--a-3, 12px); }
+.orders-tab .o-shipnow-btns .o-btn { min-height:var(--a-field-h, 44px);padding:8px 24px;font-size:17px; }
+.orders-tab .o-shipnow-go { font-weight:500; }
+
 /* ── Ship: how is it going out? ── */
 .o-ship { display:flex;flex-direction:column;gap:var(--a-4, 16px); }
 .o-ways-q { margin:0 0 var(--a-2, 8px);font-size:17px;font-weight:500; }

@@ -27,7 +27,8 @@ export async function addressBits({ readPicture, telegram } = {}) {
   };
 }
 const COUPONS = async () => ({ coupons: {}, choose: true, percent: 15 });
-export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS, data = DATA, readPicture, telegram } = {}) {
+// parts: stand-ins of a test's own, in place of the ones below (e.g. the Ship window's address step and its ShipPanel).
+export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS, data = DATA, readPicture, telegram, parts = {} } = {}) {
   const db = fakeAdminDb(tables, opts);
   globalThis.window ||= { location: { origin: "https://shop.example" } };
   const shipCost = await load("src/lib/shipCost.js");
@@ -53,6 +54,7 @@ export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPe
     "../lib/orderRow": await load("src/lib/orderRow.js"),
     // Which ways to pay the shop has saved: the real rule, the one the Cart's checkout reads.
     "../lib/payWays": await load("src/lib/payWays.js"),
+    ...parts,
   });
   const screen = draw(Tab, { data, action: null, onActionHandled() {}, onPending });
   await settle();

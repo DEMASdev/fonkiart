@@ -46,7 +46,15 @@ const NO_EMAIL_SENT = "No email on file, so no email was sent.";
 const NO_EMAIL_ASK = "No email on file, so nothing is sent to the collector.";
 const NO_EMAIL_DB = "The new client wasn't saved, so the order wasn't either: the shop's database still asks every collector for an email. Add one to save them today; keeping collectors without one needs a one-time change by Andy.";
 const NO_MAIL = "no-email";
-const sameName = (a, b) => !!String(a || "").trim() && String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+// Right after Save Order (Andy, 2026-12-16: "when creating an order it should say immediately ship or do you want to ship
+// or do you want to create a shipping label for this order immediately"). A Paid order is asked in its own window; the
+// main button opens its Ship, the label's prices first, and nothing is bought without a tap on a price, as on its row.
+// Not paid yet: no offer, one calm line (Andy's rule: "if a customer doesn't pay we do not ship period").
+const SHIP_NOW_Q = "Saved. Ship this piece now?";
+const SHIP_NOW_SAY = "The label prices come first: USPS, UPS and FedEx, side by side. Nothing is bought until you choose one.";
+const SHIP_NOW_ADDRESS = "Its shipping address comes first. Add it, and the label prices open next.";
+const SAVED_UNPAID = "Saved. It ships once it's paid.";
+const sameName =(a, b) => !!String(a || "").trim() && String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 // onPending(n): told the Pending count of the list (its Pending chip) whenever it changes, for the red
 // number on Admin's Orders tab (AdminPanel.jsx).
 export default function OrdersTab({ data, action, onActionHandled, onPending }) {
@@ -126,6 +134,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // { kind:"coupon", id }: "Email <buyer> a coupon, with their pieces?" and how much off (CouponAsk:
   //   Send / Cancel), on a "Didn't finish paying" row whose checkout has not had one: ONE per
   //   checkout, never a second
+  // { kind:"shipnow", id }: "Saved. Ship this piece now?" (Ship now / Later), right after + Add Order saves a Paid order
   const [ask, setAsk] = useState(null);
   // "Send a coupon" (Andy, 2026-11-22: "maybe send them a coupon ?"): by order id, what the server
   // knows (api/_lib/unfinishedCoupon.js): { ref, sentAt, said, used, code, sizes, pieces, out }, loaded when
@@ -369,12 +378,20 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       // The ship-to, from the client (orderShipTo): a new client's address as typed, or the address on file with
       // what was just filled in, so the order is not flagged "Needs address" (Andy, 2026-12-14).
       const shipTo = orderShipTo(clientMode==="manual" ? { ...manual, name:`${manual.first} ${manual.last}`.trim() } : { ...selectedClient, ...clientUpdate });
-      const { error } = await supabase.from("Orders").insert([{...rest, ...statusChange(form.status, paid_method), ...shipTo, client_email:email, client_name:name || null}]);
+      // The saved row comes back (as Send Invoice's does), so its own window can ask "Ship this piece now?".
+      const { data: made, error } = await supabase.from("Orders").insert([{...rest, ...statusChange(form.status, paid_method), ...shipTo, client_email:email, client_name:name || null}]).select().single();
       if (error) { setAddErr(`The order wasn't saved (${errText(error) || "unknown error"}). Please try again.`); return; }
       savedClient.current = "";
       const fromTg = tgDraft.current; tgDraft.current = null; fromTg?.done?.();
-      setForm(blank); setManual({first:"",last:"",email:"",phone:"",address:"",city:"",state:"",zip:"",country:US_COUNTRY}); setSelectedClient(null); setClientUpdate({}); setGuessed([]); setPastedFrom(null); setAdding(false); setClientMode("select"); load();
-      setAsk(a => a?.id === NEW_ORDER ? null : a);
+      const status = form.status || "pending";
+      setForm(blank); setManual({first:"",last:"",email:"",phone:"",address:"",city:"",state:"",zip:"",country:US_COUNTRY}); setSelectedClient(null); setClientUpdate({}); setGuessed([]); setPastedFrom(null); setAdding(false); setClientMode("select");
+      // On the list at once (the list is read again behind it), so its window can open over it.
+      const row = made && typeof made === "object" && made.id != null ? made : null;
+      if (row) setOrders(list => [row, ...list.filter(x => x.id !== row.id)]);
+      load();
+      if (status === "paid" && row) { setMenuFor(null); setDetailsFor(null); setAsk({ kind:"shipnow", id:row.id }); }
+      else setAsk(a => a?.id === NEW_ORDER ? null : a);
+      if (canMarkPaid(status)) showMsg(SAVED_UNPAID);
     } finally { setAddBusy(false); }
   };
   // The client's email for a status (src/lib/adminEmails.js statusEmailFor). Shipped and
@@ -683,8 +700,11 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     return named.length === 1 ? named[0] : undefined;
   };
   const noteShip = (id, note) => setShipNote(n => ({ ...n, [id]: note }));
+  // The order whose address is being added on the way to Ship ("Saved. Ship this piece now?" with no address yet): once
+  // it is saved, its Ship opens. Cancel ends it there.
+  const shipAfter = useRef(null);
   const openShip = (o) => { noteShip(o.id, null); setMenuFor(null); setShipFor(o.id); };
-  const closeShip = () => setShipFor(null);
+  const closeShip = () => { shipAfter.current = null; setShipFor(null); };
   // Saves the address; null when it worked (the pop-up closes), or what went wrong.
   const saveShipTo = async (o, fields, done) => {
     if (!startBusy(o.id, "ship")) return null;
@@ -692,10 +712,31 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       const { error } = await supabase.from("Orders").update(fields).eq("id", o.id);
       if (error) return `Could not save the address (${error.message || "unknown error"}).`;
       setOrders(list => list.map(x => x.id === o.id ? { ...x, ...fields } : x));
+      const thenShip = shipAfter.current === o.id;
       closeShip();
       noteShip(o.id, { ok: true, text: done });
+      if (thenShip) shipLabelNow(o);
       return null;
     } finally { endBusy(o.id); }
+  };
+  // "Ship now": the order's Ship window, on "Buy the label here", its prices coming in (ShipPanel). The other ways stay
+  // one tap away above them. No address yet: the address first (ShipAddressDialog), then this.
+  const shipLabelNow = (o) => { openShipping(o); chooseWay(o, "label"); };
+  const shipNow = (o) => {
+    if (hasShipAddress(o)) { shipLabelNow(o); return; }
+    setAsk(null); openShip(o); shipAfter.current = o.id;
+  };
+  const shipNowAsk = (o) => {
+    const where = hasShipAddress(o);
+    return (
+      <div className="o-shipnow">
+        <p className="o-shipnow-say">{where ? SHIP_NOW_SAY : SHIP_NOW_ADDRESS}</p>
+        <div className="o-shipnow-btns">
+          <button type="button" className="tap o-btn o-btn-ink o-shipnow-go" onClick={()=>shipNow(o)}>{where ? "Ship now" : "Add address, then ship"}</button>
+          <button type="button" className="tap o-btn o-shipnow-later" onClick={()=>setAsk(null)}>Later</button>
+        </div>
+      </div>
+    );
   };
   // "Ship to": the orange flag and Add while the order still has to go out and has no address
   // (needsAddress, src/lib/orderRow.js), else the short address and Edit (the whole address is in
@@ -834,7 +875,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     setDetailsFor(d => d === o.id ? null : d);
     [setShipOpen, setCostOpen, setCrOpen, setTrack, setTrackNote, setCouponNote].forEach(set => set(dropId(o.id)));
   };
-  const sheetTitle = (o) => asking("paid", o.id) ? "Mark paid"
+  const sheetTitle = (o) => asking("shipnow", o.id) ? SHIP_NOW_Q
+    : asking("paid", o.id) ? "Mark paid"
     : asking("resend", o.id) ? "Send the invoice again"
     : asking("link", o.id) ? "The collector's invoice link"
     : asking("delete", o.id) ? "Delete this order"
@@ -931,6 +973,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     return (
       <div className="o-panel">
         {menuFor === o.id && moreList(o)}
+        {asking("shipnow", o.id) && shipNowAsk(o)}
         {asking("paid", o.id) && paidByAsk(o.payment_methods, method => updateStatus(o.id, "paid", method))}
         {asking("resend", o.id) && resendAsk(o)}
         {asking("link", o.id) && linkAsk(o)}

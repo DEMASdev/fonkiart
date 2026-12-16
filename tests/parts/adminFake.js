@@ -20,7 +20,8 @@ export function fakeAdminDb(tables = {}, { fail = {} } = {}) {
       then: (ok, bad) => Promise.resolve().then(() => {
         did.push([op, table, payload, where]);
         const no = fail[`${table}.${op}`];
-        if (no) return { data: null, count: null, error: { message: no } };
+        // A word, or the database's own answer as an object (e.g. Postgres 23502 with its code).
+        if (no) return { data: null, count: null, error: typeof no === "object" ? { ...no } : { message: no } };
         const list = rows[table] ||= [];
         const hits = list.filter(r => where.every(([k, v]) => r[k] === v));
         if (op === "select") {
