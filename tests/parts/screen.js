@@ -53,6 +53,9 @@ export async function part(file, given = {}) {
     if (!(from in all) && /^(\.\.?\/)+(lib\/)?shopBack(\.js)?$/.test(from)) all[from] = await import(new URL("src/lib/shopBack.js", root).href);
     // So is the Animations switch (motion, below): on, unless a test turns it off.
     if (!(from in all) && /^(\.\.?\/)+(lib\/)?motion(\.js)?$/.test(from)) all[from] = await motion();
+    // So is every street box (src/components/AddressBox.jsx): the real one, asking nothing of the network (no address is
+    // found); a test that wants suggestions gives its own (tests/addressCheck.test.js).
+    if (!(from in all) && /^(\.\.?\/)+(components\/)?AddressBox(\.jsx)?$/.test(from)) all[from] = await addressBox();
   }
   const body = code.replace(/^import\s+"[^"]+\.css";?[ \t]*$/gm, "").replace(/^import\s+(.+?)\s+from\s+"([^"]+)";?[ \t]*$/gm, (line, names, from) => {
     // The shop's one price rule is pure (no screen, no network): it is always the real one, never a stand-in.
@@ -70,6 +73,13 @@ export const component = async (file, given, name = "default") => (await part(fi
 // and ONE for the whole test file, so every screen drawn sees the same switch. A test that turns it off turns it back on.
 let motionOnce = null;
 export const motion = () => (motionOnce ||= part("src/lib/motion.js", { "./keep": keepLib }));
+let boxOnce = null;
+export const NO_ADDRESSES = { findAddresses: async () => ({ found: [], from: "" }) };
+// The street box, on the real address rules (src/lib/addressMatch.js), with `find` standing in for the server.
+export const addressBox = async (find = null) => {
+  const given = async (f) => ({ "../lib/addressMatch": await load("src/lib/addressMatch.js"), "../lib/addressFind": f });
+  return find ? part("src/components/AddressBox.jsx", await given(find)) : (boxOnce ||= part("src/components/AddressBox.jsx", await given(NO_ADDRESSES)));
+};
 
 // Drawn, with its state kept between draws. A component of its own inside it keeps its own state (by its
 // place on the screen, and its key).

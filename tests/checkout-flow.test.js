@@ -438,6 +438,10 @@ const handleLib = await part("src/components/Handle.jsx", { "react/jsx-runtime":
 const Handle = handleLib.default;
 const icon = () => element("svg", { "aria-hidden": "true" });
 const CopyButton = await load("components/CopyButton.jsx", { react: React, "react/jsx-runtime": runtime, "lucide-react": { Copy: icon, Check: icon } });
+// The street box (src/components/AddressBox.jsx): the real one on this test's React, finding no address (it is tested in
+// tests/addressCheck.test.js).
+const AddressBox = (await part("src/components/AddressBox.jsx", { react: React, "react/jsx-runtime": runtime,
+  "../lib/addressMatch": await import("../src/lib/addressMatch.js"), "../lib/addressFind": { findAddresses: async () => ({ found: [], from: "" }) } })).default;
 const CheckoutModal = await load("components/CheckoutModal.jsx", {
   react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
   "../lib/shopEmail": shopEmail, "../lib/salesTerms": salesTerms,
@@ -447,6 +451,7 @@ const CheckoutModal = await load("components/CheckoutModal.jsx", {
   "./PayRows": { default: PayRows }, "../lib/payWays": payWays,
   "./WayBack": { default: WayBack }, "../lib/payTries": payTries, "../lib/backInside": backInside,
   "../lib/spokenFor": await import("../src/lib/spokenFor.js"), "./Handle": { default: Handle }, "./CopyButton": { default: CopyButton },
+  "./AddressBox": { default: AddressBox },
 });
 const CartPage = await load("pages/CartPage.jsx", {
   react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
@@ -1801,7 +1806,7 @@ const InvoicePage = await load("pages/InvoicePage.jsx", {
   "../components/Pic": { default: Pic }, "../components/Shine": { default: Shine }, "../components/StarFall": { default: StarFall }, "../components/CopyButton": { default: function CopyButton() { return null; } }, "../components/Handle": { default: Handle },
   "../components/CardCheckout": { default: CardCheckout }, "../components/PayRows": { default: PayRows }, "../components/LoadAgain": { default: function LoadAgain() { return null; } },
   "../lib/stripeJs": stripeJs, "../lib/cartOrder": cartOrder, "../lib/payWays": payWays,
-  "../lib/payTries": payTries, "../lib/backInside": backInside,
+  "../lib/payTries": payTries, "../lib/backInside": backInside, "../components/AddressBox": { default: AddressBox },
 });
 globalThis.requestAnimationFrame ??= (fn) => { fn(0); return 0; };
 const INV_ORDER = { id: 30, invoice_token: "c-inv-token-30", client_name: "Jane Smith", client_email: "jane@example.com", item_title: "Test Print Z", amount: 1000,

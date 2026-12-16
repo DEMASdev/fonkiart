@@ -14,6 +14,7 @@ import CopyButton from "../components/CopyButton";
 import Handle from "../components/Handle";
 import CardCheckout from "../components/CardCheckout";
 import PayRows from "../components/PayRows";
+import AddressBox from "../components/AddressBox";
 import { invoiceNumber } from "../lib/invoiceNumber";
 import { stripeJsReady } from "../lib/stripeJs";
 import { CARD_FORM_DOWN } from "../lib/cartOrder";
@@ -532,7 +533,16 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
           <p className="inv-ship-title">Shipping address</p>
           {shipDraft ? (<>
             <div className="inv-ship-form">
-              {SHIP_FIELDS.map(([column, label, max]) => (
+              {SHIP_FIELDS.map(([column, label, max]) => column === "ship_address" ? (
+                // The street: suggests real addresses as it is typed and checks the one filled in (AddressBox.jsx).
+                <div key={column} className={`inv-ship-field${SHIP_WIDE.has(column) ? " wide" : ""}`} role="group" aria-label={label}>
+                  <span aria-hidden="true">{label}</span>
+                  <AddressBox label={label} autoComplete={SHIP_AUTOFILL[column]} maxLength={max}
+                    parts={{ street: shipDraft.ship_address, city: shipDraft.ship_city, state: shipDraft.ship_state, zip: shipDraft.ship_zip, country: shipDraft.ship_country }}
+                    onStreet={v => { setShipDraft(d => ({ ...d, ship_address: v })); setShipMsg(null); }}
+                    onPick={p => { setShipDraft(d => ({ ...d, ship_address: p.street, ship_city: p.city, ship_state: p.state, ship_zip: p.zip, ship_country: p.country })); setShipMsg(null); }} />
+                </div>
+              ) : (
                 <label key={column} className={`inv-ship-field${SHIP_WIDE.has(column) ? " wide" : ""}`}>
                   <span>{label}</span>
                   <input type={column === "ship_phone" ? "tel" : "text"} autoComplete={SHIP_AUTOFILL[column]} maxLength={max} value={shipDraft[column]}

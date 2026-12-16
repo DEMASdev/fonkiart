@@ -13,6 +13,7 @@ import ShipAddressDialog from "./ShipAddressDialog";
 import ShipPanel from "./ShipPanel";
 import OrderDialog from "./OrderDialog";
 import StatePicker from "./StatePicker";
+import AddressBox from "../components/AddressBox";
 import PasteToFill from "./PasteToFill";
 import PictureIntake from "./PictureIntake";
 import TelegramDrafts from "./TelegramDrafts";
@@ -229,6 +230,12 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   useEffect(() => { if (!adding || picGiven?.from !== tgDraft.current?.from) tgDraft.current = null; }, [adding, picGiven]);
   const m = (k,v) => { setManual(fm=>({...fm,[k]:v})); setGuessed(g => (g.includes(k) ? g.filter(x => x !== k) : g)); };
   const cu = (k,v) => setClientUpdate(fm=>({...fm,[k]:v}));
+  // A suggestion or "Use this" under a street box (AddressBox.jsx) fills every address box of that form at once, each
+  // one now chosen, no longer a guess. A saved client missing part of the address: only the missing boxes.
+  const ADDR_KEYS = ["street","city","state","zip","country"];
+  const pickManual = (p) => { setManual(fm=>({...fm, address:p.street, city:p.city, state:p.state, zip:p.zip, country:p.country})); setGuessed(g => g.filter(k => !["address",...ADDR_KEYS].includes(k))); };
+  const pickInvoice = (p) => { setInv(x=>({...x, newAddress:p.street, newCity:p.city, newState:p.state, newZip:p.zip, newCountry:p.country})); setInvGuessed(g => g.filter(k => !["newAddress","newCity","newState","newZip","newCountry"].includes(k))); };
+  const pickUpdate = (p) => setClientUpdate(fm=>({...fm, ...Object.fromEntries(ADDR_KEYS.map(k => [k === "street" ? "address" : k, p[k]]).filter(([k]) => missingFields.includes(k)))}));
   const load = async () => {
     if (!supabase) { setLoading(false); return; }
     try {
@@ -1112,7 +1119,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                   {inv.newAddrOn && (
                     <>
                       <p className="o-form-sec o-form-sec-next">Shipping Address</p>
-                      <div className={ig("newAddress")}><label>Street Address</label><input value={inv.newAddress} onChange={e=>iv("newAddress",e.target.value)} placeholder="e.g. 123 Main St" /></div>
+                      <div className={ig("newAddress")}><label>Street Address</label><AddressBox label="Street Address" parts={{street:inv.newAddress, city:inv.newCity, state:inv.newState, zip:inv.newZip, country:inv.newCountry}} onStreet={v=>iv("newAddress",v)} onPick={pickInvoice} placeholder="e.g. 123 Main St" /></div>
                       <div className="o-addr-row">
                         <div className={`${ig("newCity")} o-addr-city`}><label>City</label><input value={inv.newCity} onChange={e=>iv("newCity",e.target.value)} placeholder="e.g. Miami" /></div>
                         <div className={`${ig("newState")} o-addr-state`}><label>State</label><StatePicker value={inv.newState} country={inv.newCountry} onChange={v=>iv("newState",v)} /></div>
@@ -1248,7 +1255,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                 <div className="o-form-missing">
                   <p className="o-form-missing-say">⚠ Some info is missing for this client. Fill in what you know:</p>
                   {missingFields.includes("phone") && <div className="fld"><label>Phone</label><input type="tel" value={clientUpdate.phone||""} onChange={e=>cu("phone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>}
-                  {missingFields.includes("address") && <div className="fld"><label>Street Address</label><input value={clientUpdate.address||""} onChange={e=>cu("address",e.target.value)} placeholder="e.g. 123 Main St" /></div>}
+                  {missingFields.includes("address") && <div className="fld"><label>Street Address</label><AddressBox label="Street Address" only={["street",...["city","state","zip","country"].filter(k => missingFields.includes(k))]} parts={{street:clientUpdate.address||"", ...Object.fromEntries(["city","state","zip","country"].map(k => [k, missingFields.includes(k) ? clientUpdate[k]||"" : selectedClient[k]||""]))}} onStreet={v=>cu("address",v)} onPick={pickUpdate} placeholder="e.g. 123 Main St" /></div>}
                   {["city","state","zip","country"].some(k => missingFields.includes(k)) && (
                     <div className="o-addr-row">
                       {missingFields.includes("city") && <div className="fld o-addr-city"><label>City</label><input value={clientUpdate.city||""} onChange={e=>cu("city",e.target.value)} placeholder="e.g. Miami" /></div>}
@@ -1271,7 +1278,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                     <div className={gf("phone")}><label>Phone</label><input type="tel" value={manual.phone} onChange={e=>m("phone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>
                   </div>
                   <p className="o-form-sec o-form-sec-next">Shipping Address</p>
-                  <div className={gf("address")}><label>Street Address</label><input value={manual.address} onChange={e=>m("address",e.target.value)} placeholder="e.g. 123 Main St" /></div>
+                  <div className={gf("address")}><label>Street Address</label><AddressBox label="Street Address" parts={{street:manual.address, city:manual.city, state:manual.state, zip:manual.zip, country:manual.country}} onStreet={v=>m("address",v)} onPick={pickManual} placeholder="e.g. 123 Main St" /></div>
                   <div className="o-addr-row">
                     <div className={`${gf("city")} o-addr-city`}><label>City</label><input value={manual.city} onChange={e=>m("city",e.target.value)} placeholder="e.g. Miami" /></div>
                     <div className={`${gf("state")} o-addr-state`}><label>State</label><StatePicker value={manual.state} country={manual.country} onChange={v=>m("state",v)} /></div>

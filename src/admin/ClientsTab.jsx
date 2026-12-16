@@ -8,6 +8,7 @@ import { makePassword, collectorNote } from "../lib/newPassword";
 import AskRow from "./AskRow";
 import { useOnce } from "../lib/useOnce";
 import StatePicker from "./StatePicker";
+import AddressBox from "../components/AddressBox";
 import PasteToFill from "./PasteToFill";
 import PictureIntake from "./PictureIntake";
 import TelegramDrafts from "./TelegramDrafts";
@@ -59,6 +60,10 @@ export default function ClientsTab() {
   const [picGiven, setPicGiven] = useState(null);
   const f = (k,v) => { setForm(fm=>({...fm,[k]:v})); setGuessed(g => (g.includes(k) ? g.filter(x => x !== k) : g)); };
   const gf = (k) => (guessed.includes(k) ? "fld is-guessed" : "fld");
+  // A suggestion or "Use this" under the street box (AddressBox.jsx): every address box at once, each one now chosen,
+  // no longer a guess.
+  const ADDR = { street:"address", city:"city", state:"state", zip:"zip", country:"country" };
+  const pickAddress = (p) => { setForm(fm=>({...fm, ...Object.fromEntries(Object.entries(ADDR).map(([from,to])=>[to,p[from]]))})); setGuessed(g => g.filter(k => !Object.values(ADDR).includes(k))); };
   const PASTED_TO = { email:"email", phone:"phone", street:"address", city:"city", state:"state", zip:"zip", country:"country" };
   const fillPasted = (fields, keys) => {
     setPastedFrom(was => was || form);
@@ -192,7 +197,7 @@ export default function ClientsTab() {
           <div className={gf("name")}><label>Name *</label><input value={form.name} onChange={e=>f("name",e.target.value)} placeholder="Jane Smith" /></div>
           <div className={gf("email")}><label>Email</label><input type="email" autoCapitalize="none" value={form.email||""} onChange={e=>f("email",e.target.value)} placeholder="jane@email.com" /></div>
           <div className={gf("phone")}><label>Phone</label><input type="tel" value={form.phone||""} onChange={e=>f("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>
-          <div className={gf("address")}><label>Street Address</label><input value={form.address||""} onChange={e=>f("address",e.target.value)} placeholder="123 Main St" /></div>
+          <div className={gf("address")}><label>Street Address</label><AddressBox label="Street Address" parts={{street:form.address||"", city:form.city||"", state:form.state||"", zip:form.zip||"", country:form.country||""}} onStreet={v=>f("address",v)} onPick={pickAddress} placeholder="123 Main St" /></div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
             <div className={gf("city")}><label>City</label><input value={form.city||""} onChange={e=>f("city",e.target.value)} placeholder="Miami" /></div>
             <div className={gf("state")}><label>State</label><StatePicker value={form.state||""} country={form.country} onChange={v=>f("state",v)} placeholder="FL" /></div>

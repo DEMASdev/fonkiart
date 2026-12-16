@@ -3,6 +3,7 @@ import { adminAction } from "../lib/adminDb";
 import { FROM_FIELDS, SHOP_NAME, shipsFromOf } from "../lib/shipLabel";
 import "./shipPanel.css";
 import StatePicker from "./StatePicker";
+import AddressBox from "../components/AddressBox";
 
 // Admin -> Settings -> Ships from: the shop's own address, the return address on every shipping label (Orders ->
 // "Ship this piece", api/_lib/shipping.js). Kept on the server, never in this browser, and never filled in for her:
@@ -53,7 +54,17 @@ export default function ShipsFrom() {
       {v && (
         <>
           <div className="ships-from-grid">
-            {FROM_FIELDS.map(([k, label]) => (
+            {FROM_FIELDS.map(([k, label]) => k === "street" ? (
+              // The street: suggests real US addresses as it is typed and checks the one saved (AddressBox.jsx); its
+              // list and its buttons sit in a plain group, not inside a label.
+              <div key={k} className={`ships-from-field${WIDE.has(k) ? " is-wide" : ""}`} role="group" aria-label={label}>
+                <span aria-hidden="true">{label}</span>
+                <AddressBox label={label} disabled={saving} only={["street", "city", "state", "zip"]}
+                  parts={{ street: v.street, city: v.city, state: v.state, zip: v.zip, country: "US" }}
+                  onStreet={(val) => { setV((x) => ({ ...x, street: val })); setSaid(null); }}
+                  onPick={(p) => { setV((x) => ({ ...x, street: p.street, city: p.city, state: p.state, zip: p.zip })); setSaid(null); }} />
+              </div>
+            ) : (
               <label key={k} className={WIDE.has(k) ? "is-wide" : ""}>
                 {label}
                 {k === "state"

@@ -17,6 +17,7 @@ import OwnArt from "./OwnArt";
 import Shine from "./Shine";
 import Handle from "./Handle";
 import CopyButton from "./CopyButton";
+import AddressBox from "./AddressBox";
 import { payRows, stripeRows, isStripe, serverWays, shopName, cartWays } from "../lib/payWays";
 import { useDialog, focusHeading } from "../lib/a11y";
 import { sellPrice } from "../lib/salePrice";
@@ -171,6 +172,8 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   }, []);
 
   const cv = (k,v) => setCustomer(fm=>({...fm,[k]:v}));
+  // A suggestion, or "Use this" under the street (AddressBox.jsx): every address box at once.
+  const pickAddress = (p) => setCustomer(fm=>({...fm, address:p.street, city:p.city, state:p.state, zip:p.zip, country:p.country}));
   const fullName = `${customer.firstName} ${customer.lastName}`.trim();
   const discount = settings.couponDiscount ?? 15;
   const itemPrice = (i) => sellPrice(i) ?? 0;
@@ -714,7 +717,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
               </div>
               <div className="fld"><label htmlFor="co-email">Email *</label><input id="co-email" type="email" autoComplete="email" autoCapitalize="none" value={customer.email} onChange={e=>cv("email",e.target.value)} placeholder="jane@email.com" /></div>
               <div className="fld"><label htmlFor="co-phone">Phone</label><input id="co-phone" type="tel" autoComplete="tel" value={customer.phone} onChange={e=>cv("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>
-              <div className="fld"><label htmlFor="co-address">Street</label><input id="co-address" autoComplete="street-address" value={customer.address} onChange={e=>cv("address",e.target.value)} placeholder="123 Main St" /></div>
+              <div className="fld"><label htmlFor="co-address">Street</label><AddressBox id="co-address" label="Street" autoComplete="street-address" parts={{street:customer.address, city:customer.city, state:customer.state, zip:customer.zip, country:customer.country}} onStreet={v=>cv("address",v)} onPick={pickAddress} placeholder="123 Main St" /></div>
               <div className="checkout-two">
                 <div className="fld"><label htmlFor="co-city">City</label><input id="co-city" autoComplete="address-level2" value={customer.city} onChange={e=>cv("city",e.target.value)} placeholder="Miami" /></div>
                 <div className="fld"><label htmlFor="co-state">State</label><input id="co-state" autoComplete="address-level1" value={customer.state} onChange={e=>cv("state",e.target.value)} placeholder="FL" /></div>

@@ -73,7 +73,9 @@ test("the page: a gallery's privacy policy, warm and clear, never legalese or ou
   // shipping label (the page must name every service that does: see "every outside service" below).
   // 2026-12-16: +22 words, the one sentence naming Telegram, which carries a collector's name and contact details when
   // Andy or Aliana send them from their own phone to the shop's Admin (the shop's Telegram bot, api/_lib/telegram.js).
-  assert.ok(all.split(" ").length < 1250, `${all.split(" ").length} words`);
+  // 2026-12-16: +30 words, the one sentence naming OpenStreetMap and the US Census, which receive the address text (only
+  // the address) typed into any address box, to suggest and check it (src/components/AddressBox.jsx, api/_lib/addressLookup.js).
+  assert.ok(all.split(" ").length < 1280, `${all.split(" ").length} words`);
   // 2026-12-03 (Andy: "sounds extremely weird"): the standard terms a buyer expects...
   for (const said of [/personal information/, /service providers/, /Questions about your privacy\? Contact us at support@fonkiart\.com /]) assert.match(all, said, String(said));
   // ...no legalese, and none of the plain voice used for messages to Andy.
@@ -248,7 +250,7 @@ test("the 30 days are the shop's own", async () => {
 
 test("every outside service the code talks to is named on the page", async () => {
   const all = (await privacy()).words();
-  const named = [[/(^|\.)stripe\.com$/, "Stripe"], [/(^|\.)brevo\.com$/, "Brevo"], [/(^|\.)(googleapis|gstatic)\.com$/, "Google"], [/(^|\.)supabase\.(co|com)$/, "Supabase"], [/(^|\.)vercel\.(com|app)$/, "Vercel"], [/(^|\.)goshippo\.com$/, "Shippo"], [/(^|\.)(api\.telegram\.org|t\.me)$/, "Telegram"]];
+  const named = [[/(^|\.)stripe\.com$/, "Stripe"], [/(^|\.)brevo\.com$/, "Brevo"], [/(^|\.)(googleapis|gstatic)\.com$/, "Google"], [/(^|\.)supabase\.(co|com)$/, "Supabase"], [/(^|\.)vercel\.(com|app)$/, "Vercel"], [/(^|\.)goshippo\.com$/, "Shippo"], [/(^|\.)(api\.telegram\.org|t\.me)$/, "Telegram"], [/(^|\.)photon\.komoot\.io$/, "OpenStreetMap"], [/(^|\.)geocoding\.geo\.census\.gov$/, "Census"]];
   // Not services the site talks to: names inside pictures and page data, our own address, and places a
   // person goes to only by tapping a link (social pages, a delivery company's tracking page or its price list, Link's site).
   const notServices = /(^|\.)(w3\.org|schema\.org|fonkiart\.com|link\.com|usps\.com|ups\.com|fedex\.com|dhl\.com|express\.dhl|instagram\.com|facebook\.com|tiktok\.com)$/;

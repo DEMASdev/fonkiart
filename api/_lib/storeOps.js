@@ -32,6 +32,7 @@ import { opTelegram } from "./telegram.js";
 import { holdQuietly, roomOnly, heldFor } from "./pieceHold.js";
 import { foundLine, roomLine } from "../../src/lib/spokenFor.js";
 import { opLookVote, opLookVoteConfirm } from "./lookVote.js";
+import { opAddress } from "./addressLookup.js";
 
 // Every public action the shop needs, run on the server with the service key, so the
 // database itself can stay locked to the public key. Each one does exactly what the
@@ -946,6 +947,9 @@ export const STORE_OPS = {
   // The shop's Telegram bot (telegram.js): each message sent to it, from Telegram, proven by its secret header.
   // A collector's details from a paired Admin chat become a draft in Admin; anyone else gets silence.
   "telegram": (db, req) => opTelegram(db, req),
+  // Every address box's suggestions and checks (addressLookup.js): only the address text goes on, to OpenStreetMap's
+  // Photon and, for a US address, the US Census; any failure is an empty list.
+  "address": (db, req) => opAddress(req.body || {}, req),
 };
 
 // Ops a plain GET may call: Vercel's daily cron, which can't POST, the Collections page's read of the chosen

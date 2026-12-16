@@ -3,6 +3,7 @@ import { SHIP_FIELDS, shipFields, withUsCountry } from "../lib/shipAddress";
 import { neededFields, orderRef } from "../lib/orderRow";
 import ArtThumb from "./ArtThumb";
 import StatePicker from "./StatePicker";
+import AddressBox from "../components/AddressBox";
 
 // The shipping address pop-up of Admin -> Orders (Andy, 2026-11-18: "when click add shipping
 // address a pop up should come up with prefilled info of the shipping information .... customer
@@ -94,8 +95,11 @@ export default function ShipAddressDialog({ order, art, prefill, clientName, bus
           <div className="ship-dlg-form">
             {SHIP_FIELDS.map(([column, label, , required]) => {
               const empty = needed.includes(column);
+              // The street: a box that suggests real addresses and checks the one filled in (AddressBox.jsx). Its list
+              // and its buttons sit in a plain group, not inside a label.
+              const Field = column === "ship_address" ? "div" : "label";
               return (
-                <label key={column} className={`ship-dlg-field${WIDE.has(column) ? " wide" : ""}${empty ? " is-needed" : ""}`}>
+                <Field key={column} className={`ship-dlg-field${WIDE.has(column) ? " wide" : ""}${empty ? " is-needed" : ""}`} role={column === "ship_address" ? "group" : undefined}>
                   <span className="ship-dlg-label">
                     <span className="ship-label-text">{label}</span>
                     {empty && <span className="ship-dlg-needed">Needed</span>}
@@ -105,10 +109,15 @@ export default function ShipAddressDialog({ order, art, prefill, clientName, bus
                         aria-required={required || undefined}
                         onChange={v => { setForm(f => ({ ...f, ship_state: v })); setErr(""); }}
                         onBlur={() => setForm(withUsCountry)} />
+                    : column === "ship_address"
+                    ? <AddressBox label={label} aria-required={required || undefined}
+                        parts={{ street: form.ship_address, city: form.ship_city, state: form.ship_state, zip: form.ship_zip, country: form.ship_country }}
+                        onStreet={v => { setForm(f => ({ ...f, ship_address: v })); setErr(""); }}
+                        onPick={p => { setForm(f => ({ ...f, ship_address: p.street, ship_city: p.city, ship_state: p.state, ship_zip: p.zip, ship_country: p.country })); setErr(""); }} />
                     : <input type={column === "ship_phone" ? "tel" : "text"} value={form[column]} autoComplete="off" spellCheck={false}
                         aria-required={required || undefined}
                         onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [column]: v })); setErr(""); }} />}
-                </label>
+                </Field>
               );
             })}
           </div>
