@@ -15,6 +15,7 @@ import OrderDialog from "./OrderDialog";
 import StatePicker from "./StatePicker";
 import PasteToFill from "./PasteToFill";
 import PictureIntake from "./PictureIntake";
+import TelegramDrafts from "./TelegramDrafts";
 import "./adminTight.css";
 import { ShippingSoFar, ShipCostLine, ShipCostForm, CrLine, CrPanel } from "./ShipCost";
 import { shipsCounted, costAmount, CR_COMPARE } from "../lib/shipCost";
@@ -195,6 +196,19 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     setPicGiven({ ...read });
   };
   useEffect(() => { if (!adding) setPicGiven(null); }, [adding]);
+  // "From Telegram" (TelegramDrafts.jsx; Andy, 2026-12-16): a draft the shop's bot took opens New Order as "From a
+  // picture" does, with the piece and the price it named. Save Order deletes the draft; Cancel keeps it waiting; a
+  // picture or another draft opened instead lets go of it.
+  const tgDraft = useRef(null);
+  const fromTelegram = (d) => {
+    fromPicture({ text: d.text, picture: d.picture, from: d.from });
+    const it = d.piece ? catalog.find(i => String(i.title || "").trim().toLowerCase() === d.piece.trim().toLowerCase()) : null;
+    if (d.piece) f("item_title", it ? it.title : d.piece);
+    const price = d.price ?? (it ? sellPrice(it) : null);
+    if (price !== null && price !== undefined) f("amount", String(price));
+    tgDraft.current = d;
+  };
+  useEffect(() => { if (!adding || picGiven?.from !== tgDraft.current?.from) tgDraft.current = null; }, [adding, picGiven]);
   const m = (k,v) => { setManual(fm=>({...fm,[k]:v})); setGuessed(g => (g.includes(k) ? g.filter(x => x !== k) : g)); };
   const cu = (k,v) => setClientUpdate(fm=>({...fm,[k]:v}));
   const load = async () => {
@@ -326,6 +340,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       const { error } = await supabase.from("Orders").insert([{...rest, ...statusChange(form.status, paid_method), ...shipTo, client_email:email}]);
       if (error) { setAddErr(`The order wasn't saved (${errText(error) || "unknown error"}). Please try again.`); return; }
       savedClient.current = "";
+      const fromTg = tgDraft.current; tgDraft.current = null; fromTg?.done?.();
       setForm(blank); setManual({first:"",last:"",email:"",phone:"",address:"",city:"",state:"",zip:"",country:US_COUNTRY}); setSelectedClient(null); setClientUpdate({}); setGuessed([]); setPastedFrom(null); setAdding(false); setClientMode("select"); load();
       setAsk(a => a?.id === NEW_ORDER ? null : a);
     } finally { setAddBusy(false); }
@@ -999,6 +1014,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
           </button>
           <button className="btn-p" onClick={()=>{ setAdding(a=>!a); setSendingInvoice(false); setAddErr(""); }}>{adding?"Cancel":"+ Add Order"}</button>
           <PictureIntake what="order" onRead={fromPicture} />
+          <TelegramDrafts what="order" onOpen={fromTelegram} />
         </div>
       </div>
 

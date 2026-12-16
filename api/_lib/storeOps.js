@@ -28,6 +28,7 @@ import { opCovers } from "./collectionCovers.js";
 import { opPins } from "./collectionPins.js";
 import { opSeasons } from "./seasons.js";
 import { opPayWays, refuseOff, shopPayPal } from "./payOn.js";
+import { opTelegram } from "./telegram.js";
 import { holdQuietly, roomOnly, heldFor } from "./pieceHold.js";
 import { foundLine, roomLine } from "../../src/lib/spokenFor.js";
 import { opLookVote, opLookVoteConfirm } from "./lookVote.js";
@@ -942,6 +943,9 @@ export const STORE_OPS = {
   // The Giveaway (lookVote.js): an entry, sent a link to confirm it; and that link, which counts the vote.
   "look-vote": (db, req, mail) => opLookVote(db, req.body || {}, mail, siteUrl()),
   "look-vote-confirm": (db, req) => opLookVoteConfirm(db, req.body || {}),
+  // The shop's Telegram bot (telegram.js): each message sent to it, from Telegram, proven by its secret header.
+  // A collector's details from a paired Admin chat become a draft in Admin; anyone else gets silence.
+  "telegram": (db, req) => opTelegram(db, req),
 };
 
 // Ops a plain GET may call: Vercel's daily cron, which can't POST, the Collections page's read of the chosen

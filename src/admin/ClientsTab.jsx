@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect, useRef, Fragment } from "react";
 import { adminDb as supabase, adminAction } from "../lib/adminDb";
 import PasswordInput from "../components/PasswordInput";
 import PasswordRules from "../components/PasswordRules";
@@ -10,6 +10,7 @@ import { useOnce } from "../lib/useOnce";
 import StatePicker from "./StatePicker";
 import PasteToFill from "./PasteToFill";
 import PictureIntake from "./PictureIntake";
+import TelegramDrafts from "./TelegramDrafts";
 // A Collectors Room password (2026-12-09): typed here or made by "Make one for me", sent once to the server,
 // which keeps only a scramble of it (api/_lib/collectorPassword.js). Admin sees it ONCE, right after it is
 // saved, to give to the collector, with a note for them (newPassword.js); after "Done" it is gone from this screen too.
@@ -63,6 +64,11 @@ export default function ClientsTab() {
     setAdding(true); setPicGiven({ ...read });
   };
   useEffect(() => { if (!adding) { setPicGiven(null); setGuessed([]); setPastedFrom(null); } }, [adding]);
+  // "From Telegram" (TelegramDrafts.jsx; Andy, 2026-12-16): a draft the shop's bot took opens New Client as "From a
+  // picture" does. Save Client deletes the draft; Cancel keeps it waiting.
+  const tgDraft = useRef(null);
+  const fromTelegram = (d) => { fromPicture({ text: d.text, picture: d.picture, from: d.from }); tgDraft.current = d; };
+  useEffect(() => { if (!adding || editClient || picGiven?.from !== tgDraft.current?.from) tgDraft.current = null; }, [adding, editClient, picGiven]);
   const load = async () => {
     if (!supabase) { setLoading(false); return; }
     try {
@@ -87,6 +93,7 @@ export default function ClientsTab() {
     // The form closes only once it is saved.
     if (error) { setSaveErr(`That wasn't saved (${error.message || "unknown error"}). Please try again.`); return; }
     const id = editClient ? editClient.id : data?.[0]?.id;
+    if (!editClient) { const fromTg = tgDraft.current; tgDraft.current = null; fromTg?.done?.(); }
     if (password && id == null) {
       // Saved, but the new card's number didn't come back, so the password has nothing to go on yet.
       setForm(blank); setAdding(false); setEditClient(null); setPwOpen(false); load();
@@ -147,6 +154,7 @@ export default function ClientsTab() {
         <div className="crm-head-btns">
           <button className="btn-p" onClick={()=>{ if(adding){cancelForm();}else{setAdding(true); setSaveErr("");} }}>{adding?"Cancel":"+ Add Client"}</button>
           {!editClient && <PictureIntake what="client" onRead={fromPicture} />}
+          {!editClient && <TelegramDrafts what="client" onOpen={fromTelegram} />}
         </div>
       </div>
       {adding && (

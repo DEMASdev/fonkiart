@@ -207,7 +207,7 @@ test("Admin: nothing saved, the PayPal section says what to add; saving it reach
   s.close();
   const form = read("src/admin/SettingsForm.jsx");
   assert.match(form, /\["paypal", +"💙 PayPal"\]/, "its own section");
-  assert.match(form, /section !== "paypal" && <button className="btn-p"[^>]*>Save All Settings/, "its own Save: Save All Settings is not shown there");
+  assert.match(form, /section !== "paypal" && section !== "telegram" && <button className="btn-p"[^>]*>Save All Settings/, "its own Save: Save All Settings is not shown there");
 });
 
 test("Admin: the fee in one line, and Admin's own ? (as on Ship's insurance) that opens what, why, how much and up to how much under it", async () => {

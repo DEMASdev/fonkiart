@@ -15,17 +15,19 @@ export const pictureReader = async (readPicture = async () => "") => {
   const real = await load("src/lib/pictureText.js");
   return { readPictureText: (file, onStep) => readPicture(file, onStep), pictureIn: real.pictureIn, textIn: real.textIn };
 };
-export async function addressBits({ readPicture } = {}) {
+// "From Telegram" (TelegramDrafts.jsx): quiet (nothing waiting) unless telegram, the server's answers for it, is given.
+export async function addressBits({ readPicture, telegram } = {}) {
   const usStates = await load("src/lib/usStates.js");
   const pictureText = await pictureReader(readPicture);
   return {
     "./StatePicker": await part("src/admin/StatePicker.jsx", { "../lib/usStates": usStates }),
     "./PasteToFill": await part("src/admin/PasteToFill.jsx", { "../lib/pasteContact": await load("src/lib/pasteContact.js"), "../lib/pictureText": pictureText }),
     "./PictureIntake": await part("src/admin/PictureIntake.jsx", { "../lib/pictureText": pictureText }),
+    "./TelegramDrafts": telegram ? await part("src/admin/TelegramDrafts.jsx", { "../lib/adminDb": { adminAction: telegram }, "../lib/pictureText": pictureText, "../lib/pasteContact": await load("src/lib/pasteContact.js") }) : nothing,
   };
 }
 const COUPONS = async () => ({ coupons: {}, choose: true, percent: 15 });
-export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS, data = DATA, readPicture } = {}) {
+export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS, data = DATA, readPicture, telegram } = {}) {
   const db = fakeAdminDb(tables, opts);
   globalThis.window ||= { location: { origin: "https://shop.example" } };
   const shipCost = await load("src/lib/shipCost.js");
@@ -44,7 +46,7 @@ export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPe
     // The order's window: the real one, so what opens in it is tested where it shows.
     "./OrderDialog": await part("src/admin/OrderDialog.jsx", { "./ArtThumb": nothing }),
     // The State box and Paste to fill: the real ones, on the real state list and the real reading of a paste.
-    ...(await addressBits({ readPicture })),
+    ...(await addressBits({ readPicture, telegram })),
     "../lib/orderStatus": await load("src/lib/orderStatus.js"),
     "../lib/tracking": await load("src/lib/tracking.js"),
     "../lib/shipAddress": await load("src/lib/shipAddress.js"),

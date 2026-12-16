@@ -817,7 +817,8 @@ test("From Costa Rica: hidden from collectors, like the rest: only Admin's files
   // pasteContact.js: the country's NAME, so a pasted Costa Rica address is read as one (New Order, Admin only); no figure.
   assert.deepEqual(naming, ["api/_lib/erasePerson.js", "api/_lib/shipping.js", "api/admin.js", "src/admin/OrdersTab.jsx", "src/admin/ShipCost.jsx", "src/lib/crShipRates.js", "src/lib/pasteContact.js", "src/lib/shipCost.js"]);
   assert.doesNotMatch(code("src/lib/pasteContact.js"), /economy|priority|estimate|fedex|dhl|crShipRates|shipCost/i, "the paste parser holds no price");
-  assert.ok(all.filter((f) => /from "[./\w]*\/pasteContact(\.js)?"/.test(read(f))).every((f) => f.startsWith("src/admin/")), "...and only Admin loads it");
+  // ...and only Admin loads it (api/_lib/telegram.js: the shop's Telegram bot, which answers only Admin's paired chats).
+  assert.ok(all.filter((f) => /from "[./\w]*\/pasteContact(\.js)?"/.test(read(f))).every((f) => f.startsWith("src/admin/") || f === "api/_lib/telegram.js"), "...and only Admin loads it");
   // Control: the scan sees the buyer's side.
   assert.ok(all.includes("api/catalog-feed.js") && all.includes("api/_lib/emails.js") && all.includes("src/pages/InvoicePage.jsx") && all.includes("src/pages/CartPage.jsx"));
   // A collector's invoice page and their signed-in orders, with a Costa Rica note kept for the order.

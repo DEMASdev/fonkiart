@@ -443,6 +443,26 @@ test("the shop's copy of a shipping label: deleted with a kept sale (its note ma
   assert.equal(JSON.parse(stuck.files["ship-labels/1202.json"]).copy, "erased", "never fetched again meanwhile");
 });
 
+test("a Telegram draft waiting in Admin: found by the email typed or read from its picture, and erased picture and all; Bob's stays", async () => {
+  const m = await erase();
+  const draft = (over) => JSON.stringify({ at: ago(1), from: "Andy", kind: "text", text: "", piece: null, price: null, picture: null, found: {}, ...over });
+  const db = shop();
+  Object.assign(db.files, {
+    "telegram.json": JSON.stringify({ bot: "fonkiart_test_bot", chats: [{ id: "5550001", name: "Andy", at: ago(3) }], code: null }),
+    "intake/5550001-10.json": draft({ text: "Ana\nTest\n1 Palm Way, Miami, FL 33101\nANA_T@example.com", found: { first: "Ana", email: ANA } }),
+    "intake/5550001-11.json": draft({ kind: "picture", picture: "intake/5550001-11.jpg", read: { first: "Ana", email: "Ana_T@Example.com" } }),
+    "intake/5550001-11.jpg": "a picture of Ana's details",
+    "intake/5550001-12.json": draft({ text: `Bob\nTest\n${BOB}`, found: { first: "Bob", email: BOB } }),
+  });
+  const { found, out } = await findAndErase(m, db);
+  const lines = found.places.find((p) => p.key === "notes").items.map((i) => i.line).join("\n");
+  assert.match(lines, /Sent to the shop's Telegram on 2026-12-01, waiting in Admin to be checked\n/);
+  assert.match(lines, /waiting in Admin to be checked \(with a picture of their details\)/);
+  assert.equal(out.complete, true, JSON.stringify(out.steps));
+  assert.deepEqual(Object.keys(db.files).filter((f) => f.startsWith("intake/")), ["intake/5550001-12.json"], "only Bob's draft is left");
+  assert.ok(db.files["telegram.json"], "the shop's own pairing note holds no collector and stays");
+});
+
 // ── 5. refusing, with nothing done ──────────────────────────────
 
 test("an order still under way stops it: nothing is erased, and Admin is told why", async () => {

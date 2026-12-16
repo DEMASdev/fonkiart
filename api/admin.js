@@ -24,6 +24,7 @@ import { adminLookVotes, adminLookVoteDraw } from "./_lib/lookVote.js";
 import { adminLookVoteResult, adminLookVoteResultSend } from "./_lib/lookVoteResult.js";
 import { shipStatus, shipRates, shipBuy, shipLabelLink, shipsFromRead, shipsFromSet, shipCosts, shipCostSet, shipCr, shipCrSet } from "./_lib/shipping.js";
 import { shippo } from "./_lib/shippo.js";
+import { adminTelegram, adminTelegramConnect, adminTelegramRemove, adminIntakeList, adminIntakePicture, adminIntakeRead, adminIntakeDrop } from "./_lib/telegram.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: { message: "Method not allowed" } });
@@ -123,6 +124,16 @@ export default async function handler(req, res) {
     // the real quote typed, read for the whole list at once. Admin only, the same.
     if (body.kind === "ship-cr") return res.status(200).json(await shipCr(db, body));
     if (body.kind === "ship-cr-set") return res.status(200).json(await shipCrSet(db, body));
+    // Settings -> Telegram (telegram.js): where the shop's bot stands, Connect (its webhook and a 6-digit code to pair
+    // a chat), and Remove a paired chat. Orders and Clients -> "From Telegram": the drafts the bot took, a picture's
+    // private link for Admin's own reader, what was read from it, and the draft deleted on Save or Discard. Admin only.
+    if (body.kind === "telegram") return res.status(200).json(await adminTelegram(db, body));
+    if (body.kind === "telegram-connect") return res.status(200).json(await adminTelegramConnect(db, body));
+    if (body.kind === "telegram-remove") return res.status(200).json(await adminTelegramRemove(db, body));
+    if (body.kind === "intake-list") return res.status(200).json(await adminIntakeList(db));
+    if (body.kind === "intake-picture") return res.status(200).json(await adminIntakePicture(db, body));
+    if (body.kind === "intake-read") return res.status(200).json(await adminIntakeRead(db, body));
+    if (body.kind === "intake-drop") return res.status(200).json(await adminIntakeDrop(db, body));
     return res.status(400).json({ error: { message: "Unknown request" } });
   } catch (e) {
     if (e instanceof InputError) return res.status(e.status).json({ error: { message: e.message } });

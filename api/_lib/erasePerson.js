@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { InputError } from "./errors.js";
+import { intakeNotesOf } from "./telegram.js";
 import { ADMIN_EMAIL, isMissingTable } from "./adminSecret.js";
 import { findAuthUser } from "./customerReset.js";
 import { lowerEmail, onlyTheirs, withEmail } from "./sameEmail.js";
@@ -93,6 +94,8 @@ export const NOTES = {
   "look-vote-result.json": "holds nobody: when the Giveaway's result went, the winning look and how many it went to (lookVoteResult.js)",
   "order-arts/": "holds no email or name: which artwork (its id and title) each row of a Cart order is, by the order's number (artworks.js); kept with the sale",
   "holds/": "a piece held for one collector while they pay (pieceHold.js): a fingerprint of their email made with the piece's id, never the email; it lets go by itself within 48 hours",
+  "telegram.json": "holds no collector: the shop's own Telegram bot, the Admin chats paired to it (Andy's and Aliana's first names) and a fingerprint of the pairing code (telegram.js)",
+  "intake/": "a collector's details sent to the shop's Telegram bot, waiting in Admin to be checked (telegram.js): their NAME, EMAIL, PHONE and ADDRESS as typed, or a PICTURE of them; deleted when Admin saves or discards it, and DELETED by the erase, picture and all",
 };
 const COUPONS_NOTE = "coupons-sent.json";
 const REMINDERS_NOTE = "reminders.json";
@@ -201,6 +204,8 @@ async function notesOf(db, email) {
     found.push({ file: joinedFile(email), line: `On the new-art email list${likes.length ? `, asked for a first look at: ${short(likes.join(", "), 60)}` : ""}` });
   }
   found.push(...await lookVoteNotesOf(db, email));
+  // A draft from the shop's Telegram bot (telegram.js), with its picture (more).
+  found.push(...await intakeNotesOf(db, email));
   return found;
 }
 
@@ -384,7 +389,7 @@ export async function personErase(db, body, { now = new Date() } = {}) {
       else await writeNote(db, file, { ...note, named: Object.fromEntries(Object.entries(note.named || {}).filter(([k]) => !keys.includes(k))) }, "reminder note");
     }
     if (found.some(f => f.file === LOOK_DRAW && f.keys)) await forgetWinner(db);
-    const files = found.filter(f => !f.keys).map(f => f.file);
+    const files = found.filter(f => !f.keys).flatMap(f => [...(f.more || []), f.file]);
     if (files.length) await removeNotes(db, files);
     return `${n(found.length, "note", "notes")} cleared`;
   });
