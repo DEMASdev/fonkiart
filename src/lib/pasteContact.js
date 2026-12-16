@@ -187,7 +187,9 @@ const TIME = String.raw`(?:\d{1,2}:\d{2}(?:\s*[ap]\.?\s?m\.?)?|\d{1,2}\.\d{2}\s*
 const TIME_ONLY = new RegExp(`^${TIME}\\s*[✓✔√]*$`, "i");
 const TIME_AT_END = new RegExp(`\\s+${TIME}\\s*(?:[✓✔√]+|vv|w|j|//)?$`, "i");
 const MONTH = String.raw`(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|ene|abr|ago|dic)[a-z]*\.?`;
-const DAY = String.raw`(?:mon|tue|wed|thu|fri|sat|sun|lun|mar|mi[eé]|jue|vie|s[aá]b|dom)[a-zé]*\.?`;
+// Real day words only, short or whole. Any letters after "mar", "mon" or "fri" used to count, so a first name alone
+// on its line (Maria, Mark, Marco, Monica, Frida, Sunil) was read as a weekday and dropped (found 2026-12-16).
+const DAY = String.raw`(?:mon(?:day)?|tues?(?:day)?|wed(?:nesday)?|thu(?:rs?)?(?:day)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|lun(?:es)?|mar(?:tes)?|mi[eé](?:rc(?:oles)?)?|jue(?:ves)?|vie(?:rnes)?|s[aá]b(?:ado)?|dom(?:ingo)?)\.?`;
 const DATES = [
   new RegExp(`^(?:${DAY},?\\s+)?${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?(?:,?\\s+(?:at|a las)?\\s*${TIME})?$`, "i"),
   new RegExp(`^(?:${DAY},?\\s+)?\\d{1,2}\\s+(?:de\\s+)?${MONTH}(?:,?\\s+(?:de\\s+)?\\d{4})?(?:,?\\s+${TIME})?$`, "i"),

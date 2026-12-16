@@ -206,3 +206,13 @@ test("what is kept in the box from a picture: the screen's own words set aside, 
   assert.equal(tidyText(read), "Jordan\nLee\n2804 Rio Grande St, Austin, TX 78705\njordan.lee@example.com");
   assert.deepEqual(guessContact(tidyText(read)), guessContact(read));
 });
+
+test("a first name alone on its line is kept, never read as a weekday; real day words still go", () => {
+  const rest = "\nLee\n2804 Rio Grande St, Austin, TX 78705";
+  for (const name of ["Maria", "Mark", "Marco", "Monica", "Frida", "Sunil", "Thurston", "Wednesday Addams"]) {
+    assert.ok(tidyText(name + rest).startsWith(name), name);
+  }
+  for (const day of ["Tuesday", "Tues", "Thurs", "Mon 10:42 AM", "Hoy", "Martes", "Miércoles", "Sáb", "Fri, 8:56 p.m."]) {
+    assert.ok(!tidyText(day + rest).includes(day), day);
+  }
+});
