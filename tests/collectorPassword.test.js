@@ -261,7 +261,7 @@ test("Admin -> Clients: a new client with a password; it is shown once to give t
   await quiet(async () => {
     const t = await clientsTab();
     t.screen.press("+ Add Client");
-    const [name, email] = t.screen.find((x) => x.type === "input");
+    const [name, email] = t.screen.find((x) => x.type === "input" && x.props.type !== "file");
     t.screen.type(name, "Ana Test"); t.screen.type(email, "Ana@Example.com");
     t.screen.press("Make one for me");
     assert.equal(t.pwInput().props.value, "Kp7m-Xr4t-Wq9z");

@@ -8,6 +8,8 @@ import { makePassword, collectorNote } from "../lib/newPassword";
 import AskRow from "./AskRow";
 import { useOnce } from "../lib/useOnce";
 import StatePicker from "./StatePicker";
+import PasteToFill from "./PasteToFill";
+import PictureIntake from "./PictureIntake";
 // A Collectors Room password (2026-12-09): typed here or made by "Make one for me", sent once to the server,
 // which keeps only a scramble of it (api/_lib/collectorPassword.js). Admin sees it ONCE, right after it is
 // saved, to give to the collector, with a note for them (newPassword.js); after "Done" it is gone from this screen too.
@@ -35,7 +37,32 @@ export default function ClientsTab() {
   const [historyErr, setHistoryErr] = useState({});
   const blank = { name:"", email:"", phone:"", address:"", city:"", state:"", zip:"", country:"", notes:"", password:"" };
   const [form, setForm] = useState(blank);
-  const f = (k,v) => setForm(fm=>({...fm,[k]:v}));
+  // A box Paste the collector's details or "From a picture" filled (PasteToFill.jsx, PictureIntake.jsx; Andy, 2026-12-16):
+  // soft pink until it is touched, as in Orders -> New Order. Clear puts the boxes back as they were. Nothing is saved
+  // until Save Client. New Client only: Edit Client keeps its card as it is.
+  const [guessed, setGuessed] = useState([]);
+  const [pastedFrom, setPastedFrom] = useState(null);
+  const [picGiven, setPicGiven] = useState(null);
+  const f = (k,v) => { setForm(fm=>({...fm,[k]:v})); setGuessed(g => (g.includes(k) ? g.filter(x => x !== k) : g)); };
+  const gf = (k) => (guessed.includes(k) ? "fld is-guessed" : "fld");
+  const PASTED_TO = { email:"email", phone:"phone", street:"address", city:"city", state:"state", zip:"zip", country:"country" };
+  const fillPasted = (fields, keys) => {
+    setPastedFrom(was => was || form);
+    const name = [fields.first, fields.last].filter(Boolean).join(" ");
+    setForm(fm => ({ ...fm, ...(name ? { name } : {}), ...Object.fromEntries(keys.filter(k => PASTED_TO[k]).map(k => [PASTED_TO[k], fields[k]])) }));
+    setGuessed([...(name ? ["name"] : []), ...keys.filter(k => PASTED_TO[k]).map(k => PASTED_TO[k])]);
+  };
+  const clearPasted = () => {
+    if (pastedFrom) setForm(pastedFrom);
+    setPastedFrom(null); setGuessed([]); setPicGiven(null);
+  };
+  // "From a picture": a New Client, filled in from what it read.
+  const fromPicture = (read) => {
+    setEditClient(null); setForm(blank); setGuessed([]); setPastedFrom(null);
+    setSaveErr(""); setPwOpen(false); setMakeErr("");
+    setAdding(true); setPicGiven({ ...read });
+  };
+  useEffect(() => { if (!adding) { setPicGiven(null); setGuessed([]); setPastedFrom(null); } }, [adding]);
   const load = async () => {
     if (!supabase) { setLoading(false); return; }
     try {
@@ -117,22 +144,26 @@ export default function ClientsTab() {
     <div className="crm-wrap">
       <div className="crm-header">
         <span className="crm-title">Clients ({clients.length})</span>
-        <button className="btn-p" onClick={()=>{ if(adding){cancelForm();}else{setAdding(true); setSaveErr("");} }}>{adding?"Cancel":"+ Add Client"}</button>
+        <div className="crm-head-btns">
+          <button className="btn-p" onClick={()=>{ if(adding){cancelForm();}else{setAdding(true); setSaveErr("");} }}>{adding?"Cancel":"+ Add Client"}</button>
+          {!editClient && <PictureIntake what="client" onRead={fromPicture} />}
+        </div>
       </div>
       {adding && (
         <div className="crm-add-form">
           <h3>{editClient ? "Edit Client" : "New Client"}</h3>
-          <div className="fld"><label>Name *</label><input value={form.name} onChange={e=>f("name",e.target.value)} placeholder="Jane Smith" /></div>
-          <div className="fld"><label>Email *</label><input type="email" autoCapitalize="none" value={form.email} onChange={e=>f("email",e.target.value)} placeholder="jane@email.com" /></div>
-          <div className="fld"><label>Phone</label><input type="tel" value={form.phone||""} onChange={e=>f("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>
-          <div className="fld"><label>Street Address</label><input value={form.address||""} onChange={e=>f("address",e.target.value)} placeholder="123 Main St" /></div>
+          {!editClient && <PasteToFill onFill={fillPasted} onClear={clearPasted} given={picGiven} />}
+          <div className={gf("name")}><label>Name *</label><input value={form.name} onChange={e=>f("name",e.target.value)} placeholder="Jane Smith" /></div>
+          <div className={gf("email")}><label>Email *</label><input type="email" autoCapitalize="none" value={form.email} onChange={e=>f("email",e.target.value)} placeholder="jane@email.com" /></div>
+          <div className={gf("phone")}><label>Phone</label><input type="tel" value={form.phone||""} onChange={e=>f("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>
+          <div className={gf("address")}><label>Street Address</label><input value={form.address||""} onChange={e=>f("address",e.target.value)} placeholder="123 Main St" /></div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-            <div className="fld"><label>City</label><input value={form.city||""} onChange={e=>f("city",e.target.value)} placeholder="Miami" /></div>
-            <div className="fld"><label>State</label><StatePicker value={form.state||""} country={form.country} onChange={v=>f("state",v)} placeholder="FL" /></div>
+            <div className={gf("city")}><label>City</label><input value={form.city||""} onChange={e=>f("city",e.target.value)} placeholder="Miami" /></div>
+            <div className={gf("state")}><label>State</label><StatePicker value={form.state||""} country={form.country} onChange={v=>f("state",v)} placeholder="FL" /></div>
           </div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-            <div className="fld"><label>ZIP Code</label><input value={form.zip||""} onChange={e=>f("zip",e.target.value)} placeholder="33101" /></div>
-            <div className="fld"><label>Country</label><input value={form.country||""} onChange={e=>f("country",e.target.value)} placeholder="USA" /></div>
+            <div className={gf("zip")}><label>ZIP Code</label><input value={form.zip||""} onChange={e=>f("zip",e.target.value)} placeholder="33101" /></div>
+            <div className={gf("country")}><label>Country</label><input value={form.country||""} onChange={e=>f("country",e.target.value)} placeholder="USA" /></div>
           </div>
           <div className="fld"><label>Notes</label><textarea value={form.notes||""} onChange={e=>f("notes",e.target.value)} placeholder="Any notes about this client…" /></div>
           <div className="fld">

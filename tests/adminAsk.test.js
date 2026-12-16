@@ -113,7 +113,7 @@ test("Clients: Delete asks and says their orders stay; a save that failed says s
 
     const no = await clients({ fail: { "Clients.insert": "duplicate" } });
     no.screen.press("+ Add Client");
-    const [name, email] = no.screen.find((x) => x.type === "input");
+    const [name, email] = no.screen.find((x) => x.type === "input" && x.props.type !== "file");
     no.screen.type(name, "Bo"); no.screen.type(email, " Bo@Example.COM ");
     await no.screen.press("Save Client"); await settle();
     assert.deepEqual(no.screen.alerts(), ["That wasn't saved (duplicate). Please try again."]);

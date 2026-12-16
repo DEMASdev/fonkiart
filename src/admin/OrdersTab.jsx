@@ -14,6 +14,7 @@ import ShipPanel from "./ShipPanel";
 import OrderDialog from "./OrderDialog";
 import StatePicker from "./StatePicker";
 import PasteToFill from "./PasteToFill";
+import PictureIntake from "./PictureIntake";
 import "./adminTight.css";
 import { ShippingSoFar, ShipCostLine, ShipCostForm, CrLine, CrPanel } from "./ShipCost";
 import { shipsCounted, costAmount, CR_COMPARE } from "../lib/shipCost";
@@ -170,6 +171,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // boxes back as they were before the paste. Nothing is saved until Save Order.
   const [guessed, setGuessed] = useState([]);
   const [pastedFrom, setPastedFrom] = useState(null);
+  const [picGiven, setPicGiven] = useState(null); // what "From a picture" read: { text, picture } (below)
   const PASTED_TO = { first:"first", last:"last", email:"email", phone:"phone", street:"address", city:"city", state:"state", zip:"zip", country:"country" };
   const fillManual = (fields, keys) => {
     setPastedFrom(was => was || manual);
@@ -180,8 +182,19 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     if (pastedFrom) setManual(pastedFrom);
     setPastedFrom(null);
     setGuessed([]);
+    setPicGiven(null);
   };
   const gf = (k) => (guessed.includes(k) ? "fld is-guessed" : "fld");
+  // "From a picture" (PictureIntake.jsx, beside + Add Order; Andy, 2026-12-16): what it read opens New Order with a new
+  // client, the paste box holding the words and the picture beside it, the boxes filled and marked. Nothing is saved
+  // until Save Order. Let go of when the form closes.
+  const fromPicture = (read) => {
+    setSendingInvoice(false); setInvErr(""); setAddErr("");
+    clearPasted();
+    setAdding(true); setClientMode("manual"); f("client_email",""); setSelectedClient(null); setClientUpdate({});
+    setPicGiven({ ...read });
+  };
+  useEffect(() => { if (!adding) setPicGiven(null); }, [adding]);
   const m = (k,v) => { setManual(fm=>({...fm,[k]:v})); setGuessed(g => (g.includes(k) ? g.filter(x => x !== k) : g)); };
   const cu = (k,v) => setClientUpdate(fm=>({...fm,[k]:v}));
   const load = async () => {
@@ -985,6 +998,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
             {sendingInvoice?"Cancel":"✉ Send Invoice"}
           </button>
           <button className="btn-p" onClick={()=>{ setAdding(a=>!a); setSendingInvoice(false); setAddErr(""); }}>{adding?"Cancel":"+ Add Order"}</button>
+          <PictureIntake what="order" onRead={fromPicture} />
         </div>
       </div>
 
@@ -1173,7 +1187,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               )}
               {clientMode==="manual" && (
                 <>
-                  <PasteToFill onFill={fillManual} onClear={clearPasted} />
+                  <PasteToFill onFill={fillManual} onClear={clearPasted} given={picGiven} />
                   <div className="o-pair">
                     <div className={gf("first")}><label>First Name *</label><input value={manual.first} onChange={e=>m("first",e.target.value)} placeholder="e.g. Jane" /></div>
                     <div className={gf("last")}><label>Last Name</label><input value={manual.last} onChange={e=>m("last",e.target.value)} placeholder="e.g. Smith" /></div>

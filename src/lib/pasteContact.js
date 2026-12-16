@@ -3,8 +3,11 @@
 // it"). A block copied from an email, a message, a signature or an address label, on one line or many, in any order,
 // read into the form's boxes. All in this browser: no outside service, no AI, nothing sent anywhere, nothing saved
 // until the order is. Pure (tests/pasteContact.test.js).
+// Also the words read from a picture (Andy, 2026-12-16, "From a picture": a screenshot of a chat, an email or a note):
+// the phone's status bar, the chat's own words, each message's time and the reader's stray marks are set aside first,
+// and his five lines (first name / last name / address / phone / email) are read exactly as he sends them.
 //
-// guessContact(text) -> { fields, guessed, left }
+// guessContact(text) -> { fields, guessed, left }      tidyText(text) -> the text read from a picture, tidied
 //   fields:  { first, last, email, phone, street, city, state, zip, country } (only what was found)
 //   guessed: the keys of fields, in form order
 //   left:    the lines it could not place, as written, so nothing is lost without a word
@@ -81,6 +84,12 @@ const isStreet = (s) => /^\d+[A-Za-z]?(-\d+)?\s+\S/.test(s) || /\bp\.?\s?o\.?\s*
 const FILLER = new Set(["you", "can", "could", "reach", "me", "us", "at", "on", "or", "and", "call", "text", "email", "mail", "e", "my",
   "is", "it's", "its", "please", "thanks", "thank", "the", "number", "phone", "cell", "mobile", "here", "i", "i'm", "am", "write", "contact",
   "whatsapp", "to", "by", "any", "anytime", "time", "best", "also", "just", "via", "or", "and", "this", "that", "for", "if", "need", "anything"]);
+// Words of a chat or a note that never make a name, whatever the case ("send it", "IslaMorada print").
+const CHAT = new Set(["send", "sending", "sent", "it", "yes", "no", "ok", "okay", "sure", "where", "what", "when", "how", "will", "would",
+  "like", "love", "take", "want", "get", "got", "buy", "a", "an", "of", "in", "with", "from", "your", "you're", "i'll", "i'd", "we",
+  "here's", "there", "still", "available", "print", "piece", "painting", "art", "info", "details", "hi", "hello", "hola", "so", "much",
+  "very", "great", "perfect", "done", "seen", "now", "today", "message", "the", "online", "typing", "see", "show", "gallery"]);
+const everyday = (w) => w === w.toLowerCase() && (FILLER.has(w) || CHAT.has(w));
 const NAME_WORD = /^[\p{L}][\p{L}'’.-]*$/u;
 const TITLES = /^(mr|mrs|ms|miss|mx|dr|prof|sr|sra|srta|don|doña)\.?\s+/i;
 function looksLikeName(s) {
@@ -90,7 +99,7 @@ function looksLikeName(s) {
   if (parts.length > 2) return false;
   const words = parts.join(" ").split(/\s+/);
   // "see you at the show" is a sentence, not a name: small everyday words written in lower case never are.
-  if (words.some((w) => w === w.toLowerCase() && FILLER.has(w))) return false;
+  if (words.some(everyday)) return false;
   return words.length >= 2 && words.length <= 5 && words.every((w) => NAME_WORD.test(w)) && !isStreet(t) && !UNIT.test(t);
 }
 // "Smith, Jane" -> Jane / Smith · "Jane Q. Smith" -> Jane Q. / Smith · "María José Rodríguez Mora" -> María / José Rodríguez Mora
@@ -164,7 +173,95 @@ function cityAbroad(line) {
     if (!out.state && words.length <= 3) { out.state = p; continue; }
     return null;
   }
+  // A city and a region with no postal code or country ("Escazú, San José") are written as names, capitalised: a
+  // sentence with one comma ("yes I'll take it, here's where to") is not an address.
+  if (!out.zip && !out.country && !placeWords(`${out.city} ${out.state || ""}`)) return null;
   return out.zip || out.country || out.state ? out : null;
+}
+const LINKS = new Set(["de", "del", "la", "las", "los", "el", "y", "of", "the", "on", "upon", "sur", "do", "da", "das", "dos", "di", "du", "le", "les", "en"]);
+const placeWords = (s) => s.trim().split(/\s+/).every((w) => LINKS.has(w) || /^[\p{Lu}\d]/u.test(w));
+
+// ── Text read from a picture ──
+// The time a message was sent, as a chat shows it and as the reader reads it ("10:42 AM", "8:56 p.m.", "5.45 Am").
+const TIME = String.raw`(?:\d{1,2}:\d{2}(?:\s*[ap]\.?\s?m\.?)?|\d{1,2}\.\d{2}\s*[ap]\.?\s?m\.?)`;
+const TIME_ONLY = new RegExp(`^${TIME}\\s*[✓✔√]*$`, "i");
+const TIME_AT_END = new RegExp(`\\s+${TIME}\\s*(?:[✓✔√]+|vv|w|j|//)?$`, "i");
+const MONTH = String.raw`(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|ene|abr|ago|dic)[a-z]*\.?`;
+const DAY = String.raw`(?:mon|tue|wed|thu|fri|sat|sun|lun|mar|mi[eé]|jue|vie|s[aá]b|dom)[a-zé]*\.?`;
+const DATES = [
+  new RegExp(`^(?:${DAY},?\\s+)?${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?(?:,?\\s+(?:at|a las)?\\s*${TIME})?$`, "i"),
+  new RegExp(`^(?:${DAY},?\\s+)?\\d{1,2}\\s+(?:de\\s+)?${MONTH}(?:,?\\s+(?:de\\s+)?\\d{4})?(?:,?\\s+${TIME})?$`, "i"),
+  new RegExp(`^\\d{1,2}/\\d{1,2}/\\d{2,4}(?:,?\\s+${TIME})?$`, "i"),
+  new RegExp(`^(?:today|yesterday|hoy|ayer|${DAY})(?:,?\\s+(?:at\\s+)?${TIME})?$`, "i"),
+];
+// The phone's own top line: the time, the signal, the battery ("10:44 5G 82%", "LTE 64%").
+const STATUS_WORD = /^(\d{1,2}:\d{2}|\d{1,3}\s?%|5g\+?|5ge|4g\+?|3g|lte\+?|e|h\+?|wi-?fi|vpn|sos|edge)$/i;
+const isStatusBar = (l) => { const w = l.split(/\s+/); return w.every((x) => STATUS_WORD.test(x)) && w.some((x) => /[:%]/.test(x)); };
+// The chat's or the mail's own words: who is online, the box to type in, the buttons, the encryption note.
+const SCREEN = [
+  /^(online|en l[ií]nea|typing[.…]*|escribiendo[.…]*|recording audio[.…]*|grabando audio[.…]*|now|just now|ahora)$/i,
+  /^(last seen|[uú]lt\.? vez|visto por [uú]ltima vez)\b/i,
+  /\bactive (now|today|yesterday|\d+\s*(m|h|d|min|mins|hr|hrs|hours?|minutes?|days?) ago)$/i,
+  /^(seen|delivered|read|sent|visto|entregado|le[ií]do|enviado)(\s+(just now|by\b.*|today\b.*|yesterday\b.*|\d.*))?$/i,
+  /^(type a message|message[.…]*|mensaje[.…]*|send a message|imessage|text message|write a message|escribe un mensaje)$/i,
+  /end-to-end encrypted|de extremo a extremo/i,
+  /^(done|edit|back|notes|folders|cancel|search|chats?|calls|updates|settings|contacts?|reply|forward|archive|inbox|listo|editar|atr[aá]s|notas|buscar)$/i,
+  /\bto me\b.*\d/i,
+];
+const isScreen = (l) => TIME_ONLY.test(l) || isStatusBar(l) || DATES.some((re) => re.test(l)) || SCREEN.some((re) => re.test(l));
+// A line as the reader gave it, tidied: the "|" it reads for an "l", a stray mark where an avatar or a tick was, an
+// email it broke ("grace @studio.com", "carlos. mendoza@…", ".corn"), the time at the end of a message.
+function tidyRead(l) {
+  let t = l.replace(/(?<=(?:^|[.!?])\s*)\|(?=\s+\p{Ll})/gu, "I").replace(/(?<=[\p{L}\d])\|(?=[\p{L}\d._@-])/gu, "l").replace(/(?<=^|\s)\|(?=\p{Ll})/gu, "l").replace(/(?<=\p{Ll})\|(?=\s|$)/gu, "l");
+  t = t.replace(/^[©®°«»‹›<>~*|¢]+\s*/, "").replace(/^[^\d\s]\s{2,}/, "");
+  t = t.replace(/([A-Za-z0-9._%+-])\s+@\s*(?=[A-Za-z0-9-]+\.)/g, "$1@").replace(/([A-Za-z0-9._%+-])@\s+(?=[A-Za-z0-9-]+\.)/g, "$1@")
+    .replace(/([A-Za-z0-9._%+-])[©®](?=[A-Za-z0-9-]+\.[A-Za-z])/g, "$1@")
+    .replace(/(@[A-Za-z0-9.-]+)\.(?:corn|c0m)\b/gi, "$1.com").replace(/(@[A-Za-z0-9-]+),(com|net|org|edu|co)\b/gi, "$1.$2")
+    .replace(/^([a-z0-9._%+-]+)\.\s+([a-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})$/, "$1.$2");
+  return t.replace(TIME_AT_END, "");
+}
+// Each line of what was pasted or read: wide gaps (the reader's columns: a message and its time) split it, and what
+// is only the screen's own is set aside. An address the reader wrapped ("77 Coral Way Apt 4B, Miami," then "FL
+// 33145") is put back on one line.
+function linesOf(text) {
+  const out = [];
+  for (const line of String(text || "").replace(/\r/g, "").replace(/\t/g, " ").split("\n")) {
+    for (const col of line.split(/\s{3,}/)) {
+      const as = col.replace(/^[\s>*•·-]+/, "").replace(/\s+/g, " ").trim();
+      const l = tidyRead(as).replace(/\s+/g, " ").trim();
+      if (l.length < 2 || isScreen(as) || isScreen(l) || isJunk(l)) continue;
+      const was = out[out.length - 1];
+      if (was && /,$/.test(was) && (/\d/.test(was) || isStreet(was)) && !/@/.test(l) && !takePhoneOnly(l)) out[out.length - 1] = `${was} ${l}`;
+      else out.push(l);
+    }
+  }
+  return out;
+}
+const takePhoneOnly = (l) => { const p = takePhone(l); return !!p && l.replace(p, "").replace(/[\s,;:.-]+/g, "") === ""; };
+
+// Andy's five lines (2026-12-16: "i msg x number with structure / name / lastname / address / phone / email"): a
+// first name on its own line, the last name on the next, then the address, phone or email. Found anywhere in the
+// text (a chat around it, a header above it), before any street; the two name lines are read as first and last.
+const COMPANY = /\b(inc|llc|ltd|corp|co|company|group|studios?|designs?|designer|interiors?|gallery|galleries|arts?|foundation|realty|hotel|restaurant|caf[eé]|shop|store|associates|partners|consulting|properties|team|official)\b\.?/i;
+function nameLine(s) {
+  if (/[\d@:,;!?()]/.test(s) || COMPANY.test(s) || isStreet(s) || UNIT.test(s) || countryOf(s) || labelOf(s)) return false;
+  const words = s.replace(TITLES, "").trim().split(/\s+/);
+  return words.length >= 1 && words.length <= 3 && words.every((w) => NAME_WORD.test(w) && !everyday(w));
+}
+const anchorLine = (s) => isStreet(s) || /^\d/.test(s) || !!takePhone(s) || /@/.test(s) || /^(address|street|direcci[oó]n|phone|tel[eé]fono|e-?mail|correo)\b/i.test(s);
+function fiveLines(lines) {
+  for (let i = 0; i + 2 < lines.length; i++) {
+    const [a, b, c] = lines.slice(i, i + 3);
+    if (lines.slice(0, i).some((l) => /\d/.test(l) && isStreet(l) && !takePhone(l))) return -1;
+    if (!nameLine(a) || !nameLine(b) || !anchorLine(c)) continue;
+    // One of the two is a single word ("Hannah" / "McAllister", "Carlos" / "Mendoza Ruiz"): two full names in a row
+    // are a name and a company, or a header and a name, never a first and a last.
+    if (a.split(/\s+/).length > 1 && b.split(/\s+/).length > 1) continue;
+    // "Austin" / "Texas" before a phone is a city and a state, not a person.
+    if ((stateCode(a) || stateCode(b)) && !isStreet(c)) continue;
+    return i;
+  }
+  return -1;
 }
 
 export function guessContact(text) {
@@ -173,9 +270,11 @@ export function guessContact(text) {
   const put = (k, v) => { const s = String(v ?? "").trim(); if (s && !fields[k]) fields[k] = s; };
   const streets = [], units = [];
   let name = null;
-  // Each line, tidied: quote marks, bullets and outer spaces off; empty and junk lines dropped.
-  const raw = String(text || "").replace(/\r/g, "").replace(/\t/g, " ").split("\n")
-    .map((l) => l.replace(/^[\s>*•·-]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+  // Each line, tidied: quote marks, bullets and outer spaces off; empty, junk and the screen's own lines dropped.
+  const raw = linesOf(text);
+  // His five lines, when they are there: the first and last name, exactly as written.
+  const five = fiveLines(raw);
+  if (five >= 0) { put("first", raw[five]); put("last", raw[five + 1]); raw.splice(five, 2); }
   const lines = [];
   for (const l of raw) {
     if (isJunk(l)) continue;
@@ -251,6 +350,9 @@ export function guessContact(text) {
     if (ZIP.test(t)) { put("zip", t); return; }
     const sz = t.match(/^([A-Za-z .]+?)\s+(\d{5}(?:-\d{4})?)$/);
     if (sz && stateCode(sz[1])) { put("state", stateCode(sz[1])); put("zip", sz[2]); return; }
+    // "San José 10201" after the street: a region (or the city, when there is none yet) and its postal code.
+    const pz = t.match(/^(\p{L}[\p{L}\s.'’-]*?)\s+(\d{4,6})$/u);
+    if (pz && seenStreet && !stateCode(pz[1]) && placeWords(pz[1])) { put(fields.city ? "state" : "city", pz[1]); put("zip", pz[2]); return; }
     const code = stateCode(t);
     if (code && (seenStreet || fields.city || name)) { put("state", code); return; }
     // "Austin, Texas" · "Austin TX"
@@ -282,5 +384,15 @@ export function guessContact(text) {
   if (fields.state && !fields.country && stateCode(fields.state) && fields.zip && /^\d{5}/.test(fields.zip)) fields.country = "USA";
   const out = {};
   for (const k of KEYS) if (fields[k]) out[k] = fields[k];
-  return { fields: out, guessed: KEYS.filter((k) => out[k]), left };
+  // The same name, phone or email a second time (a chat's header and the message under it): already placed, so not
+  // left to check.
+  const same = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}@.]+/gu, "");
+  const digitsOf = (x) => String(x || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  const placed = new Set([same([out.first, out.last].filter(Boolean).join(" ")), same(out.email)].filter(Boolean));
+  const kept = left.filter((l) => !placed.has(same(l)) && !(out.phone && takePhoneOnly(l) && digitsOf(l) === digitsOf(out.phone)));
+  return { fields: out, guessed: KEYS.filter((k) => out[k]), left: kept };
 }
+
+// The text read from a picture, as it is worth keeping in the box: the phone's status bar, the chat's own words and
+// each message's time set aside, the reader's stray marks mended, one line each. Reading it again gives the same.
+export const tidyText = (text) => linesOf(text).join("\n");

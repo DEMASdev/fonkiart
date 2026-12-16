@@ -9,15 +9,23 @@ export const DATA = { items: [], settings: {}, categories: [] };
 // Admin -> Orders. sendEmail: what sending an email does (the email itself is not built here). adminAction: the
 // server's answers (the coupons' by default; Orders' shipping costs read as none). data: what App hands Admin
 // (DATA by default: no settings, so no PayPal saved).
-export async function addressBits() {
+// "From a picture" (PictureIntake.jsx, and the Picture in PasteToFill.jsx): the real screens and the real paste and drop
+// helpers, on a stand-in reader (no tesseract in the tests). readPicture(file) -> the text it "read"; by default nothing.
+export const pictureReader = async (readPicture = async () => "") => {
+  const real = await load("src/lib/pictureText.js");
+  return { readPictureText: (file, onStep) => readPicture(file, onStep), pictureIn: real.pictureIn, textIn: real.textIn };
+};
+export async function addressBits({ readPicture } = {}) {
   const usStates = await load("src/lib/usStates.js");
+  const pictureText = await pictureReader(readPicture);
   return {
     "./StatePicker": await part("src/admin/StatePicker.jsx", { "../lib/usStates": usStates }),
-    "./PasteToFill": await part("src/admin/PasteToFill.jsx", { "../lib/pasteContact": await load("src/lib/pasteContact.js") }),
+    "./PasteToFill": await part("src/admin/PasteToFill.jsx", { "../lib/pasteContact": await load("src/lib/pasteContact.js"), "../lib/pictureText": pictureText }),
+    "./PictureIntake": await part("src/admin/PictureIntake.jsx", { "../lib/pictureText": pictureText }),
   };
 }
 const COUPONS = async () => ({ coupons: {}, choose: true, percent: 15 });
-export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS, data = DATA } = {}) {
+export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS, data = DATA, readPicture } = {}) {
   const db = fakeAdminDb(tables, opts);
   globalThis.window ||= { location: { origin: "https://shop.example" } };
   const shipCost = await load("src/lib/shipCost.js");
@@ -36,7 +44,7 @@ export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPe
     // The order's window: the real one, so what opens in it is tested where it shows.
     "./OrderDialog": await part("src/admin/OrderDialog.jsx", { "./ArtThumb": nothing }),
     // The State box and Paste to fill: the real ones, on the real state list and the real reading of a paste.
-    ...(await addressBits()),
+    ...(await addressBits({ readPicture })),
     "../lib/orderStatus": await load("src/lib/orderStatus.js"),
     "../lib/tracking": await load("src/lib/tracking.js"),
     "../lib/shipAddress": await load("src/lib/shipAddress.js"),

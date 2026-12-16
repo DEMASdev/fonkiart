@@ -284,6 +284,9 @@ test("what stays in the buyer's own browser is what the page says: a new thing k
     "fonkiart-card-order": "your name, phone number and address once you proceed to payment", "fonkiart-invoice-card:": "", "fonkiart-page": "the page you were viewing",
     "fonkiart-collectors-client": "your sign-in", "fonkiart-welcomed-": "your sign-in", "fonkiart-cookie-ok-2": "", "fonkiart-welcome-seen": "", "fonkiart-welcome-gift": "", "fonkiart-nav-visible": "", "fonkiart-v2": "", "fonkiart-look": "", "fonkiart-motion": "", "fonkiart-giveaway-invite": "",
     "fonkiart-admin-authed": "", "fonkiart-admin-tab": "", "fonkiart-admin-tasks": "", "fonkiart-open-unfinished": "", "fonkiart-room-from": "",
+    // "From a picture" (Admin only, 2026-12-16): the reader's English and Spanish, kept so the next picture reads at
+    // once (src/lib/readPicture.js). Never a picture, nothing about anyone.
+    "fonkiart-ocr-1": "",
   };
   const names = new Set(code.filter((f) => /^src\/.*\.jsx?$/.test(f)).flatMap((f) => [...read(f).matchAll(/["'`](fonkiart-[a-z0-9:-]+)(?=["'`$])/g)].map((m) => m[1])));
   assert.ok(names.size > 15, "the code was read");
