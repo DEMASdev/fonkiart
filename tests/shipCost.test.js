@@ -818,7 +818,9 @@ test("From Costa Rica: hidden from collectors, like the rest: only Admin's files
   assert.deepEqual(naming, ["api/_lib/erasePerson.js", "api/_lib/shipping.js", "api/admin.js", "src/admin/OrdersTab.jsx", "src/admin/ShipCost.jsx", "src/lib/crShipRates.js", "src/lib/pasteContact.js", "src/lib/shipCost.js"]);
   assert.doesNotMatch(code("src/lib/pasteContact.js"), /economy|priority|estimate|fedex|dhl|crShipRates|shipCost/i, "the paste parser holds no price");
   // ...and only Admin loads it (api/_lib/telegram.js: the shop's Telegram bot, which answers only Admin's paired chats).
-  assert.ok(all.filter((f) => /from "[./\w]*\/pasteContact(\.js)?"/.test(read(f))).every((f) => f.startsWith("src/admin/") || f === "api/_lib/telegram.js"), "...and only Admin loads it");
+  // src/lib/aiReader.js: Admin's handwriting reader (2026-12-16), itself loaded only by Admin's screens (checked here too).
+  assert.ok(all.filter((f) => /from "[./\w]*\/pasteContact(\.js)?"/.test(read(f))).every((f) => f.startsWith("src/admin/") || f === "api/_lib/telegram.js" || f === "src/lib/aiReader.js"), "...and only Admin loads it");
+  assert.ok(all.filter((f) => /from "[./\w]*\/aiReader(\.js)?"/.test(read(f))).every((f) => f.startsWith("src/admin/") || f === "api/admin.js"), "...and only Admin loads the handwriting reader");
   // Control: the scan sees the buyer's side.
   assert.ok(all.includes("api/catalog-feed.js") && all.includes("api/_lib/emails.js") && all.includes("src/pages/InvoicePage.jsx") && all.includes("src/pages/CartPage.jsx"));
   // A collector's invoice page and their signed-in orders, with a Costa Rica note kept for the order.

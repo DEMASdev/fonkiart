@@ -1,7 +1,8 @@
 // "From a picture" (Admin -> Orders and Clients; Andy, 2026-12-16: "take a screenshoot or picture etc etc recognize the
 // information"): the words in a screenshot or a photo, read IN THIS BROWSER by tesseract.js (Apache-2.0). Nothing is
-// uploaded: the picture never leaves the device, and nothing of it is kept. Loaded only when a picture is first read
-// (src/lib/pictureText.js imports this file on demand), never with the shop.
+// uploaded by this reader, and nothing of the picture is kept. (Only a PHOTO it is unsure of may go once to the
+// handwriting reader, when DEMAS's key is set: src/lib/aiReader.js. A screenshot never does.) Loaded only when a picture
+// is first read (src/lib/pictureText.js imports this file on demand), never with the shop.
 //
 // Everything the reader needs comes from this site, never from an outside CDN (public/ocr/, licences beside them):
 //   worker.min.js                        the reader's helper, from tesseract.js
@@ -18,7 +19,7 @@
 //   is unsure of it, it is read once more straightened (a note photographed at a slant), keeping whichever it was surer of;
 //   the lines it was nearly blind on are left out, and the words it was least sure of are handed on with the text.
 import Tesseract from "tesseract.js/dist/tesseract.esm.min.js";
-import { prepPlan, darkToLight, isPhoto, evenLight, wordsRead } from "./picturePrep.js";
+import { prepPlan, darkToLight, isPhoto, evenLight, wordsRead, aiPlan } from "./picturePrep.js";
 
 // Raise when public/ocr/lang changes: a device that kept the old languages then fetches the new ones.
 const KEPT_AS = "fonkiart-ocr-1";
@@ -80,7 +81,8 @@ async function once(w, canvas, straighten) {
 // A photo read with at least this confidence is not read a second time.
 const SURE = 80;
 
-// readPicture(blob, onStep?, { detail }?) -> the text in the picture, as read (lines kept); with detail, { text, doubts }.
+// readPicture(blob, onStep?, { detail }?) -> the text in the picture, as read (lines kept); with detail, { text, doubts,
+// photo }: photo says it was a photo (a note, a card), not a screenshot, for the handwriting reader (src/lib/aiReader.js).
 // onStep({ status, progress }) hears how far along it is (a photo's two readings share the one bar).
 export async function readPicture(blob, onStep, opts) {
   const detail = !!opts?.detail;
@@ -96,9 +98,33 @@ export async function readPicture(blob, onStep, opts) {
       const again = await once(w, canvas, true);
       if (again.sure > best.sure) best = again;
     }
-    return detail ? { text: best.text, doubts: best.doubts } : best.text;
+    return detail ? { text: best.text, doubts: best.doubts, photo } : best.text;
   } finally {
     step = null;
     putAwaySoon();
   }
+}
+
+// The photo made ready for the handwriting reader (src/lib/aiReader.js): at most 1568 px on its long side (aiPlan), as a
+// JPEG on white, its quality lowered only if it would pass what the server takes. Never kept: only the letters go back.
+//   shrinkForAi(blob) -> { data (base64, no "data:" prefix), media: "image/jpeg", width, height, tokens }
+const MOST_CHARS = 2_900_000;
+export async function shrinkForAi(blob) {
+  const bitmap = await createImageBitmap(blob);
+  const plan = aiPlan({ width: bitmap.width, height: bitmap.height });
+  const canvas = document.createElement("canvas");
+  canvas.width = plan.width; canvas.height = plan.height;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, plan.width, plan.height);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, 0, 0, plan.width, plan.height);
+  bitmap.close?.();
+  let quality = 0.85, data = "";
+  for (;;) {
+    data = canvas.toDataURL("image/jpeg", quality).split(",")[1] || "";
+    if (data.length <= MOST_CHARS || quality < 0.5) break;
+    quality -= 0.15;
+  }
+  canvas.width = canvas.height = 0;
+  return { data, media: "image/jpeg", width: plan.width, height: plan.height, tokens: plan.tokens };
 }

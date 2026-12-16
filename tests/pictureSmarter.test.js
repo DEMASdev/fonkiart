@@ -14,7 +14,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import { component, draw, load, part, read, settle } from "./parts/screen.js";
-import { ordersTab } from "./parts/adminScreens.js";
+import { AI_OFF, ordersTab } from "./parts/adminScreens.js";
 
 const DIR = "tests/fixtures/picture-reading/";
 const pc = await load("src/lib/pasteContact.js");
@@ -199,7 +199,7 @@ test("the window asks the reader for its doubts and hands them on; a reader that
   const pictureIn = (await load("src/lib/pictureText.js")).pictureIn, textIn = (await load("src/lib/pictureText.js")).textIn;
   for (const gives of [{ text: "Ana Demo", doubts: ["Demo"] }, "Ana Demo"]) {
     const asked = [], got = [];
-    const Intake = await component("src/admin/PictureIntake.jsx", { "../lib/pictureText": { readPictureText: async (f, step, opts) => { asked.push(opts); return gives; }, pictureIn, textIn } });
+    const Intake = await component("src/admin/PictureIntake.jsx", { "../lib/pictureText": { readPictureText: async (f, step, opts) => { asked.push(opts); return gives; }, pictureIn, textIn }, "../lib/aiReader": AI_OFF });
     const screen = draw(Intake, { what: "order", onRead: (r) => got.push(r) });
     await settle();
     screen.find((n) => n.props["aria-label"] === "From a picture")[0].props.onClick(); await settle();
@@ -284,7 +284,8 @@ test("the reader: a screenshot is read once, as before; with detail asked, the d
     assert.deepEqual(drawn, [], "a light screenshot is drawn as it is");
   } finally { done(); }
   const again = await reader([90]);
-  try { assert.deepEqual(await again.mod.readPicture({ kind: "screen" }, undefined, { detail: true }), { text: "read 1", doubts: [] }); } finally { again.done(); }
+  // photo: false (2026-12-16): a screenshot never goes on to the handwriting reader (src/lib/aiReader.js).
+  try { assert.deepEqual(await again.mod.readPicture({ kind: "screen" }, undefined, { detail: true }), { text: "read 1", doubts: [], photo: false }); } finally { again.done(); }
 });
 
 test("the reader: a photo is evened out; read sure, once; read unsure, once more straightened, keeping the surer", async () => {
@@ -296,11 +297,11 @@ test("the reader: a photo is evened out; read sure, once; read unsure, once more
   } finally { sure.done(); }
   const better = await reader([62, 84]);
   try {
-    assert.deepEqual(await better.mod.readPicture({ kind: "photo" }, undefined, { detail: true }), { text: "read 2", doubts: [] });
+    assert.deepEqual(await better.mod.readPicture({ kind: "photo" }, undefined, { detail: true }), { text: "read 2", doubts: [], photo: true });
     assert.deepEqual(better.calls.map((c) => c.opts), [{}, { rotateAuto: true }], "the second reading straightened");
   } finally { better.done(); }
   const worse = await reader([62, 40]);
   try {
-    assert.deepEqual(await worse.mod.readPicture({ kind: "photo" }, undefined, { detail: true }), { text: "read 1", doubts: ["1"] });
+    assert.deepEqual(await worse.mod.readPicture({ kind: "photo" }, undefined, { detail: true }), { text: "read 1", doubts: ["1"], photo: true });
   } finally { worse.done(); }
 });

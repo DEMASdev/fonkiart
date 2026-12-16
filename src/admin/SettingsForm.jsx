@@ -10,6 +10,7 @@ import LookVotes from "./LookVotes";
 import ShipsFrom from "./ShipsFrom";
 import InstagramShop from "./InstagramShop";
 import TelegramSettings from "./TelegramSettings";
+import AiReaderSettings from "./AiReaderSettings";
 import { SETTINGS_UNREAD } from "../lib/shopSettings";
 
 export const SETTINGS_SECTIONS = [
@@ -27,6 +28,7 @@ export const SETTINGS_SECTIONS = [
   ["seasons", "✨ Seasons"],
   ["vote",    "🗳 Vote & Giveaway"],
   ["telegram", "✈️ Telegram"],
+  ["aireader", "✍️ Handwriting reader"],
   ["nav",     "🔗 Navigation Links"],
 ];
 
@@ -111,6 +113,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       {/* The shop's PayPal: saved by its own button (Save PayPal), not by Save All Settings. */}
       {section === "paypal" && <PayPalSettings />}
       {section === "telegram" && <TelegramSettings />}
+      {section === "aireader" && <AiReaderSettings />}
 
       {section === "coupon" && (
         <div className="settings-box">
@@ -206,7 +209,7 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
           <button type="button" className="art-undo" onClick={() => setErr("")}>Close</button>
         </div>
       )}
-      {section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && section !== "igshop" && section !== "paypal" && section !== "telegram" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
+      {section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && section !== "igshop" && section !== "paypal" && section !== "telegram" && section !== "aireader" && <button className="btn-p" style={{ width:"100%" }} onClick={save}>Save All Settings</button>}
       {/* The shop's order saves on its own, the moment she taps: Save All Settings above is for the categories. */}
       {section === "cats" && <CollectionPins data={data} />}
     </div>

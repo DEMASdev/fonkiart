@@ -31,6 +31,17 @@ export function prepPlan({ width, height }) {
   return { scale, width: Math.round(w * scale), height: Math.round(h * scale) };
 }
 
+// The handwriting reader (src/lib/aiReader.js): a photo is made at most AI_EDGE px on its long side before it goes to
+// Claude, Anthropic's AI (1568 px is the size Anthropic recommends; larger costs more and reads no better), and never
+// grown. Its cost in tokens is Anthropic's own count for a picture: one token for each 28 x 28 px square.
+export const AI_EDGE = 1568;
+export function aiPlan({ width, height }) {
+  const w = Math.max(1, Number(width) || 1), h = Math.max(1, Number(height) || 1);
+  const scale = Math.min(1, AI_EDGE / Math.max(w, h));
+  const out = { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
+  return { ...out, tokens: Math.ceil(out.width / 28) * Math.ceil(out.height / 28) };
+}
+
 const grey = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
 // The average lightness, from up to ~40,000 pixels spread across the picture.
 export function lightness(rgba) {

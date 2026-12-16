@@ -25,6 +25,7 @@ import { adminLookVoteResult, adminLookVoteResultSend } from "./_lib/lookVoteRes
 import { shipStatus, shipRates, shipBuy, shipLabelLink, shipsFromRead, shipsFromSet, shipCosts, shipCostSet, shipCr, shipCrSet } from "./_lib/shipping.js";
 import { shippo } from "./_lib/shippo.js";
 import { adminTelegram, adminTelegramConnect, adminTelegramRemove, adminIntakeList, adminIntakePicture, adminIntakeRead, adminIntakeDrop } from "./_lib/telegram.js";
+import { aiStatus, aiRead } from "./_lib/aiReader.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: { message: "Method not allowed" } });
@@ -134,6 +135,10 @@ export default async function handler(req, res) {
     if (body.kind === "intake-picture") return res.status(200).json(await adminIntakePicture(db, body));
     if (body.kind === "intake-read") return res.status(200).json(await adminIntakeRead(db, body));
     if (body.kind === "intake-drop") return res.status(200).json(await adminIntakeDrop(db, body));
+    // Orders and Clients -> "From a picture": a handwritten note this device's reader can't read goes once to Claude,
+    // Anthropic's AI, on DEMAS's key (aiReader.js; never stored, never logged). Settings shows only whether it is on.
+    if (body.kind === "ai-status") return res.status(200).json(aiStatus());
+    if (body.kind === "ai-read") return res.status(200).json(await aiRead(body));
     return res.status(400).json({ error: { message: "Unknown request" } });
   } catch (e) {
     if (e instanceof InputError) return res.status(e.status).json({ error: { message: e.message } });

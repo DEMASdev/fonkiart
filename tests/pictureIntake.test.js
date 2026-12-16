@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { component, draw, load, part, read, settle } from "./parts/screen.js";
 import { fakeAdminDb } from "./parts/adminFake.js";
-import { addressBits, nothing, ordersTab, pictureReader } from "./parts/adminScreens.js";
+import { AI_OFF, addressBits, nothing, ordersTab, pictureReader } from "./parts/adminScreens.js";
 
 const FIVE = "9:16 5G 77%\nToday\nJordan\nLee\n2804 Rio Grande St, Austin, TX 78705\n512-555-0128\njordan.lee@example.com 9:15 PM";
 // What the paste box keeps of it: the phone's top line, "Today" and the time set aside.
@@ -22,7 +22,7 @@ const pinkCount = (screen) => screen.find((n) => typeof n.props.className === "s
 // ── The window by itself ──
 async function intake({ readPicture = async () => FIVE, what = "order" } = {}) {
   const read = [];
-  const Intake = await component("src/admin/PictureIntake.jsx", { "../lib/pictureText": await pictureReader(readPicture) });
+  const Intake = await component("src/admin/PictureIntake.jsx", { "../lib/pictureText": await pictureReader(readPicture), "../lib/aiReader": AI_OFF });
   const screen = draw(Intake, { what, onRead: (r) => read.push(r) });
   await settle();
   const open = async () => { byLabel(screen, "From a picture")[0].props.onClick(); await settle(); };

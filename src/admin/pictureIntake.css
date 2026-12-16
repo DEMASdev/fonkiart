@@ -38,6 +38,11 @@
 .pic-first { margin:0;font-size:16px;line-height:1.4;color:var(--muted); }
 .pic-err { margin:12px 0 0;font-size:16px;line-height:1.5;color:#c0392b;overflow-wrap:anywhere; }
 .pic-note { margin:12px 0 0;font-size:16px;line-height:1.4;color:var(--muted); }
+/* The handwriting reader at work (src/lib/aiReader.js): the bar glides while Claude reads; still when motion is off. */
+.pic-bar.is-hand span { width:38% !important;animation:pic-hand 1.5s ease-in-out infinite alternate; }
+@keyframes pic-hand { from { transform:translateX(-10%); } to { transform:translateX(175%); } }
+html[data-motion="off"] .pic-bar.is-hand span { animation:none;width:100% !important; }
+@media (prefers-reduced-motion:reduce) { .pic-bar.is-hand span { animation:none;width:100% !important; } }
 @media (max-width:700px) {
   .pic-bg { align-items:flex-start;padding:12px; }
   .pic-dlg { max-height:calc(100dvh - 24px);padding:16px 16px 14px; }
@@ -70,3 +75,9 @@
 .crm-wrap .paste-fill .o-btn-ink { color:#fff;background:#b0528a;border-color:#b0528a; }
 .crm-wrap .paste-fill .o-btn-ink:hover { background:#9c4579;border-color:#9c4579; }
 .crm-wrap .paste-fill .o-btn:disabled { opacity:.55;cursor:default; }
+
+/* ── The handwriting reader's line under the paste box: read by Claude, what it cost, and its "?" (adminTight.css .info-q,
+   whose detail opens right under the line). ── */
+.paste-fill-ai { margin:6px 0 0;font-size:16px;line-height:1.5;color:var(--muted); }
+.paste-fill-ai .info-more { margin-top:8px; }
+@media (min-width:701px) { .paste-fill-ai, .paste-fill-calm { grid-column:1 / -1; } }

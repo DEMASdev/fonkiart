@@ -15,20 +15,23 @@ export const pictureReader = async (readPicture = async () => "") => {
   const real = await load("src/lib/pictureText.js");
   return { readPictureText: (file, onStep) => readPicture(file, onStep), pictureIn: real.pictureIn, textIn: real.textIn };
 };
+// The handwriting reader (src/lib/aiReader.js): off (no key on the server, nothing sent anywhere) unless a test gives
+// its own, e.g. the real one on a made-up server (tests/aiReader.test.js).
+export const AI_OFF = { aiReaderOn: async () => false, smarterRead: async () => null, costWords: () => "", aiFacts: () => [] };
 // "From Telegram" (TelegramDrafts.jsx): quiet (nothing waiting) unless telegram, the server's answers for it, is given.
-export async function addressBits({ readPicture, telegram } = {}) {
+export async function addressBits({ readPicture, telegram, ai = AI_OFF } = {}) {
   const usStates = await load("src/lib/usStates.js");
   const pictureText = await pictureReader(readPicture);
   return {
     "./StatePicker": await part("src/admin/StatePicker.jsx", { "../lib/usStates": usStates }),
-    "./PasteToFill": await part("src/admin/PasteToFill.jsx", { "../lib/pasteContact": await load("src/lib/pasteContact.js"), "../lib/pictureText": pictureText }),
-    "./PictureIntake": await part("src/admin/PictureIntake.jsx", { "../lib/pictureText": pictureText }),
+    "./PasteToFill": await part("src/admin/PasteToFill.jsx", { "../lib/pasteContact": await load("src/lib/pasteContact.js"), "../lib/pictureText": pictureText, "../lib/aiReader": ai, "./InfoTip": await part("src/admin/InfoTip.jsx") }),
+    "./PictureIntake": await part("src/admin/PictureIntake.jsx", { "../lib/pictureText": pictureText, "../lib/aiReader": ai }),
     "./TelegramDrafts": telegram ? await part("src/admin/TelegramDrafts.jsx", { "../lib/adminDb": { adminAction: telegram }, "../lib/pictureText": pictureText, "../lib/pasteContact": await load("src/lib/pasteContact.js") }) : nothing,
   };
 }
 const COUPONS = async () => ({ coupons: {}, choose: true, percent: 15 });
 // parts: stand-ins of a test's own, in place of the ones below (e.g. the Ship window's address step and its ShipPanel).
-export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS, data = DATA, readPicture, telegram, parts = {} } = {}) {
+export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPending, adminAction = COUPONS, data = DATA, readPicture, telegram, ai, parts = {} } = {}) {
   const db = fakeAdminDb(tables, opts);
   globalThis.window ||= { location: { origin: "https://shop.example" } };
   const shipCost = await load("src/lib/shipCost.js");
@@ -47,7 +50,7 @@ export async function ordersTab(tables, { opts, sendEmail = async () => {}, onPe
     // The order's window: the real one, so what opens in it is tested where it shows.
     "./OrderDialog": await part("src/admin/OrderDialog.jsx", { "./ArtThumb": nothing }),
     // The State box and Paste to fill: the real ones, on the real state list and the real reading of a paste.
-    ...(await addressBits({ readPicture, telegram })),
+    ...(await addressBits({ readPicture, telegram, ai })),
     "../lib/orderStatus": await load("src/lib/orderStatus.js"),
     "../lib/tracking": await load("src/lib/tracking.js"),
     "../lib/shipAddress": await load("src/lib/shipAddress.js"),

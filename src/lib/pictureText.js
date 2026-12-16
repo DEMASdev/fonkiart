@@ -2,6 +2,7 @@
 // and tesseract.js) is fetched only the first time a picture is read, so the shop never carries it.
 //   readPictureText(file, onStep?, { detail }?) -> the text in the picture; with detail, { text, doubts }: the words the
 //                                   reader was least sure of too (src/lib/readPicture.js)
+//   shrinkPicture(file)             -> the photo made small for the handwriting reader (readPicture.js shrinkForAi)
 //   pictureIn(dataTransfer)         -> the first picture in a paste or a drop, or null
 //   textIn(dataTransfer)            -> the text in a paste or a drop, or ""
 let loading = null;
@@ -12,6 +13,17 @@ export async function readPictureText(file, onStep, opts) {
     return await readPicture(file, onStep, opts);
   } catch (e) {
     // A reader that could not be fetched (offline, a new version of the site) is fetched again next time.
+    loading = null;
+    throw e;
+  }
+}
+
+export async function shrinkPicture(file) {
+  loading ||= import("./readPicture.js");
+  try {
+    const { shrinkForAi } = await loading;
+    return await shrinkForAi(file);
+  } catch (e) {
     loading = null;
     throw e;
   }

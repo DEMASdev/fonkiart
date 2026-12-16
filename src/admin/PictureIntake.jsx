@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { readPictureText, pictureIn, textIn } from "../lib/pictureText";
+import { aiReaderOn, smarterRead } from "../lib/aiReader";
 import "./pictureIntake.css";
 
 // "From a picture" beside + Add Order (Orders) and + Add Client (Clients). Andy, 2026-12-16: "i need a hoover over add
@@ -10,8 +11,12 @@ import "./pictureIntake.css";
 // (src/lib/readPicture.js, loaded only now), and the normal New Order or New Client form opens filled in, each box it
 // filled marked in pink, the picture beside the paste box to check against. Nothing is saved until the form's own Save.
 // Pasted TEXT (Cmd/Ctrl+V of a message) goes straight to the same reading as the paste box.
-//   onRead({ text, picture, doubts }): picture is { url, name } (an in-memory link to the picture), or null for pasted
-//   text; doubts, the words the reader was least sure of (the form names the boxes they landed in).
+//   onRead({ text, picture, doubts, ai, failed }): picture is { url, name } (an in-memory link to the picture), or null
+//   for pasted text; doubts, the words the reader was least sure of (the form names the boxes they landed in).
+// Handwriting (Andy, 2026-12-16, 291a): a PHOTO this device's reader is unsure of goes on to the handwriting reader,
+// Claude, when DEMAS's key is set (src/lib/aiReader.js): "Reading the handwriting…" shows meanwhile, and ai holds what it
+// read ({ fields, unsure, text, cost }). If it can't help, failed holds one calm line and the free reader's result
+// stands. A screenshot never goes out. The note under the window says which, truthfully.
 //   what: "order" or "client", for the window's title.
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 export const CameraMark = ({ size = 22 }) => (
@@ -33,6 +38,8 @@ export default function PictureIntake({ onRead, what = "order", startOpen = fals
   const [progress, setProgress] = useState(0);
   const [err, setErr] = useState("");
   const [over, setOver] = useState(false);
+  const [hand, setHand] = useState(false);        // the photo is with the handwriting reader
+  const [aiOn, setAiOn] = useState(false);        // DEMAS's key is set: the note under the window says so
   const box = useRef(null), choose = useRef(null), take = useRef(null);
   // Each picture read gets a number: one closed or replaced while it was being read is dropped when it comes back.
   const ticket = useRef(0);
@@ -42,32 +49,37 @@ export default function PictureIntake({ onRead, what = "order", startOpen = fals
   const close = () => {
     ticket.current += 1;
     if (reading?.url) URL.revokeObjectURL?.(reading.url);
-    setOpen(false); setReading(null); setErr(""); setOver(false); setProgress(0); setFirst(false);
+    setOpen(false); setReading(null); setErr(""); setOver(false); setProgress(0); setFirst(false); setHand(false);
     onDismiss?.();
   };
   const read = async (file) => {
     if (!file || busy) return;
     const url = URL.createObjectURL(file);
     const mine = ++ticket.current;
-    setErr(""); setReading({ url }); setProgress(0); setFirst(false);
+    setErr(""); setReading({ url }); setProgress(0); setFirst(false); setHand(false);
+    let got;
     try {
-      const got = await readPictureText(file, (m) => {
+      got = await readPictureText(file, (m) => {
         if (mine !== ticket.current) return;
         if (/loading|initiali/i.test(m?.status || "")) setFirst(true);
         if (m?.status === "recognizing text") { setFirst(false); setProgress(Math.round((m.progress || 0) * 100)); }
       }, { detail: true });
-      const text = typeof got === "string" ? got : String(got?.text || "");
-      const doubts = typeof got === "string" ? [] : got?.doubts || [];
-      if (mine !== ticket.current) { URL.revokeObjectURL?.(url); return; }
-      handed.current = true;
-      setOpen(false); setReading(null); setProgress(0); setFirst(false);
-      onRead({ text, picture: { url, name: file.name || "" }, doubts });
     } catch (e) {
       URL.revokeObjectURL?.(url);
       if (mine !== ticket.current) return;
       setReading(null);
       setErr(`The picture couldn't be read just now (${e?.message || "unknown error"}). Try it again, or close this and type the details in.`);
+      return;
     }
+    const text = typeof got === "string" ? got : String(got?.text || "");
+    const doubts = typeof got === "string" ? [] : got?.doubts || [];
+    if (mine !== ticket.current) { URL.revokeObjectURL?.(url); return; }
+    // A handwritten photo the free reader is unsure of: on to the handwriting reader (never throws; null = not needed).
+    const more = await smarterRead(file, { text, doubts, photo: typeof got === "object" && got?.photo === true }, { onSend: () => { if (mine === ticket.current) setHand(true); } });
+    if (mine !== ticket.current) { URL.revokeObjectURL?.(url); return; }
+    handed.current = true;
+    setOpen(false); setReading(null); setProgress(0); setFirst(false); setHand(false);
+    onRead({ text, picture: { url, name: file.name || "" }, doubts, ...(more?.ai ? { ai: more.ai } : {}), ...(more?.failed ? { failed: more.failed } : {}) });
   };
   const fromText = (text) => { if (!text.trim()) return; handed.current = true; close(); onRead({ text, picture: null }); };
   // A paste anywhere while the window is open: a picture is read, text goes straight to the form.
@@ -82,6 +94,13 @@ export default function PictureIntake({ onRead, what = "order", startOpen = fals
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
   }, [open, busy]);
+  // Opened: whether the handwriting reader is on (asked once a visit), for the note under the window.
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    aiReaderOn().then((on) => { if (live) setAiOn(on === true); }, () => {});
+    return () => { live = false; };
+  }, [open]);
   // Opened: the window takes the keyboard (so Cmd/Ctrl+V lands here), and gives it back when it closes unread.
   useEffect(() => {
     if (!open || typeof document === "undefined") return undefined;
@@ -133,9 +152,9 @@ export default function PictureIntake({ onRead, what = "order", startOpen = fals
               {busy ? (
                 <>
                   <img className="pic-drop-img" src={reading.url} alt="The picture being read" />
-                  <p className="pic-reading" role="status">Reading the picture…</p>
-                  <div className="pic-bar" aria-hidden="true"><span style={{ width: `${Math.max(6, progress)}%` }} /></div>
-                  {first && <p className="pic-first">The first picture on this device takes a moment longer while the reader loads.</p>}
+                  <p className="pic-reading" role="status">{hand ? "Reading the handwriting…" : "Reading the picture…"}</p>
+                  <div className={`pic-bar${hand ? " is-hand" : ""}`} aria-hidden="true"><span style={{ width: hand ? "100%" : `${Math.max(6, progress)}%` }} /></div>
+                  {first && !hand && <p className="pic-first">The first picture on this device takes a moment longer while the reader loads.</p>}
                 </>
               ) : (
                 <>
@@ -151,7 +170,9 @@ export default function PictureIntake({ onRead, what = "order", startOpen = fals
               <input ref={take} className="pic-file" type="file" accept="image/*" capture="environment" tabIndex={-1} aria-hidden="true" onChange={picked} />
             </div>
             {err && <p className="pic-err" role="alert">{err}</p>}
-            <p className="pic-note">Read here, on this device. The picture is not uploaded or kept.</p>
+            <p className="pic-note">{aiOn
+              ? "Read here, on this device. A handwritten photo it can't read goes once to Claude, Anthropic's AI, to be read; it is not kept."
+              : "Read here, on this device. The picture is not uploaded or kept."}</p>
           </div>
         </div>
       )}
