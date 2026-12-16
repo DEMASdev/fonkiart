@@ -80,7 +80,12 @@ export default function ClientsTab() {
   };
   useEffect(() => { load(); }, []);
   const save = () => once(async () => {
-    if (!form.name||!form.email) return;
+    // Never a silent no (Andy, 2026-12-16: "Does not save!" with the email box empty): say what is missing.
+    if (!form.name||!form.email) {
+      setSaveErr(!form.name ? "Add the collector's name to save them."
+        : "Add the collector's email to save them: it is how their orders and the Collectors Room find them.");
+      return;
+    }
     const password = form.password || "";
     if (password && !pwRulesMet(password)) return;
     // The card's own details only: the password never goes in a Clients write (the server refuses one).
