@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { SHIP_FIELDS, shipFields, withUsCountry } from "../lib/shipAddress";
 import { neededFields, orderRef } from "../lib/orderRow";
 import ArtThumb from "./ArtThumb";
 import StatePicker from "./StatePicker";
-import AddressBox from "../components/AddressBox";
+import AddressBox, { ZipNote, zipNote, ZIP_HELD } from "../components/AddressBox";
 
 // The shipping address pop-up of Admin -> Orders (Andy, 2026-11-18: "when click add shipping
 // address a pop up should come up with prefilled info of the shipping information .... customer
@@ -17,6 +17,8 @@ import AddressBox from "../components/AddressBox";
 //    on Save (withUsCountry, src/lib/shipAddress.js).
 //  - Save checks it (shipFields) and hands it to onSave, which returns null once it is saved (the
 //    page then closes this) or what went wrong. Enter in a box saves too.
+//  - A US ZIP that is not five numbers gets a calm note just under the ZIP and Country boxes (ZipNote, AddressBox.jsx),
+//    and Save waits until it is right. Any other country's postal code is its own.
 //  - Cancel, Escape or a click outside close it without saving. Tab stays inside it.
 // On a phone it fills the screen, with Save and Cancel always in reach at the bottom (index.css).
 const WIDE = new Set(["ship_name", "ship_address"]);
@@ -26,6 +28,8 @@ const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-US", { year:
 export default function ShipAddressDialog({ order, art, prefill, clientName, busy, onSave, onClose }) {
   const [form, setForm] = useState(prefill.form);
   const [err, setErr] = useState("");
+  const [zipTyping, setZipTyping] = useState(false);
+  const zipParts = { zip: form.ship_zip, country: form.ship_country, state: form.ship_state };
   const box = useRef(null);
   const downOnBg = useRef(false);
   const needed = neededFields(SHIP_FIELDS, form);
@@ -62,6 +66,7 @@ export default function ShipAddressDialog({ order, art, prefill, clientName, bus
       box.current.querySelector(".is-needed input")?.focus();
       return;
     }
+    if (zipNote({ zip: ready.ship_zip, country: ready.ship_country, state: ready.ship_state })) { setErr(ZIP_HELD); return; }
     const failed = await onSave(fields);
     if (failed) setErr(failed);
   };
@@ -99,25 +104,29 @@ export default function ShipAddressDialog({ order, art, prefill, clientName, bus
               // and its buttons sit in a plain group, not inside a label.
               const Field = column === "ship_address" ? "div" : "label";
               return (
-                <Field key={column} className={`ship-dlg-field${WIDE.has(column) ? " wide" : ""}${empty ? " is-needed" : ""}`} role={column === "ship_address" ? "group" : undefined}>
-                  <span className="ship-dlg-label">
-                    <span className="ship-label-text">{label}</span>
-                    {empty && <span className="ship-dlg-needed">Needed</span>}
-                  </span>
-                  {column === "ship_state"
-                    ? <StatePicker value={form.ship_state} country={form.ship_country} placeholder="" label={label}
-                        aria-required={required || undefined}
-                        onChange={v => { setForm(f => ({ ...f, ship_state: v })); setErr(""); }}
-                        onBlur={() => setForm(withUsCountry)} />
-                    : column === "ship_address"
-                    ? <AddressBox label={label} aria-required={required || undefined}
-                        parts={{ street: form.ship_address, city: form.ship_city, state: form.ship_state, zip: form.ship_zip, country: form.ship_country }}
-                        onStreet={v => { setForm(f => ({ ...f, ship_address: v })); setErr(""); }}
-                        onPick={p => { setForm(f => ({ ...f, ship_address: p.street, ship_city: p.city, ship_state: p.state, ship_zip: p.zip, ship_country: p.country })); setErr(""); }} />
-                    : <input type={column === "ship_phone" ? "tel" : "text"} value={form[column]} autoComplete="off" spellCheck={false}
-                        aria-required={required || undefined}
-                        onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [column]: v })); setErr(""); }} />}
-                </Field>
+                <Fragment key={column}>
+                  <Field className={`ship-dlg-field${WIDE.has(column) ? " wide" : ""}${empty ? " is-needed" : ""}`} role={column === "ship_address" ? "group" : undefined}>
+                    <span className="ship-dlg-label">
+                      <span className="ship-label-text">{label}</span>
+                      {empty && <span className="ship-dlg-needed">Needed</span>}
+                    </span>
+                    {column === "ship_state"
+                      ? <StatePicker value={form.ship_state} country={form.ship_country} placeholder="" label={label}
+                          aria-required={required || undefined}
+                          onChange={v => { setForm(f => ({ ...f, ship_state: v })); setErr(""); }}
+                          onBlur={() => setForm(withUsCountry)} />
+                      : column === "ship_address"
+                      ? <AddressBox label={label} aria-required={required || undefined}
+                          parts={{ street: form.ship_address, city: form.ship_city, state: form.ship_state, zip: form.ship_zip, country: form.ship_country }}
+                          onStreet={v => { setForm(f => ({ ...f, ship_address: v })); setErr(""); }}
+                          onPick={p => { setForm(f => ({ ...f, ship_address: p.street, ship_city: p.city, ship_state: p.state, ship_zip: p.zip, ship_country: p.country })); setErr(""); }} />
+                      : <input type={column === "ship_phone" ? "tel" : "text"} value={form[column]} autoComplete="off" spellCheck={false}
+                          aria-required={required || undefined}
+                          {...(column === "ship_zip" && { onFocus: () => setZipTyping(true), onBlur: () => setZipTyping(false) })}
+                          onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [column]: v })); setErr(""); }} />}
+                  </Field>
+                  {column === "ship_country" && <ZipNote parts={zipParts} typing={zipTyping} />}
+                </Fragment>
               );
             })}
           </div>

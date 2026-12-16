@@ -8,7 +8,7 @@ import { makePassword, collectorNote } from "../lib/newPassword";
 import AskRow from "./AskRow";
 import { useOnce } from "../lib/useOnce";
 import StatePicker from "./StatePicker";
-import AddressBox from "../components/AddressBox";
+import AddressBox, { ZipNote, zipNote, ZIP_HELD } from "../components/AddressBox";
 import PasteToFill from "./PasteToFill";
 import PictureIntake from "./PictureIntake";
 import TelegramDrafts from "./TelegramDrafts";
@@ -60,6 +60,9 @@ export default function ClientsTab() {
   const [picGiven, setPicGiven] = useState(null);
   const f = (k,v) => { setForm(fm=>({...fm,[k]:v})); setGuessed(g => (g.includes(k) ? g.filter(x => x !== k) : g)); };
   const gf = (k) => (guessed.includes(k) ? "fld is-guessed" : "fld");
+  // A US ZIP that is not five numbers (2026-12-16: "0201" was saved): a calm note under its box once she is not typing in
+  // it (ZipNote, AddressBox.jsx), and Save waits for it.
+  const [zipTyping, setZipTyping] = useState(false);
   // A suggestion or "Use this" under the street box (AddressBox.jsx): every address box at once, each one now chosen,
   // no longer a guess.
   const ADDR = { street:"address", city:"city", state:"state", zip:"zip", country:"country" };
@@ -103,6 +106,7 @@ export default function ClientsTab() {
     const email = String(form.email || "").trim().toLowerCase();
     if (!form.name) { setSaveErr("Add the collector's name to save them."); return; }
     if (email && !EMAIL_RE.test(email)) { setSaveErr("That email doesn't look right. Check it, or leave the box empty to keep them by name and address."); return; }
+    if (zipNote(form)) { setSaveErr(ZIP_HELD); return; }
     // No email, no Collectors Room: its box is a line then, and nothing typed in it before is sent.
     const password = email ? form.password || "" : "";
     if (password && !pwRulesMet(password)) return;
@@ -203,9 +207,10 @@ export default function ClientsTab() {
             <div className={gf("state")}><label>State</label><StatePicker value={form.state||""} country={form.country} onChange={v=>f("state",v)} placeholder="FL" /></div>
           </div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-            <div className={gf("zip")}><label>ZIP Code</label><input value={form.zip||""} onChange={e=>f("zip",e.target.value)} placeholder="33101" /></div>
+            <div className={gf("zip")}><label>ZIP Code</label><input value={form.zip||""} onChange={e=>f("zip",e.target.value)} onFocus={()=>setZipTyping(true)} onBlur={()=>setZipTyping(false)} placeholder="33101" /></div>
             <div className={gf("country")}><label>Country</label><input value={form.country||""} onChange={e=>f("country",e.target.value)} placeholder="USA" /></div>
           </div>
+          <ZipNote parts={form} typing={zipTyping} />
           <div className="fld"><label>Notes</label><textarea value={form.notes||""} onChange={e=>f("notes",e.target.value)} placeholder="Any notes about this client…" /></div>
           <div className="fld">
             <label htmlFor={noEmail ? undefined : "client-pw"}>Collectors Room Password</label>

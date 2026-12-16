@@ -9,9 +9,10 @@
 //     { kind: "found" } when it checks out, { kind: "better", match } when a better one exists, null when nothing
 //     can be said (then nothing is shown).
 //   - fillFrom: the boxes as one tap leaves them. The person's own apartment or suite stays, and so does a ZIP+4.
+//   - zipNote: what to say at the ZIP box of a US address whose ZIP is not five numbers (tests/usZip.test.js).
 // Tests: tests/addressCheck.test.js.
 import { isUsCountry, stateCode } from "./usStates.js";
-import { US_COUNTRY } from "./shipAddress.js";
+import { US_COUNTRY, isUsState } from "./shipAddress.js";
 
 // Suggestions start after this many letters, and this long after the last key.
 export const MIN_CHARS = 4;
@@ -268,4 +269,18 @@ export function lineBits(parts) {
   add("zip", a.zip, a.state ? " " : ", ");
   if (!isUsCountry(a.country)) add("country", a.country, ", ");
   return out;
+}
+
+// ── a US ZIP ──────────────────────────────────────────────────────────────────────────
+// A US ZIP is five numbers, or a ZIP+4 ("33036", "33036-1234"). On 2026-12-16 a US address with the ZIP "0201" was
+// saved as it was. A US address: its country written as the US, or, with no country written, a US state or none (the
+// shop is in the US, and so are most collectors). Anywhere else the postal code is the country's own and is left as it
+// is: Costa Rica's five numbers, the UK's letters. An empty ZIP says nothing (it is not always known).
+export const ZIP_NOTE = "A US ZIP has 5 digits, e.g. 33036";
+const US_ZIP = /^\d{5}(?:[-\s]?\d{4})?$/;
+export function zipNote(parts) {
+  const zip = clean(parts?.zip), country = clean(parts?.country), state = clean(parts?.state);
+  if (!zip) return "";
+  const us = country ? isUsCountry(country) : !state || isUsState(state);
+  return us && !US_ZIP.test(zip) ? ZIP_NOTE : "";
 }

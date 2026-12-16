@@ -114,6 +114,13 @@
 .orders-tab .o-form-missing { margin:0 0 var(--a-2, 8px);padding:12px 14px 2px;background:#fff;border:1px solid #f3c49b;border-radius:12px; }
 .orders-tab .o-form-missing-say { margin:0 0 8px;font-size:16px;line-height:1.45;color:#9a4a0c; }
 .orders-tab .o-form-pays { display:flex;flex-direction:column;gap:6px; }
+/* Send Invoice's ways to pay (a phone, 2026-12-16: "Credit Card (Stripe)" and its note stood in two columns over three
+   lines): the box, then the name with its short note beside it, or under it when the line is too narrow. */
+.orders-tab .o-pay { display:grid;grid-template-columns:auto minmax(0, 1fr);column-gap:10px;align-items:start;cursor:pointer;font-weight:500;line-height:1.45;color:var(--ink); }
+.orders-tab .o-pay > input { margin:calc((1.45em - 18px) / 2) 0 0; }
+.orders-tab .o-pay-words { display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;min-width:0; }
+.orders-tab .o-pay-name { white-space:nowrap; }
+.orders-tab .o-pay-what { color:var(--muted);font-weight:400; }
 /* A box the paste filled: a soft pink until it is touched, so the eye checks it once. */
 .orders-tab .o-form .fld.is-guessed input, .orders-tab .o-form .fld.is-guessed select { background-color:rgba(223,136,183,.10);border-color:#df88b7; }
 .orders-tab .o-form-bar { position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px -24px 0;padding:12px 24px;background:rgba(255,255,255,.96);border-top:1px solid var(--o-line, #ece6ee);border-radius:0 0 14px 14px;backdrop-filter:blur(6px); }

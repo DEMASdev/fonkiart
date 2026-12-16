@@ -48,7 +48,7 @@ import { liveCart } from "./lib/liveCart";
 import CardReturnPage from "./pages/CardReturnPage";
 import { readCardReturn, dropCardOrder, withoutTitles } from "./lib/cartOrder";
 import { firstEntry, newEntry, samePageAgain } from "./lib/backInside";
-import { readAdminLink, withoutAdminLink, askOpenList, isAdminDoor } from "./lib/adminLink";
+import { readAdminLink, withoutAdminLink, askOpenList, isAdminDoor, takeDoor } from "./lib/adminLink";
 import { readUnsubscribe, withoutUnsubscribe } from "./lib/unsubscribeLink";
 import ThreadPage from "./pages/ThreadPage";
 import UnsubscribePage from "./pages/UnsubscribePage";
@@ -367,8 +367,20 @@ export default function App() {
       setPage(to);
       if (e.state?.adminTab) setAdminTabState(e.state.adminTab);
     };
+    // A tab already on the shop sent to #/admin (typed in the address bar, a bookmark, a link): Admin, which asks for its
+    // password on a device that isn't signed in (takeDoor, src/lib/adminLink.js). Before 2026-12-16 the door was read
+    // only as the shop opened, so such a tab stayed on the shop. Heard first, on the new entry's popstate (and on its
+    // hashchange, for a browser that sends no popstate): Back and Forward above read nothing more from it. Back from
+    // Admin goes to the page before it; every other address is read as before.
+    const openDoor = (e) => {
+      if (!takeDoor(window, () => newEntry({ page: "admin", adminTab: shown.current.adminTab }))) return;
+      e.stopImmediatePropagation();
+      if (shown.current.page !== "admin") { fromPopState.current = true; setPage("admin"); }
+    };
+    window.addEventListener("popstate", openDoor);
+    window.addEventListener("hashchange", openDoor);
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    return () => { window.removeEventListener("popstate", openDoor); window.removeEventListener("hashchange", openDoor); window.removeEventListener("popstate", onPopState); };
   }, []);
 
   useEffect(() => {

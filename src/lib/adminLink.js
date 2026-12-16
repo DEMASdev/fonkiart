@@ -29,6 +29,16 @@ export function withoutAdminLink(search) {
 export const ADMIN_DOOR = "#/admin";
 export const isAdminDoor = (hash) => /^#\/admin\/?$/.test(String(hash ?? ""));
 
+// A tab already open on the shop sent to #/admin (typed in the address bar, a bookmark, a link; 2026-12-16: it stayed
+// on the shop, the door was read only on arrival). App.jsx asks this on every Back, Forward and new #address: the
+// browser's entry for #/admin becomes Admin's own (entry(): its state), with #/admin out of the address bar as on
+// arrival, and true says "open Admin". Any other address: false, and nothing is touched.
+export function takeDoor(win, entry) {
+  if (!isAdminDoor(win.location.hash)) return false;
+  win.history.replaceState(entry(), "", win.location.pathname + win.location.search);
+  return true;
+}
+
 // The wish, kept for this tab only. A private window may refuse storage: then the list just
 // starts closed, as it always did.
 const session = () => { try { return globalThis.sessionStorage || null; } catch { return null; } };

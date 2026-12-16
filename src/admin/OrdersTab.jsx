@@ -13,7 +13,7 @@ import ShipAddressDialog from "./ShipAddressDialog";
 import ShipPanel from "./ShipPanel";
 import OrderDialog from "./OrderDialog";
 import StatePicker from "./StatePicker";
-import AddressBox from "../components/AddressBox";
+import AddressBox, { ZipNote, zipNote, ZIP_HELD } from "../components/AddressBox";
 import PasteToFill from "./PasteToFill";
 import PictureIntake from "./PictureIntake";
 import TelegramDrafts from "./TelegramDrafts";
@@ -81,6 +81,10 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const [invGuessed, setInvGuessed] = useState([]);
   const iv = (k,v) => { setInv(x=>({...x,[k]:v})); setInvGuessed(g => (g.includes(k) ? g.filter(x => x !== k) : g)); };
   const ig = (k) => (invGuessed.includes(k) ? "fld is-guessed" : "fld");
+  // A US ZIP that is not five numbers (2026-12-16: "0201" was saved): a calm note under its box once she is not typing in
+  // it (ZipNote, AddressBox.jsx), and Save Order / Send Invoice wait for it. zipIn: the ZIP box being typed in now.
+  const [zipIn, setZipIn] = useState("");
+  const zipAt = (box) => ({ onFocus: () => setZipIn(box), onBlur: () => setZipIn(z => (z === box ? "" : z)) });
   // A pasted block that holds an address (Andy's live test, 2026-12-14: it showed it as "check by hand" and kept
   // nothing): the Shipping Address boxes open under the name, filled in and editable, with the same State picker as
   // New Order, and Send Invoice saves it on the new collector and on the order, as Save Order does. No address in
@@ -285,6 +289,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     if (inv.clientMode === "new" && !inv.newFirst.trim()) { setInvErr("Please fill in the new client's First Name."); return; }
     // No email on file: an invoice is an email, so nothing is saved or sent.
     if (!hasEmail(email)) { setInvErr(NO_EMAIL_INVOICE); return; }
+    // A new client's US ZIP that is not five numbers: nothing is saved or sent, and its note stands under its box.
+    if (inv.clientMode === "new" && inv.newAddrOn && zipNote(invZipParts)) { setInvErr(ZIP_HELD); return; }
     setInvSending(true); setInvSent("");
     let order = null;
     try {
@@ -346,6 +352,10 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   };
 
   const missingFields = selectedClient ? ["phone","address","city","state","zip","country"].filter(k => !selectedClient[k]) : [];
+  // The ZIP a form is about to save, with the country and state it is read by: a client on the list missing their ZIP
+  // (what was just typed, beside what is on file), and Send Invoice's new client.
+  const updateZipParts = selectedClient ? { zip: clientUpdate.zip, country: clientUpdate.country ?? selectedClient.country, state: clientUpdate.state ?? selectedClient.state } : null;
+  const invZipParts = { zip: inv.newZip, country: inv.newCountry, state: inv.newState };
   // Save Order. Each step reads the database's answer (adminDb never throws): what wasn't saved is said
   // and the form keeps what was typed. Nothing is saved until all it needs is filled in.
   const save = async () => {
@@ -361,6 +371,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     }
     // The Amount, typed: the grey example in the box is not a price (an order saved without one had none).
     if (String(form.amount ?? "").trim() === "" || !(Number(form.amount) >= 0)) { setAddErr("Please fill in the Amount (USD)."); return; }
+    // A US ZIP that is not five numbers: nothing is saved, and its note stands under its box.
+    if (zipNote(clientMode==="manual" ? manual : missingFields.includes("zip") ? updateZipParts : null)) { setAddErr(ZIP_HELD); return; }
     setAddBusy(true);
     try {
       if (clientMode==="manual") {
@@ -1166,9 +1178,10 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                       <div className="o-addr-row">
                         <div className={`${ig("newCity")} o-addr-city`}><label>City</label><input value={inv.newCity} onChange={e=>iv("newCity",e.target.value)} placeholder="e.g. Miami" /></div>
                         <div className={`${ig("newState")} o-addr-state`}><label>State</label><StatePicker value={inv.newState} country={inv.newCountry} onChange={v=>iv("newState",v)} /></div>
-                        <div className={`${ig("newZip")} o-addr-zip`}><label>ZIP Code</label><input value={inv.newZip} onChange={e=>iv("newZip",e.target.value)} placeholder="e.g. 33101" /></div>
+                        <div className={`${ig("newZip")} o-addr-zip`}><label>ZIP Code</label><input value={inv.newZip} onChange={e=>iv("newZip",e.target.value)} {...zipAt("invoice")} placeholder="e.g. 33101" /></div>
                         <div className={`${ig("newCountry")} o-addr-country`}><label>Country</label><input value={inv.newCountry} onChange={e=>iv("newCountry",e.target.value)} placeholder="e.g. USA" /></div>
                       </div>
+                      <ZipNote parts={invZipParts} typing={zipIn === "invoice"} />
                     </>
                   )}
                 </>
@@ -1199,12 +1212,13 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               </div>
               <div className="fld"><label>Notes (optional)</label><textarea value={inv.notes} onChange={e=>iv("notes",e.target.value)} className="o-form-notes" placeholder="Any notes visible to the client…" /></div>
               <p className="o-form-sec o-form-sec-next">Payment Options (shown after client approves)</p>
+              {/* Each way: its box, its name, and a short note that goes under the name on a phone, never into a column. */}
               <div className="o-form-pays">
                 {/* Zelle */}
                 <div>
-                  <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:500,color:"var(--ink)"}}>
+                  <label className="o-pay">
                     <input type="checkbox" checked={inv.pay_zelle} onChange={e=>iv("pay_zelle",e.target.checked)} />
-                    💜 Zelle
+                    <span className="o-pay-words"><span className="o-pay-name">💜 Zelle</span></span>
                   </label>
                   {inv.pay_zelle && (
                     <div className="fld" style={{marginTop:6,marginLeft:24}}>
@@ -1214,37 +1228,33 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                 </div>
                 {/* Venmo */}
                 <div>
-                  <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:500,color:"var(--ink)"}}>
+                  <label className="o-pay">
                     <input type="checkbox" checked={inv.pay_venmo} onChange={e=>iv("pay_venmo",e.target.checked)} />
-                    🔵 Venmo
-                    <span style={{color:"var(--muted)",fontWeight:400}}>(handle from Settings)</span>
+                    <span className="o-pay-words"><span className="o-pay-name">🔵 Venmo</span> <span className="o-pay-what">(handle from Settings)</span></span>
                   </label>
                 </div>
                 {/* Cash App */}
                 <div>
-                  <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:500,color:"var(--ink)"}}>
+                  <label className="o-pay">
                     <input type="checkbox" checked={inv.pay_cashapp} onChange={e=>iv("pay_cashapp",e.target.checked)} />
-                    💰 Cash App
-                    <span style={{color:"var(--muted)",fontWeight:400}}>(cashtag from Settings)</span>
+                    <span className="o-pay-words"><span className="o-pay-name">💰 Cash App</span> <span className="o-pay-what">(cashtag from Settings)</span></span>
                   </label>
                 </div>
                 {/* PayPal: only once the shop's PayPal is saved in Settings (payPalSaved, above). */}
                 {payPalSaved && (
                 <div>
-                  <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:500,color:"var(--ink)"}}>
+                  <label className="o-pay">
                     <input type="checkbox" checked={inv.pay_paypal} onChange={e=>iv("pay_paypal",e.target.checked)} />
-                    💙 PayPal
-                    <span style={{color:"var(--muted)",fontWeight:400}}>(email or @name from Settings)</span>
+                    <span className="o-pay-words"><span className="o-pay-name">💙 PayPal</span> <span className="o-pay-what">(email or @name from Settings)</span></span>
                   </label>
                 </div>
                 )}
                 {!payPalSaved && <p className="o-form-note o-form-paypal-later">PayPal shows here once it is saved in Settings → PayPal.</p>}
                 {/* Stripe */}
                 <div>
-                  <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:500,color:"var(--ink)"}}>
+                  <label className="o-pay">
                     <input type="checkbox" checked={inv.pay_stripe} onChange={e=>iv("pay_stripe",e.target.checked)} />
-                    💳 Credit Card (Stripe)
-                    <span style={{color:"var(--muted)",fontWeight:400}}>(client pays the exact amount, nothing to paste)</span>
+                    <span className="o-pay-words"><span className="o-pay-name">💳 Credit Card (Stripe)</span> <span className="o-pay-what">(exact amount, nothing to paste)</span></span>
                   </label>
                 </div>
               </div>
@@ -1303,10 +1313,11 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                     <div className="o-addr-row">
                       {missingFields.includes("city") && <div className="fld o-addr-city"><label>City</label><input value={clientUpdate.city||""} onChange={e=>cu("city",e.target.value)} placeholder="e.g. Miami" /></div>}
                       {missingFields.includes("state") && <div className="fld o-addr-state"><label>State</label><StatePicker value={clientUpdate.state||""} country={clientUpdate.country ?? selectedClient.country} onChange={v=>cu("state",v)} /></div>}
-                      {missingFields.includes("zip") && <div className="fld o-addr-zip"><label>ZIP Code</label><input value={clientUpdate.zip||""} onChange={e=>cu("zip",e.target.value)} placeholder="e.g. 33101" /></div>}
+                      {missingFields.includes("zip") && <div className="fld o-addr-zip"><label>ZIP Code</label><input value={clientUpdate.zip||""} onChange={e=>cu("zip",e.target.value)} {...zipAt("update")} placeholder="e.g. 33101" /></div>}
                       {missingFields.includes("country") && <div className="fld o-addr-country"><label>Country</label><input value={clientUpdate.country||""} onChange={e=>cu("country",e.target.value)} placeholder="e.g. USA" /></div>}
                     </div>
                   )}
+                  {missingFields.includes("zip") && <ZipNote parts={updateZipParts} typing={zipIn === "update"} />}
                 </div>
               )}
               {clientMode==="manual" && (
@@ -1325,9 +1336,10 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                   <div className="o-addr-row">
                     <div className={`${gf("city")} o-addr-city`}><label>City</label><input value={manual.city} onChange={e=>m("city",e.target.value)} placeholder="e.g. Miami" /></div>
                     <div className={`${gf("state")} o-addr-state`}><label>State</label><StatePicker value={manual.state} country={manual.country} onChange={v=>m("state",v)} /></div>
-                    <div className={`${gf("zip")} o-addr-zip`}><label>ZIP Code</label><input value={manual.zip} onChange={e=>m("zip",e.target.value)} placeholder="e.g. 33101" /></div>
+                    <div className={`${gf("zip")} o-addr-zip`}><label>ZIP Code</label><input value={manual.zip} onChange={e=>m("zip",e.target.value)} {...zipAt("new")} placeholder="e.g. 33101" /></div>
                     <div className={`${gf("country")} o-addr-country`}><label>Country</label><input value={manual.country} onChange={e=>m("country",e.target.value)} placeholder="e.g. USA" /></div>
                   </div>
+                  <ZipNote parts={manual} typing={zipIn === "new"} />
                 </>
               )}
             </div>

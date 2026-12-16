@@ -10,6 +10,10 @@
 .addr-opt-street { font-size:17px;line-height:1.3;color:#1c1a18;font-weight:500;overflow-wrap:anywhere; }
 .addr-opt-place { font-size:16px;line-height:1.3;color:#6b5070;overflow-wrap:anywhere; }
 .addr-credit { padding:6px 10px 2px;font-size:16px;line-height:1.3;color:#7a5f7c;border-top:1px solid #f0d9e6;margin-top:4px;cursor:default; }
+/* The check's line and, beside it (or under it on a narrow screen), whose free data it came from, quiet as the list's. */
+.addr-said { display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px; }
+.addr-said > .addr-say.is-better { flex:1 1 100%; }
+.addr-say-credit { margin-top:6px;font-size:16px;line-height:1.3;color:#7a5f7c;font-weight:400;letter-spacing:normal;text-transform:none; }
 .addr-say { display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px;font-size:16px;line-height:1.4;color:#1c1a18;text-align:left;font-weight:400;letter-spacing:normal;text-transform:none; }
 .addr-say.is-found { color:#7a5b14;font-weight:500; }
 .addr-say-mark { font-weight:700; }
@@ -24,3 +28,7 @@
 .addr-keep:hover, .addr-keep:focus-visible { border-color:#b8923f; }
 @media (pointer:coarse) { .addr-opt { min-height:44px;justify-content:center; } .addr-say-btns button { min-height:44px; } }
 @media (max-width:420px) { .addr-say-btns { width:100%; } .addr-say-btns button { flex:1 1 0; } }
+/* A US ZIP that is not five numbers (ZipNote): one calm line just under its box, in the plum of "Did you mean". */
+.addr-zip-note { margin:-2px 0 8px;font-size:16px;line-height:1.4;color:#8e3f6f;font-weight:500;text-align:left;letter-spacing:normal;text-transform:none; }
+/* In the order's address pop-up it runs the width of the form, just under the ZIP and Country boxes. */
+.ship-dlg-form > .addr-zip-note { grid-column:1 / -1;margin:-6px 0 0; }
