@@ -68,13 +68,13 @@ test("+ Add Order: Save Order with something missing says what, and saves nothin
   assert.deepEqual(screen.alerts(), ["⚠ Please pick a client and fill in Artwork / Item."]);
   pick(screen, "__manual__");
   await press(screen, "Save Order");
-  assert.deepEqual(screen.alerts(), ["⚠ Please fill in the new client's First Name and Email, and Artwork / Item."]);
+  assert.deepEqual(screen.alerts(), ["⚠ Please fill in the new client's First Name, and Artwork / Item."]);
   assert.deepEqual(db.writes(), []);
 });
 
 test("control: + Add Order for a client on the list saves once and closes", async () => {
   const { db, screen } = await newOrderForm({ Orders: [], Clients: [ANA] });
-  pick(screen, "ana@example.com");
+  pick(screen, "1");
   screen.type(field(screen, "Or type a custom item title"), "Test Piece");
   screen.type(amountBox(screen), "350");
   await press(screen, "Save Order");
@@ -101,7 +101,7 @@ const invoiceFor = (screen, client) => {
 test("Send Invoice: the email didn't go out after the invoice was saved: said in red, the form closes, one order", async () => {
   await quiet(async () => {
     const { db, screen } = await invoiceForm({ Orders: [], Clients: [ANA] }, { sendEmail: async () => { throw new Error("mail down"); } });
-    invoiceFor(screen, "ana@example.com");
+    invoiceFor(screen, "1");
     await press(screen, "Send Invoice →");
     assert.equal(db.rows.Orders.length, 1, "the invoice is saved");
     const [said, ...more] = screen.alerts();
@@ -163,12 +163,12 @@ test("Send Invoice: a second invoice sent soon after the first keeps its 'sent' 
   await quiet(async () => {
     const { screen } = await invoiceForm({ Orders: [], Clients: [ANA, { id: 2, name: "Bo Test", email: "bo@example.com" }] }, { sendEmail: async () => {} });
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    invoiceFor(screen, "ana@example.com");
+    invoiceFor(screen, "1");
     await press(screen, "Send Invoice →");
     assert.match(screen.text(), /Invoice sent to ana@example\.com/);
     t.mock.timers.tick(3000); await settle();
     await press(screen, "✉ Send Invoice");
-    invoiceFor(screen, "bo@example.com");
+    invoiceFor(screen, "2");
     await press(screen, "Send Invoice →");
     assert.match(screen.text(), /Invoice sent to bo@example\.com/);
     t.mock.timers.tick(1500); await settle();

@@ -34,6 +34,18 @@ const DONE_TEXT = { margin:0, fontSize:16, lineHeight:1.5, color:"#5b4a5c" };
 // tap. On a wide screen its column is narrow: how much goes under the date, with no dot (src/index.css
 // o-coupon-said draws both).
 const SENT_LINE = { ...DONE_TEXT, lineHeight:1.25, padding:"5px 0", whiteSpace:"nowrap", textAlign:"center", alignSelf:"center" };
+// A collector kept with no email (Andy, 2026-12-16, "290a": "Kept by name and address, and the email-only parts, like
+// receipts and the Collectors Room, just skip them"). Each email-only step says so in one calm line, where it is asked
+// for, and sends nothing. The lists pick a collector by their card's id, never by email: two collectors with no email are
+// two people. Their card keeps its email as null (ClientsTab.jsx); an order with none keeps client_email "", the value
+// the shop's own Privacy erase already writes for a sale with no email (api/_lib/erasePerson.js blankedSale).
+const hasEmail = (v) => !!String(v ?? "").trim();
+const NO_EMAIL_INVOICE = "No email on file: add one to send an invoice.";
+const NO_EMAIL_SENT = "No email on file, so no email was sent.";
+const NO_EMAIL_ASK = "No email on file, so nothing is sent to the collector.";
+const NO_EMAIL_DB = "The new client wasn't saved, so the order wasn't either: the shop's database still asks every collector for an email. Add one to save them today; keeping collectors without one needs a one-time change by Andy.";
+const NO_MAIL = "no-email";
+const sameName = (a, b) => !!String(a || "").trim() && String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 // onPending(n): told the Pending count of the list (its Pending chip) whenever it changes, for the red
 // number on Admin's Orders tab (AdminPanel.jsx).
 export default function OrdersTab({ data, action, onActionHandled, onPending }) {
@@ -54,7 +66,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const blank = { client_email:"", item_title:"", amount:"", status:"pending", notes:"" };
   const [form, setForm] = useState(blank);
   const [manual, setManual] = useState({ first:"", last:"", email:"", phone:"", address:"", city:"", state:"", zip:"", country:US_COUNTRY });
-  const invBlank = { client_email:"", client_name:"", item_title:"", amount:"", notes:"", due_date:"", zelle_contact:"", stripe_link:"", pay_zelle:true, pay_venmo:false, pay_cashapp:false, pay_paypal:false, pay_stripe:false, newFirst:"", newLast:"", newEmail:"", newPhone:"", newAddress:"", newCity:"", newState:"", newZip:"", newCountry:"", newAddrOn:false, clientMode:"select" };
+  const invBlank = { client_id:"", client_email:"", client_name:"", item_title:"", amount:"", notes:"", due_date:"", zelle_contact:"", stripe_link:"", pay_zelle:true, pay_venmo:false, pay_cashapp:false, pay_paypal:false, pay_stripe:false, newFirst:"", newLast:"", newEmail:"", newPhone:"", newAddress:"", newCity:"", newState:"", newZip:"", newCountry:"", newAddrOn:false, clientMode:"select" };
   const [inv, setInv] = useState(invBlank);
   // Send Invoice's own Paste to fill: the boxes it filled stay marked softly until each is touched, as in New Order.
   const [invGuessed, setInvGuessed] = useState([]);
@@ -89,13 +101,17 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const [invErr, setInvErr] = useState("");
   const [addErr, setAddErr] = useState("");
   const [addBusy, setAddBusy] = useState(false);
-  // The new client this screen already saved, by email: when the order after it fails, the next try
-  // saves the order without saving that client a second time.
+  // The new client this screen already saved, by email (by name when it has none): when the order after it fails, the
+  // next try saves the order without saving that client a second time.
   const savedClient = useRef("");
-  const sameClient = (email) => !!email && savedClient.current === email.toLowerCase();
+  const clientKey = (email, name) => hasEmail(email) ? String(email).trim().toLowerCase() : `name:${String(name || "").trim().toLowerCase()}`;
+  const sameClient = (key) => !!key && savedClient.current === key;
+  const pickedClient = (id) => (id === "" || id == null ? null : clients.find(c => String(c.id) === String(id)) || null);
   const errText = (e) => e?.message || e?.error_description || e?.details || e?.hint || "";
   const [resending, setResending] = useState({});
   const [statusErr, setStatusErr] = useState("");
+  // By order id: a status saved for a collector with no email, said under the status (NO_EMAIL_SENT).
+  const [mailNote, setMailNote] = useState({});
   // The one question open on this screen, or null; opening one closes any other. Never a
   // browser pop-up (Andy's standing rule): every question sits on the order itself.
   // { kind:"paid", id }: "Money arrived? Paid by:" for an order, or for + Add Order (id NEW_ORDER).
@@ -241,31 +257,34 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // test, 2026-12-14: the menu "opens over the next row's title"). That window closes on Escape, Close or a tap outside.
 
   const sendInvoice = async () => {
-    const email = inv.clientMode === "new" ? inv.newEmail : inv.client_email;
-    const name  = inv.clientMode === "new" ? `${inv.newFirst} ${inv.newLast}`.trim() : (clients.find(c=>c.email===inv.client_email)?.name || "");
+    const picked = inv.clientMode === "new" ? null : pickedClient(inv.client_id);
+    const email = String(inv.clientMode === "new" ? inv.newEmail : picked?.email || "").trim();
+    const name  = inv.clientMode === "new" ? `${inv.newFirst} ${inv.newLast}`.trim() : (picked?.name || "");
     setInvErr("");
-    if (!email || !inv.item_title || !inv.amount) {
+    if ((inv.clientMode === "new" ? !email && !inv.newFirst.trim() : !picked) || !inv.item_title || !inv.amount) {
       setInvErr("Please select a client and fill in Artwork/Item and Amount.");
       return;
     }
     // A new client needs a First Name, as in Save Order: without one no client was saved and the order had no name.
     if (inv.clientMode === "new" && !inv.newFirst.trim()) { setInvErr("Please fill in the new client's First Name."); return; }
+    // No email on file: an invoice is an email, so nothing is saved or sent.
+    if (!hasEmail(email)) { setInvErr(NO_EMAIL_INVOICE); return; }
     setInvSending(true); setInvSent("");
     let order = null;
     try {
       // The address a paste brought in (and she checked), kept on the new collector and on the order.
       const newAddr = inv.clientMode === "new" && inv.newAddrOn ? { address:inv.newAddress, city:inv.newCity, state:inv.newState, zip:inv.newZip, country:inv.newCountry } : null;
-      if (inv.clientMode === "new" && inv.newFirst && inv.newEmail && !sameClient(inv.newEmail)) {
-        const { error: clientErr } = await supabase.from("Clients").insert([{ name, email:inv.newEmail, phone:inv.newPhone, ...(newAddr || {}) }]);
+      if (inv.clientMode === "new" && inv.newFirst && !sameClient(clientKey(email, name))) {
+        const { error: clientErr } = await supabase.from("Clients").insert([{ name, email, phone:inv.newPhone, ...(newAddr || {}) }]);
         if (clientErr) throw clientErr;
-        savedClient.current = inv.newEmail.toLowerCase();
+        savedClient.current = clientKey(email, name);
       }
       const token = crypto.randomUUID();
       const link = `${window.location.origin}/?invoice=${token}`;
       const methods = ["zelle","venmo","cashapp","paypal","stripe"].filter(m => inv[`pay_${m}`]).filter(m => m !== "paypal" || payPalSaved).join(",");
       // The ship-to: the address on file for a client on the list; a new client's, when the paste brought one in
       // (otherwise the collector adds it on the invoice page).
-      const shipTo = orderShipTo(inv.clientMode === "new" ? (newAddr && { ...newAddr, name, phone:inv.newPhone }) : clients.find(c=>c.email===inv.client_email));
+      const shipTo = orderShipTo(inv.clientMode === "new" ? (newAddr && { ...newAddr, name, phone:inv.newPhone }) : picked);
       const { data: orderData, error: orderErr } = await supabase.from("Orders").insert([{
         ...shipTo,
         client_email: email, client_name: name,
@@ -299,6 +318,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
 
   const resendInvoice = async (order) => {
     if (!order.invoice_token) return;
+    if (!hasEmail(order.client_email)) { setInvErr(NO_EMAIL_INVOICE); return; }
     setResending(r => ({...r, [order.id]: true}));
     setInvErr("");
     try {
@@ -315,9 +335,12 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   const save = async () => {
     if (addBusy) return;
     setAddErr("");
-    const email = clientMode==="manual" ? manual.email : form.client_email;
-    if (clientMode==="manual" ? !manual.email || !manual.first || !form.item_title : !email || !form.item_title) {
-      setAddErr(clientMode==="manual" ? "Please fill in the new client's First Name and Email, and Artwork / Item." : "Please pick a client and fill in Artwork / Item.");
+    // The collector: a new one (an email is theirs to give, or not), or the card picked from the list, by its id.
+    const picked = clientMode==="manual" ? null : selectedClient;
+    const name = clientMode==="manual" ? `${manual.first} ${manual.last}`.trim() : String(picked?.name || "").trim();
+    const email = String(clientMode==="manual" ? manual.email : picked?.email || "").trim();
+    if (clientMode==="manual" ? !manual.first || !form.item_title : !picked || !form.item_title) {
+      setAddErr(clientMode==="manual" ? "Please fill in the new client's First Name, and Artwork / Item." : "Please pick a client and fill in Artwork / Item.");
       return;
     }
     // The Amount, typed: the grey example in the box is not a price (an order saved without one had none).
@@ -325,10 +348,10 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     setAddBusy(true);
     try {
       if (clientMode==="manual") {
-        if (!sameClient(manual.email)) {
-          const { error } = await supabase.from("Clients").insert([{ name:`${manual.first} ${manual.last}`.trim(), email:manual.email, phone:manual.phone, address:manual.address, city:manual.city, state:manual.state, zip:manual.zip, country:manual.country }]);
-          if (error) { setAddErr(`The new client wasn't saved (${errText(error) || "unknown error"}), so the order wasn't either. Please try again.`); return; }
-          savedClient.current = manual.email.toLowerCase();
+        if (!sameClient(clientKey(email, name))) {
+          const { error } = await supabase.from("Clients").insert([{ name, email: email || null, phone:manual.phone, address:manual.address, city:manual.city, state:manual.state, zip:manual.zip, country:manual.country }]);
+          if (error) { setAddErr(!email && error.code === "23502" ? NO_EMAIL_DB : `The new client wasn't saved (${errText(error) || "unknown error"}), so the order wasn't either. Please try again.`); return; }
+          savedClient.current = clientKey(email, name);
         }
       } else if (selectedClient && missingFields.length > 0 && Object.keys(clientUpdate).length > 0) {
         const { error } = await supabase.from("Clients").update(clientUpdate).eq("id", selectedClient.id);
@@ -339,7 +362,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       // The ship-to, from the client (orderShipTo): a new client's address as typed, or the address on file with
       // what was just filled in, so the order is not flagged "Needs address" (Andy, 2026-12-14).
       const shipTo = orderShipTo(clientMode==="manual" ? { ...manual, name:`${manual.first} ${manual.last}`.trim() } : { ...selectedClient, ...clientUpdate });
-      const { error } = await supabase.from("Orders").insert([{...rest, ...statusChange(form.status, paid_method), ...shipTo, client_email:email}]);
+      const { error } = await supabase.from("Orders").insert([{...rest, ...statusChange(form.status, paid_method), ...shipTo, client_email:email, client_name:name || null}]);
       if (error) { setAddErr(`The order wasn't saved (${errText(error) || "unknown error"}). Please try again.`); return; }
       savedClient.current = "";
       const fromTg = tgDraft.current; tgDraft.current = null; fromTg?.done?.();
@@ -350,11 +373,13 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // The client's email for a status (src/lib/adminEmails.js statusEmailFor). Shipped and
   // Delivered carry the live tracking link whenever the order has tracking, so picking Shipped
   // in the Status menu after saving the tracking sends the link too. true once it was sent.
+  // NO_MAIL when the order has no email on file: nothing is sent.
   const sendStatusEmail = async (order, status) => {
-    const client = clients.find(c => c.email === order.client_email);
+    const client = hasEmail(order.client_email) ? clients.find(c => c.email === order.client_email) : null;
     const name = client?.name?.split(" ")[0] || "there";
     const m = statusEmailFor({ status, order, name });
     if (!m) return false;
+    if (!hasEmail(order.client_email)) return NO_MAIL;
     try {
       await sendEmail({ to: order.client_email, subject: m.subject, heading: m.heading, content: m.content, pieces: [order.item_title] });
       return true;
@@ -373,7 +398,8 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     setAsk(null);
     const order = orders.find(o => o.id === id);
     setOrders(orders.map(o=>o.id===id?{...o,...change}:o));
-    if (order && email) sendStatusEmail(order, status);
+    setMailNote(dropId(id));
+    if (order && email) sendStatusEmail(order, status).then(sent => { if (sent === NO_MAIL) setMailNote(n => ({ ...n, [id]: NO_EMAIL_SENT })); });
   };
   // The Status menus. "Paid" first asks "Paid by:", like ✓ Mark paid, and an order's "Shipped"
   // asks how it went out (askShip, below); until that is answered nothing is saved or emailed,
@@ -400,7 +426,12 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   );
   // Resend asks first, in the same look: Andy, 2026-11-17, it should warn the invoice "was sent
   // already ... or ... was sent already and paid". "Send again" does exactly what Resend did.
-  const resendAsk = (order) => (
+  const resendAsk = (order) => !hasEmail(order.client_email) ? (
+    <div className="mark-paid-ask">
+      <span>{NO_EMAIL_INVOICE}</span>
+      <button className="tap mark-paid-no" onClick={()=>setAsk(null)}>Close</button>
+    </div>
+  ) : (
     <div className="mark-paid-ask">
       <span>{resendQuestion(order.status)}</span>
       <button className="tap mark-paid-yes" onClick={()=>{ setAsk(null); resendInvoice(order); }}>Send again</button>
@@ -496,6 +527,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       const marked = change.status ? " The order is now Shipped." : "";
       if (!emailStatus) { noteTrack(o.id, { ok: true, text: `✓ ${saved}. No email was sent.${marked}` }); return; }
       const sent = await sendStatusEmail({ ...o, ...change }, emailStatus);
+      if (sent === NO_MAIL) { noteTrack(o.id, { ok: true, text: `✓ ${saved}. ${NO_EMAIL_SENT}${marked}` }); return; }
       noteTrack(o.id, sent
         ? { ok: true, text: `✓ ${saved} and emailed to ${o.client_email}.${marked}` }
         : { ok: false, text: `⚠ ${saved}, but the email to ${o.client_email} could not be sent.${marked}` });
@@ -583,9 +615,14 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
     return (<>
       {asking("pickup", o.id) ? (
         <div className="mark-paid-ask">
-          <span>{PICKUP_LABEL}. Email {clientLabel(o)}?</span>
-          <button className="tap mark-paid-yes" onClick={()=>savePickup(o, true)} disabled={busy}>{sending}</button>
-          <button className="tap mark-paid-no" onClick={()=>savePickup(o, false)} disabled={busy}>{notNow}</button>
+          {hasEmail(o.client_email) ? (<>
+            <span>{PICKUP_LABEL}. Email {clientLabel(o)}?</span>
+            <button className="tap mark-paid-yes" onClick={()=>savePickup(o, true)} disabled={busy}>{sending}</button>
+            <button className="tap mark-paid-no" onClick={()=>savePickup(o, false)} disabled={busy}>{notNow}</button>
+          </>) : (<>
+            <span>{PICKUP_LABEL}. {NO_EMAIL_ASK}</span>
+            <button className="tap mark-paid-yes" onClick={()=>savePickup(o, false)} disabled={busy}>{doing === "save" ? "Saving…" : "Save"}</button>
+          </>)}
           <button className="tap mark-paid-no" onClick={()=>setAsk(null)} disabled={busy}>Cancel</button>
         </div>
       ) : draft ? (
@@ -607,9 +644,14 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
           {draft.err && <p className="track-err" role="alert">⚠ {draft.err}</p>}
           {asking("track", o.id) && (
             <div className="mark-paid-ask">
-              <span>Email the tracking link to {clientLabel(o)}?</span>
-              <button className="tap mark-paid-yes" onClick={()=>saveTrack(o, true)} disabled={busy}>{sending}</button>
-              <button className="tap mark-paid-no" onClick={()=>saveTrack(o, false)} disabled={busy}>{notNow}</button>
+              {hasEmail(o.client_email) ? (<>
+                <span>Email the tracking link to {clientLabel(o)}?</span>
+                <button className="tap mark-paid-yes" onClick={()=>saveTrack(o, true)} disabled={busy}>{sending}</button>
+                <button className="tap mark-paid-no" onClick={()=>saveTrack(o, false)} disabled={busy}>{notNow}</button>
+              </>) : (<>
+                <span>{NO_EMAIL_ASK}</span>
+                <button className="tap mark-paid-yes" onClick={()=>saveTrack(o, false)} disabled={busy}>{doing === "save" ? "Saving…" : "Save"}</button>
+              </>)}
             </div>
           )}
         </div>
@@ -628,7 +670,11 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // filled in with what is known: the client's saved address (Admin -> Clients) or their other
   // orders (shipPrefill; this is what "Use the client's saved address" did in one tap). No email.
   // The client can also add it on their invoice page.
-  const clientOf = (o) => clients.find(c => String(c.email || "").toLowerCase() === String(o.client_email || "").toLowerCase());
+  const clientOf = (o) => {
+    if (hasEmail(o.client_email)) return clients.find(c => String(c.email || "").toLowerCase() === String(o.client_email || "").toLowerCase());
+    const named = clients.filter(c => !hasEmail(c.email) && sameName(c.name, o.client_name));
+    return named.length === 1 ? named[0] : undefined;
+  };
   const noteShip = (id, note) => setShipNote(n => ({ ...n, [id]: note }));
   const openShip = (o) => { noteShip(o.id, null); setMenuFor(null); setShipFor(o.id); };
   const closeShip = () => setShipFor(null);
@@ -889,8 +935,9 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       </div>
     );
   };
-  const clientName = (email) => clients.find(c => c.email === email)?.name;
+  const clientName = (email) => (hasEmail(email) ? clients.find(c => c.email === email)?.name : undefined);
   const matches = (o) => o.client_email?.toLowerCase().includes(search.toLowerCase()) ||
+    o.client_name?.toLowerCase().includes(search.toLowerCase()) ||
     o.item_title?.toLowerCase().includes(search.toLowerCase()) ||
     clientName(o.client_email)?.toLowerCase().includes(search.toLowerCase());
   // "Didn't finish paying" (Andy, 2026-11-20, "2am"): a Cart card checkout the buyer started and
@@ -975,7 +1022,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
             </td>
             <td data-label="Client" className="crm-wide o-client">
               {name && <div className="o-name">{name}</div>}
-              <div className="o-email">{emailText(o.client_email)}</div>
+              <div className="o-email">{hasEmail(o.client_email) ? emailText(o.client_email) : "No email on file"}</div>
             </td>
             <td data-label="Amount" className="o-amount">
               <div className="o-money">{money(o)}</div>
@@ -995,6 +1042,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                 <button className="tap mark-paid" onClick={()=>pickStatus(o,"paid")}>✓ Mark paid</button>
               )}
               {approvalNote(o) && <div className="o-note">{approvalNote(o)}</div>}
+              {mailNote[o.id] && <div className="o-note" role="status">{mailNote[o.id]}</div>}
             </td>
             <td data-label="Ship to" className="crm-wide o-shipto-cell">{shipToCell(o)}</td>
             <td data-label="Shipping" className="crm-wide o-shipping">{nextCell(o)}</td>
@@ -1035,18 +1083,20 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               <p className="o-form-sec">Client</p>
               <div className="fld">
                 <label>Select Client</label>
-                <select value={inv.clientMode==="new" ? "__new__" : inv.client_email}
+                <select value={inv.clientMode==="new" ? "__new__" : inv.client_id}
                   onChange={e => {
-                    if (e.target.value==="__new__") { iv("clientMode","new"); iv("client_email",""); iv("client_name",""); }
+                    setInvErr("");
+                    if (e.target.value==="__new__") { iv("clientMode","new"); iv("client_id",""); iv("client_email",""); iv("client_name",""); }
                     else {
-                      const c = clients.find(c=>c.email===e.target.value);
-                      iv("clientMode","select"); iv("client_email",e.target.value); iv("client_name",c?.name||"");
+                      const c = pickedClient(e.target.value);
+                      iv("clientMode","select"); iv("client_id",c ? String(c.id) : ""); iv("client_email",c?.email||""); iv("client_name",c?.name||"");
                     }
                   }}>
                   <option value="">— Select a client —</option>
-                  {clients.map(c => <option key={c.id} value={c.email}>{c.name} — {c.email}</option>)}
+                  {clients.map(c => <option key={c.id} value={String(c.id)}>{c.name} — {c.email || "no email"}</option>)}
                   <option value="__new__">+ New client</option>
                 </select>
+                {inv.clientMode!=="new" && pickedClient(inv.client_id) && !hasEmail(pickedClient(inv.client_id).email) && invErr !== NO_EMAIL_INVOICE && <p className="o-form-note" role="status">{NO_EMAIL_INVOICE}</p>}
               </div>
               {inv.clientMode==="new" && (
                 <>
@@ -1174,18 +1224,18 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
               <p className="o-form-sec">Client</p>
               <div className="fld">
                 <label>Select Client</label>
-                <select value={clientMode==="manual" ? "__manual__" : form.client_email}
+                <select value={clientMode==="manual" ? "__manual__" : selectedClient ? String(selectedClient.id) : ""}
                   onChange={e => {
                     if (e.target.value==="__pic__") { setPicAsk(true); return; }
                     clearPasted();
                     if (e.target.value==="__manual__") { setClientMode("manual"); f("client_email",""); setSelectedClient(null); setClientUpdate({}); }
                     else {
-                      const c = clients.find(c=>c.email===e.target.value);
-                      setClientMode("select"); f("client_email",e.target.value); setSelectedClient(c||null); setClientUpdate({});
+                      const c = pickedClient(e.target.value);
+                      setClientMode("select"); f("client_email",c?.email||""); setSelectedClient(c); setClientUpdate({});
                     }
                   }}>
                   <option value="">— Select a client —</option>
-                  {clients.map(c => <option key={c.id} value={c.email}>{c.name} — {c.email}</option>)}
+                  {clients.map(c => <option key={c.id} value={String(c.id)}>{c.name} — {c.email || "no email"}</option>)}
                   <option value="__manual__">+ New client</option>
                   <option value="__pic__">+ New client from a picture</option>
                 </select>
@@ -1217,7 +1267,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                     <div className={gf("last")}><label>Last Name</label><input value={manual.last} onChange={e=>m("last",e.target.value)} placeholder="e.g. Smith" /></div>
                   </div>
                   <div className="o-pair">
-                    <div className={gf("email")}><label>Email *</label><input type="email" autoCapitalize="none" value={manual.email} onChange={e=>m("email",e.target.value)} placeholder="e.g. jane@email.com" /></div>
+                    <div className={gf("email")}><label>Email</label><input type="email" autoCapitalize="none" value={manual.email} onChange={e=>m("email",e.target.value)} placeholder="e.g. jane@email.com" /></div>
                     <div className={gf("phone")}><label>Phone</label><input type="tel" value={manual.phone} onChange={e=>m("phone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>
                   </div>
                   <p className="o-form-sec o-form-sec-next">Shipping Address</p>

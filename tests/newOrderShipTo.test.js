@@ -76,7 +76,7 @@ test("New Order, + New client: Country is a real, editable value, not a grey exa
 
 test("New Order, a client on the list with an address on file: the order carries it", async () => {
   const { db, screen } = await newOrder({ Orders: [], Clients: [ANA] });
-  pick(screen, "ana@example.com");
+  pick(screen, "1");
   item(screen);
   await press(screen, "Save Order");
   assert.deepEqual(screen.alerts(), []);
@@ -88,7 +88,7 @@ test("New Order, a client on the list with an address on file: the order carries
 
 test("New Order, a client on the list with no address: what is typed in the missing boxes lands on the order too", async () => {
   const { db, screen } = await newOrder({ Orders: [], Clients: [PIA] });
-  pick(screen, "pia@example.com");
+  pick(screen, "2");
   screen.type(field(screen, "e.g. 123 Main St"), "4 Gallery Row");
   screen.type(field(screen, "e.g. Miami"), "Key West");
   screen.type(field(screen, "e.g. FL"), "Florida");
@@ -106,7 +106,7 @@ test("New Order, a client on the list with no address: what is typed in the miss
 
 test("control: New Order for a client with no address and none typed: no ship-to, the flag stays, the pop-up fills from the client later", async () => {
   const { db, screen } = await newOrder({ Orders: [], Clients: [PIA] });
-  pick(screen, "pia@example.com");
+  pick(screen, "2");
   item(screen);
   await press(screen, "Save Order");
   const [o] = db.rows.Orders;
@@ -117,7 +117,7 @@ test("control: New Order for a client with no address and none typed: no ship-to
 
 test("New Order: Amount must be typed; the grey example is not a price", async () => {
   const { db, screen } = await newOrder({ Orders: [], Clients: [ANA] });
-  pick(screen, "ana@example.com");
+  pick(screen, "1");
   item(screen, null);
   const amount = screen.find(n => n.type === "input" && n.props.type === "number")[0];
   assert.equal(amount.props.placeholder, "e.g. 350");
@@ -138,7 +138,7 @@ const invItem = (screen) => {
 
 test("Send Invoice to a client on the list with an address on file: the order carries it", async () => {
   const { db, screen } = await invoice({ Orders: [], Clients: [ANA] });
-  pick(screen, "ana@example.com");
+  pick(screen, "1");
   invItem(screen);
   await press(screen, "Send Invoice →");
   assert.deepEqual(screen.alerts(), []);

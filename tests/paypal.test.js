@@ -131,8 +131,8 @@ test("Admin -> Orders: Send Invoice with PayPal ticked saves PayPal with the inv
   for (const tick of [true, false]) {
     const { db, screen } = await ordersTab({ Orders: [], Clients: [{ id: 1, name: "Ana Test", email: "ana@example.com" }] }, { data });
     await pressOn(screen, "✉ Send Invoice");
-    const [sel] = screen.find((n) => n.type === "select" && screen.find((o) => o.type === "option" && o.props.value === "ana@example.com", n).length > 0);
-    sel.props.onChange({ target: { value: "ana@example.com" } });
+    const [sel] = screen.find((n) => n.type === "select" && screen.find((o) => o.type === "option" && o.props.value === "1", n).length > 0);
+    sel.props.onChange({ target: { value: "1" } });
     screen.type(boxFor(screen, "Or type a custom item title"), "Test Piece");
     screen.type(screen.find((n) => n.type === "input" && n.props.type === "number")[0], "500");
     const pp = ticked(screen, "PayPal");

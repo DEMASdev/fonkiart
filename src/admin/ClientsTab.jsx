@@ -17,6 +17,19 @@ import TelegramDrafts from "./TelegramDrafts";
 // The list never has it: each client comes with password_set (yes or no) instead, so a password can only be
 // replaced (Reset password), never read back.
 const PW_NOTE = "The Collectors Room password is shown once, right after you save, to give to them. After that it is kept scrambled: no one can read it, not even here.";
+// A collector kept with no email (Andy, 2026-12-16, "290a": "Kept by name and address, and the email-only parts, like
+// receipts and the Collectors Room, just skip them"). The card saves its email as null, never "": two collectors with no
+// email are two cards, not one email shared. The Collectors Room signs in by email, so with none its password box is
+// one calm line instead. A typed email must still look like one (as the server's own check).
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NO_EMAIL_ROOM = "No email on file: add one to give them a Collectors Room password.";
+// The database refusing a card with no email (Postgres 23502, "not null"): said plainly, never "try again", which could
+// not work until the one-time change in db/2026-12-16-clients-email-optional.sql is run.
+const NO_EMAIL_DB = "That wasn't saved: the shop's database still asks every collector for an email. Add one to save them today; keeping collectors without one needs a one-time change by Andy.";
+const emailRefused = (error) => error?.code === "23502" && /email/i.test(`${error?.message || ""} ${error?.details || ""}`);
+// The orders of a collector with no email: theirs by name, with no email on them either. When another card with no email
+// has the very same name, the orders can't be told apart, so none are shown as theirs (said instead).
+const sameName = (a, b) => !!String(a || "").trim() && String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
 export default function ClientsTab() {
   const [clients, setClients] = useState([]);
@@ -80,23 +93,23 @@ export default function ClientsTab() {
   };
   useEffect(() => { load(); }, []);
   const save = () => once(async () => {
-    // Never a silent no (Andy, 2026-12-16: "Does not save!" with the email box empty): say what is missing.
-    if (!form.name||!form.email) {
-      setSaveErr(!form.name ? "Add the collector's name to save them."
-        : "Add the collector's email to save them: it is how their orders and the Collectors Room find them.");
-      return;
-    }
-    const password = form.password || "";
+    // Never a silent no (Andy, 2026-12-16: "Does not save!" with the email box empty): say what is missing. A name is
+    // all a card needs; an email, when typed, must look like one.
+    const email = String(form.email || "").trim().toLowerCase();
+    if (!form.name) { setSaveErr("Add the collector's name to save them."); return; }
+    if (email && !EMAIL_RE.test(email)) { setSaveErr("That email doesn't look right. Check it, or leave the box empty to keep them by name and address."); return; }
+    // No email, no Collectors Room: its box is a line then, and nothing typed in it before is sent.
+    const password = email ? form.password || "" : "";
     if (password && !pwRulesMet(password)) return;
     // The card's own details only: the password never goes in a Clients write (the server refuses one).
-    // The email as a sign-in has it, so this client and their orders find each other.
-    const card = { name: form.name, email: form.email.trim().toLowerCase(), phone: form.phone, address: form.address, city: form.city, state: form.state, zip: form.zip, country: form.country, notes: form.notes };
+    // The email as a sign-in has it, so this client and their orders find each other. None: null.
+    const card = { name: form.name, email: email || null, phone: form.phone, address: form.address, city: form.city, state: form.state, zip: form.zip, country: form.country, notes: form.notes };
     setSaveErr("");
     const { data, error } = editClient
       ? await supabase.from("Clients").update(card).eq("id", editClient.id)
       : await supabase.from("Clients").insert([card]).select("id");
     // The form closes only once it is saved.
-    if (error) { setSaveErr(`That wasn't saved (${error.message || "unknown error"}). Please try again.`); return; }
+    if (error) { setSaveErr(!email && emailRefused(error) ? NO_EMAIL_DB : `That wasn't saved (${error.message || "unknown error"}). Please try again.`); return; }
     const id = editClient ? editClient.id : data?.[0]?.id;
     if (!editClient) { const fromTg = tgDraft.current; tgDraft.current = null; fromTg?.done?.(); }
     if (password && id == null) {
@@ -130,8 +143,17 @@ export default function ClientsTab() {
     if (!clientOrders[client.id]) {
       // Theirs in any capitals ("Ana@…" is "ana@…"), and nobody else's.
       const email = String(client.email || "").trim().toLowerCase();
-      const { data, error } = await supabase.from("Orders").select("*").ilike("client_email", email.replace(/[\\%_]/g, "\\$&")).order("created_at", { ascending:false });
-      setClientOrders(prev => ({...prev, [client.id]: error ? null : (data || []).filter(o => String(o.client_email || "").trim().toLowerCase() === email)}));
+      // No email: the orders with no email under their name, unless another card with no email has that name too.
+      if (!email && clients.some(c => c.id !== client.id && !String(c.email || "").trim() && sameName(c.name, client.name))) {
+        setClientOrders(prev => ({...prev, [client.id]: "shared"})); setHistoryErr(prev => ({...prev, [client.id]: false}));
+        return;
+      }
+      const like = (v) => v.replace(/[\\%_]/g, "\\$&");
+      const { data, error } = email
+        ? await supabase.from("Orders").select("*").ilike("client_email", like(email)).order("created_at", { ascending:false })
+        : await supabase.from("Orders").select("*").ilike("client_name", like(String(client.name || "").trim())).order("created_at", { ascending:false });
+      const theirs = (o) => email ? String(o.client_email || "").trim().toLowerCase() === email : !String(o.client_email || "").trim() && sameName(o.client_name, client.name);
+      setClientOrders(prev => ({...prev, [client.id]: error ? null : (data || []).filter(theirs)}));
       setHistoryErr(prev => ({...prev, [client.id]: !!error}));
     }
   };
@@ -139,6 +161,7 @@ export default function ClientsTab() {
   const cancelForm = () => { setAdding(false); setEditClient(null); setForm(blank); setSaveErr(""); setPwOpen(false); setMakeErr(""); };
   const hasPassword = !!editClient?.password_set;
   const pwField = !hasPassword || pwOpen;
+  const noEmail = !String(form.email || "").trim();
   // Asked on the row itself (AskRow): they leave the list only once the database has deleted them.
   const deleteClient = async (id) => {
     const { error } = await supabase.from("Clients").delete().eq("id",id);
@@ -167,7 +190,7 @@ export default function ClientsTab() {
           <h3>{editClient ? "Edit Client" : "New Client"}</h3>
           {!editClient && <PasteToFill onFill={fillPasted} onClear={clearPasted} given={picGiven} />}
           <div className={gf("name")}><label>Name *</label><input value={form.name} onChange={e=>f("name",e.target.value)} placeholder="Jane Smith" /></div>
-          <div className={gf("email")}><label>Email *</label><input type="email" autoCapitalize="none" value={form.email} onChange={e=>f("email",e.target.value)} placeholder="jane@email.com" /></div>
+          <div className={gf("email")}><label>Email</label><input type="email" autoCapitalize="none" value={form.email||""} onChange={e=>f("email",e.target.value)} placeholder="jane@email.com" /></div>
           <div className={gf("phone")}><label>Phone</label><input type="tel" value={form.phone||""} onChange={e=>f("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>
           <div className={gf("address")}><label>Street Address</label><input value={form.address||""} onChange={e=>f("address",e.target.value)} placeholder="123 Main St" /></div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
@@ -180,8 +203,10 @@ export default function ClientsTab() {
           </div>
           <div className="fld"><label>Notes</label><textarea value={form.notes||""} onChange={e=>f("notes",e.target.value)} placeholder="Any notes about this client…" /></div>
           <div className="fld">
-            <label htmlFor="client-pw">Collectors Room Password</label>
-            {!pwField ? (
+            <label htmlFor={noEmail ? undefined : "client-pw"}>Collectors Room Password</label>
+            {noEmail ? (
+              <p className="crm-no-email" role="status" style={{fontSize:16,lineHeight:1.5,color:"var(--muted)",margin:0}}>{NO_EMAIL_ROOM}</p>
+            ) : !pwField ? (
               <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",fontSize:16,lineHeight:1.5}}>
                 <span><span style={{color:"#8a6a20"}}>✓</span> A password is set. It is kept scrambled, so it can&apos;t be shown, only replaced.</span>
                 <button type="button" className="btn-s" onClick={()=>{ setPwOpen(true); f("password",""); }}>Reset password</button>
@@ -200,7 +225,7 @@ export default function ClientsTab() {
             )}
           </div>
           <div style={{display:"flex",gap:10}}>
-            <button className="btn-p" onClick={save} disabled={!!form.password && !pwRulesMet(form.password)}>{editClient ? "Update Client" : "Save Client"}</button>
+            <button className="btn-p" onClick={save} disabled={!noEmail && !!form.password && !pwRulesMet(form.password)}>{editClient ? "Update Client" : "Save Client"}</button>
             <button className="btn-s" onClick={cancelForm}>Cancel</button>
           </div>
           {saveErr && <p role="alert" style={{color:"#c0392b",fontSize:16,lineHeight:1.5,marginTop:10}}>{saveErr}</p>}
@@ -233,7 +258,7 @@ export default function ClientsTab() {
               <Fragment key={c.id}>
                 <tr>
                   <td data-label="Name" className="crm-wide">{c.name}</td>
-                  <td data-label="Email" className="crm-wide">{c.email}</td>
+                  <td data-label="Email" className="crm-wide">{c.email||"—"}</td>
                   <td data-label="Phone">{c.phone||"—"}</td>
                   <td data-label="Notes" style={{maxWidth:180,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{c.notes||"—"}</td>
                   <td data-label="Login">{c.password_set ? <span style={{color:"var(--ok)",fontWeight:600}}>✓ Set</span> : <span style={{color:"#aaa"}}>—</span>}</td>
@@ -261,6 +286,8 @@ export default function ClientsTab() {
                         ? <p style={{color:"#c0392b"}} role="alert">Their orders couldn&apos;t be loaded just now. Close this and open it again.</p>
                         : !clientOrders[c.id]
                         ? <p style={{color:"var(--muted)"}}>Loading…</p>
+                        : clientOrders[c.id] === "shared"
+                          ? <p style={{color:"var(--muted)"}} role="status">Another collector with no email has this name, so their orders can&apos;t be told apart here. Add an email to either card to keep them apart.</p>
                         : clientOrders[c.id].length === 0
                           ? <p style={{color:"var(--muted)"}}>No orders yet.</p>
                           : <table style={{width:"100%",borderCollapse:"collapse"}}>

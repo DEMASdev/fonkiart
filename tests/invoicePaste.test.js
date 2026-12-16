@@ -150,8 +150,8 @@ test("control: a collector picked from the list is untouched: the address on fil
   const on = { id: 1, name: "Ana Test", email: "ana@example.com", phone: "305 000 0001", address: "9 Bay Rd", city: "Miami", state: "FL", zip: "33139", country: "USA" };
   const t = await ordersTab({ Orders: [], Clients: [on] });
   await t.screen.press("✉ Send Invoice"); await settle();
-  const [sel] = t.screen.find((n) => n.type === "select" && t.screen.find((o) => o.type === "option" && o.props.value === "ana@example.com", n).length > 0);
-  sel.props.onChange({ target: { value: "ana@example.com" } }); await settle();
+  const [sel] = t.screen.find((n) => n.type === "select" && t.screen.find((o) => o.type === "option" && o.props.value === "1", n).length > 0);
+  sel.props.onChange({ target: { value: "1" } }); await settle();
   assert.equal(box(t.screen, "e.g. 123 Main St"), undefined);
   t.screen.type(box(t.screen, "Or type a custom item title"), "Test Piece");
   t.screen.type(t.screen.find((n) => n.type === "input" && n.props.type === "number")[0], "350");
