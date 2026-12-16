@@ -1,0 +1,294 @@
+{
+ "wa-light-us.png": {
+  "kind": "WhatsApp, light, US",
+  "first": "Megan",
+  "last": "Holloway",
+  "street": "2715 Sunset Blvd",
+  "city": "Key Largo",
+  "state": "FL",
+  "zip": "33037",
+  "phone": "3055550148",
+  "email": "megan.holloway@example.com"
+ },
+ "wa-dark-cr-es.png": {
+  "kind": "WhatsApp, dark, Spanish labels, Costa Rica",
+  "first": "Valeria",
+  "last": "Solís Araya",
+  "street": "Barrio Escalante, de la iglesia 200 m norte",
+  "city": "San José",
+  "zip": "10101",
+  "country": "Costa Rica",
+  "phone": "50688123456",
+  "email": "valeria.solis@example.com"
+ },
+ "imsg-light-apt.png": {
+  "kind": "iMessage, light, apartment line",
+  "first": "Ethan",
+  "last": "Caldwell",
+  "street": "88 Riverside Dr, Apt 5C",
+  "city": "New York",
+  "state": "NY",
+  "zip": "10024",
+  "phone": "2125550173",
+  "email": "ethan.caldwell@example.com"
+ },
+ "imsg-dark-ca.png": {
+  "kind": "iMessage, dark, Canada, accents",
+  "first": "Chloé",
+  "last": "Tremblay",
+  "street": "1450 Rue Sherbrooke Ouest",
+  "city": "Montréal",
+  "state": "QC",
+  "zip": "H3G 1K4",
+  "country": "Canada",
+  "phone": "15145550136",
+  "email": "chloe.tremblay@example.com"
+ },
+ "ig-light-us.png": {
+  "kind": "Instagram DM, light, US, no phone",
+  "first": "Olivia",
+  "last": "Bennett",
+  "street": "4021 Palm Ave",
+  "city": "San Diego",
+  "state": "CA",
+  "zip": "92103",
+  "email": "olivia.b@example.com"
+ },
+ "ig-dark-mx.png": {
+  "kind": "Instagram DM, dark, Spanish, Mexico",
+  "first": "Andrés",
+  "last": "Gutiérrez",
+  "street": "Calle Morelos 45",
+  "city": "Guadalajara",
+  "state": "Jalisco",
+  "zip": "44100",
+  "country": "México",
+  "phone": "523355550192"
+ },
+ "messenger-light-uk.png": {
+  "kind": "Messenger, light, United Kingdom",
+  "first": "Harriet",
+  "last": "Ashford",
+  "street": "14 Kensington Gardens Sq",
+  "city": "London",
+  "zip": "W2 4BH",
+  "country": "United Kingdom",
+  "phone": "442079460321",
+  "email": "harriet.ashford@example.co.uk"
+ },
+ "messenger-dark-zip4.png": {
+  "kind": "Messenger, dark, ZIP+4",
+  "first": "Marcus",
+  "last": "Whitley",
+  "street": "9 Lighthouse Ln",
+  "city": "Marathon",
+  "state": "FL",
+  "zip": "33050-2211",
+  "phone": "3055550164",
+  "email": "mwhitley@example.net"
+ },
+ "email-light-suite.png": {
+  "kind": "Email, light, signature with suite",
+  "first": "Priya",
+  "last": "Raman",
+  "street": "600 Brickell Ave, Suite 1210",
+  "city": "Miami",
+  "state": "FL",
+  "zip": "33131",
+  "phone": "7865550185",
+  "email": "priya@ramandesign.example.com"
+ },
+ "email-dark-es.png": {
+  "kind": "Email, dark, Spanish, Spain",
+  "first": "Lucía",
+  "last": "Navarro Gil",
+  "street": "Calle de Velázquez 27, 3º B",
+  "city": "Madrid",
+  "zip": "28001",
+  "country": "España",
+  "phone": "34612555019",
+  "email": "lucia.navarro@example.com"
+ },
+ "note-typed-cr.png": {
+  "kind": "Phone note, his five lines, Costa Rica",
+  "first": "José",
+  "last": "Ramírez Quesada",
+  "street": "150 m sur del parque",
+  "city": "Santa Ana",
+  "state": "San José",
+  "zip": "10901",
+  "country": "Costa Rica",
+  "phone": "50670123344",
+  "email": "jose.ramirez@example.com"
+ },
+ "photo-printed-card.jpg": {
+  "kind": "Photo of a printed card, tilted, soft",
+  "first": "Rebecca",
+  "last": "Lindqvist",
+  "street": "3307 Gulfview Blvd N",
+  "city": "Naples",
+  "state": "FL",
+  "zip": "34103",
+  "phone": "2395550127"
+ },
+ "photo-printed-label.jpg": {
+  "kind": "Photo of a printed label on a box",
+  "first": "Daniel",
+  "last": "Okafor",
+  "street": "77 Linden Street",
+  "city": "Brookline",
+  "state": "MA",
+  "zip": "02445",
+  "country": "USA"
+ },
+ "photo-printed-es.jpg": {
+  "kind": "Photo of a printed note, Spanish, Costa Rica",
+  "first": "Isabel",
+  "last": "Cordero",
+  "street": "Avenida Central 455",
+  "city": "Cartago",
+  "zip": "30101",
+  "country": "Costa Rica",
+  "phone": "87654321"
+ },
+ "hand-lined-us.jpg": {
+  "kind": "Handwriting on lined paper, taped to a box",
+  "first": "Natalie",
+  "last": "Brooks",
+  "street": "1184 Ocean Dr",
+  "city": "Vero Beach",
+  "state": "FL",
+  "zip": "32963"
+ },
+ "hand-lined-phone.jpg": {
+  "kind": "Handwriting, lined, with a phone",
+  "first": "Sam",
+  "last": "Whitaker",
+  "street": "52 Elm Street",
+  "city": "Burlington",
+  "state": "VT",
+  "zip": "05401",
+  "phone": "8025550131"
+ },
+ "hand-mixed-caps.jpg": {
+  "kind": "Handwriting in mixed capitals",
+  "first": "Grace",
+  "last": "Miller",
+  "street": "917 W Harbor Dr",
+  "city": "Big Pine Key",
+  "state": "FL",
+  "zip": "33043"
+ },
+ "hand-spanish-cr.jpg": {
+  "kind": "Handwriting, Spanish, Costa Rica",
+  "first": "Mariana",
+  "last": "Jiménez",
+  "street": "Calle 5, Avenida 3, casa 12",
+  "city": "Heredia",
+  "zip": "40101",
+  "country": "Costa Rica",
+  "phone": "88992211"
+ },
+ "hand-blue-tilted.jpg": {
+  "kind": "Blue ink, tilted and in perspective",
+  "first": "Owen",
+  "last": "Fitzgerald",
+  "street": "640 Maple Ave",
+  "city": "Evanston",
+  "state": "IL",
+  "zip": "60201"
+ },
+ "hand-sticky-email.jpg": {
+  "kind": "Handwriting on a sticky note, with an email",
+  "first": "Lena",
+  "last": "Park",
+  "street": "23 Bay Rd",
+  "city": "Sausalito",
+  "state": "CA",
+  "zip": "94965",
+  "email": "lena.park@example.com"
+ },
+ "hand-dark-table.jpg": {
+  "kind": "Handwriting on a dark wooden table, dim",
+  "first": "Diego",
+  "last": "Morales",
+  "street": "415 Coral Reef Dr",
+  "city": "Key West",
+  "state": "FL",
+  "zip": "33040"
+ },
+ "hand-five-lines.jpg": {
+  "kind": "Handwriting, his five lines",
+  "first": "Camila",
+  "last": "Ortiz",
+  "street": "230 Bayview Ave",
+  "city": "Tavernier",
+  "state": "FL",
+  "zip": "33070",
+  "phone": "3055550119",
+  "email": "camila.ortiz@example.com"
+ },
+ "hand-puerto-rico.jpg": {
+  "kind": "Handwriting, Puerto Rico, accents",
+  "first": "Luis",
+  "last": "Rivera Colón",
+  "street": "Calle Luna 152",
+  "city": "San Juan",
+  "state": "PR",
+  "zip": "00901"
+ },
+ "wa-light-es-pa.png": {
+  "kind": "WhatsApp, light, Spanish, Panama",
+  "first": "Sofía",
+  "last": "Herrera",
+  "street": "Calle 50, Torre Global, Piso 12",
+  "city": "Ciudad de Panamá",
+  "country": "Panamá",
+  "phone": "50765550123",
+  "email": "sofia.herrera@example.com"
+ },
+ "sms-android-dark.png": {
+  "kind": "Android Messages, dark",
+  "first": "Brian",
+  "last": "Castillo",
+  "street": "3021 N Federal Hwy",
+  "city": "Fort Lauderdale",
+  "state": "FL",
+  "zip": "33306",
+  "phone": "9545550182",
+  "email": "brian.castillo@example.com"
+ },
+ "imsg-light-labels.png": {
+  "kind": "iMessage, light, with labels",
+  "first": "Ava",
+  "last": "Thompson",
+  "street": "1209 Pine Ridge Rd",
+  "city": "Asheville",
+  "state": "NC",
+  "zip": "28804",
+  "phone": "8285550156",
+  "email": "ava.thompson@example.com"
+ },
+ "email-sig-cr.png": {
+  "kind": "Email signature, Spanish labels, Costa Rica",
+  "first": "Esteban",
+  "last": "Vargas Mora",
+  "street": "Del Automercado 300 m oeste",
+  "city": "Escazú",
+  "state": "San José",
+  "zip": "10203",
+  "country": "Costa Rica",
+  "phone": "50622884455",
+  "email": "esteban.vargas@example.com"
+ },
+ "small-crop.jpg": {
+  "kind": "A small screenshot crop, light",
+  "first": "Noah",
+  "last": "Jensen",
+  "street": "71 Willow Ct",
+  "city": "Boulder",
+  "state": "CO",
+  "zip": "80302",
+  "phone": "7205550144"
+ }
+}

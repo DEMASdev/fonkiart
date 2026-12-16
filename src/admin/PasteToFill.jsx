@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { guessContact, tidyText } from "../lib/pasteContact";
+import { guessContact, tidyText, doubtfulKeys } from "../lib/pasteContact";
 import { readPictureText, pictureIn } from "../lib/pictureText";
 import "./pictureIntake.css";
 
@@ -15,13 +15,17 @@ import "./pictureIntake.css";
 // what was read, tidied (tidyText: the phone's status bar, the chat's own words and the times set aside).
 //   onFill(fields, keys): fields as guessContact gives them ({ first, last, email, phone, street, city, state, zip,
 //   country }), keys the ones it found. onClear(): put the boxes back.
-//   given: { text, picture } from "From a picture" (PictureIntake.jsx): read already, filled in as it arrives.
+//   given: { text, picture, doubts } from "From a picture" (PictureIntake.jsx): read already, filled in as it arrives.
+// Smarter (Andy, 2026-12-16: "the picture reading should be smarter!!"): text from a picture is read with the reader's
+// known slips mended (guessContact's picture mode), and the boxes holding the words it was least sure of are named, so
+// the eye goes there first; every box it filled stays pink until touched.
 let made = 0;
+const andList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const NAMES = { first: "first name", last: "last name", email: "email", phone: "phone", street: "street", city: "city", state: "state", zip: "ZIP", country: "country" };
 
 export default function PasteToFill({ onFill, onClear, only, given }) {
   const [text, setText] = useState("");
-  const [said, setSaid] = useState(null); // { keys, left, picture }
+  const [said, setSaid] = useState(null); // { keys, left, picture, unsure }
   const [pic, setPic] = useState(null);   // { url, name }: the picture it was read from
   const [reading, setReading] = useState(false);
   const [big, setBig] = useState(false);
@@ -31,7 +35,7 @@ export default function PasteToFill({ onFill, onClear, only, given }) {
   id.current ||= `paste-fill-${++made}`;
   // The picture is held in memory only while this box is open: let go of it when it is replaced, cleared, or the form
   // closes. Kept in a ref too, so the latest is always the one let go of.
-  const held = useRef(null), typed = useRef(""), fromPic = useRef(null);
+  const held = useRef(null), typed = useRef(""), fromPic = useRef(null), doubts = useRef([]);
   typed.current = text;
   const showPic = (next) => {
     if (held.current && held.current !== next && held.current.url) URL.revokeObjectURL?.(held.current.url);
@@ -40,17 +44,19 @@ export default function PasteToFill({ onFill, onClear, only, given }) {
   useEffect(() => () => { if (held.current?.url) URL.revokeObjectURL?.(held.current.url); }, []);
   useEffect(() => { if (big) view.current?.focus?.(); }, [big]);
   const fill = (t, fromPicture = false) => {
-    const { fields, guessed, left } = guessContact(t);
+    const { fields, guessed, left } = guessContact(t, { picture: fromPicture });
     const keys = only ? guessed.filter((k) => only.includes(k)) : guessed;
     const kept = Object.fromEntries(keys.map((k) => [k, fields[k]]));
     const extra = only ? guessed.filter((k) => !only.includes(k)).map((k) => fields[k]) : [];
-    setSaid({ keys, left: [...left, ...extra], picture: fromPicture });
+    const unsure = fromPicture ? doubtfulKeys(kept, doubts.current).filter((k) => keys.includes(k)) : [];
+    setSaid({ keys, left: [...left, ...extra], picture: fromPicture, unsure });
     if (keys.length) onFill(kept, keys);
   };
   // "From a picture" opened this form: what it read, in the box and in the boxes below, the picture beside it.
   useEffect(() => {
     if (!given) return;
     showPic(given.picture || null);
+    doubts.current = given.picture ? given.doubts || [] : [];
     const t = given.picture ? tidyText(String(given.text || "")) : String(given.text || "");
     fromPic.current = given.picture ? t : null;
     setText(t); setErr(""); setBig(false);
@@ -64,7 +70,9 @@ export default function PasteToFill({ onFill, onClear, only, given }) {
     showPic({ url: URL.createObjectURL(f), name: f.name || "" });
     setReading(true); setErr(""); setSaid(null);
     try {
-      const t = tidyText(String(await readPictureText(f) || ""));
+      const got = await readPictureText(f, undefined, { detail: true });
+      const t = tidyText(typeof got === "string" ? got : String(got?.text || ""));
+      doubts.current = typeof got === "string" ? [] : got?.doubts || [];
       const was = typed.current;
       const next = !was.trim() || was === fromPic.current ? t : `${was}\n${t}`;
       fromPic.current = next === t ? t : null;
@@ -76,7 +84,7 @@ export default function PasteToFill({ onFill, onClear, only, given }) {
       setReading(false);
     }
   };
-  const clear = () => { setText(""); setSaid(null); setErr(""); setBig(false); fromPic.current = null; showPic(null); onClear(); };
+  const clear = () => { setText(""); setSaid(null); setErr(""); setBig(false); fromPic.current = null; doubts.current = []; showPic(null); onClear(); };
   return (
     <div className={`paste-fill${over ? " is-over" : ""}`} ref={root}
       onDragOver={(e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); if (!over) setOver(true); } }}
@@ -117,7 +125,7 @@ export default function PasteToFill({ onFill, onClear, only, given }) {
       {said && !reading && (
         <p className="paste-fill-said" role="status">
           {said.keys.length
-            ? `${said.picture ? "Read from the picture" : "Filled in"}: ${said.keys.map((k) => NAMES[k]).join(", ")}. Marked in pink; check them${said.picture ? " against the picture" : ""}, then save.`
+            ? `${said.picture ? "Read from the picture" : "Filled in"}: ${said.keys.map((k) => NAMES[k]).join(", ")}. Marked in pink; check them${said.picture ? " against the picture" : ""}, then save.${said.unsure?.length ? ` Hardest to read: ${andList(said.unsure.map((k) => NAMES[k]))}. Check ${said.unsure.length > 1 ? "those" : "that"} first.` : ""}`
             : said.picture
               ? "Nothing useful could be read from this picture. It stays here: tap it to see it larger, and type the details in below."
               : "Nothing here looked like a name, email, phone or address. Type them in below."}

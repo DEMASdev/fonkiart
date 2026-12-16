@@ -10,8 +10,15 @@
 //   tesseract-core-lstm.js + .wasm       the same, for the few without
 //   lang/eng.traineddata.gz, spa...gz    English and Spanish (collectors write from Costa Rica too), lang/SOURCE.txt
 // The two languages are kept by the browser after the first read (its own store), so the next picture reads at once.
+//
+// Smarter (Andy, 2026-12-16: "the picture reading should be smarter!!"), each step kept only because it raised the
+// score on 28 made-up pictures (tests/fixtures/picture-reading/) without slowing a screenshot:
+//   a screenshot is read exactly as before (one pass, dark mode turned light);
+//   a photo has its light evened out first (shadows, tape and a busy table go white, the ink stays), and when the reader
+//   is unsure of it, it is read once more straightened (a note photographed at a slant), keeping whichever it was surer of;
+//   the lines it was nearly blind on are left out, and the words it was least sure of are handed on with the text.
 import Tesseract from "tesseract.js/dist/tesseract.esm.min.js";
-import { prepPlan, darkToLight } from "./picturePrep.js";
+import { prepPlan, darkToLight, isPhoto, evenLight, wordsRead } from "./picturePrep.js";
 
 // Raise when public/ocr/lang changes: a device that kept the old languages then fetches the new ones.
 const KEPT_AS = "fonkiart-ocr-1";
@@ -46,7 +53,8 @@ function putAwaySoon() {
   idle = setTimeout(async () => { const was = started; started = null; try { (await was)?.terminate(); } catch { /* gone */ } }, 60000);
 }
 
-// The picture, drawn the way the reader likes it: large enough, dark letters on light (src/lib/picturePrep.js).
+// The picture, drawn the way the reader likes it: large enough, dark letters on light, a photo's light evened out
+// (src/lib/picturePrep.js). Says whether it is a photo.
 async function prepared(blob) {
   const bitmap = await createImageBitmap(blob);
   const plan = prepPlan({ width: bitmap.width, height: bitmap.height });
@@ -57,19 +65,38 @@ async function prepared(blob) {
   ctx.drawImage(bitmap, 0, 0, plan.width, plan.height);
   bitmap.close?.();
   const img = ctx.getImageData(0, 0, plan.width, plan.height);
-  if (darkToLight(img.data).inverted) ctx.putImageData(img, 0, 0);
-  return canvas;
+  const photo = isPhoto(img.data, plan.width, plan.height);
+  if (photo) { evenLight(img.data, plan.width, plan.height); ctx.putImageData(img, 0, 0); }
+  else if (darkToLight(img.data).inverted) ctx.putImageData(img, 0, 0);
+  return { canvas, photo };
 }
 
-// readPicture(blob, onStep?) -> the text in the picture, as read (lines kept). onStep({ status, progress }) hears how
-// far along it is.
-export async function readPicture(blob, onStep) {
+// One reading: the text line by line, the words it doubted, and how sure it was in all (0-100).
+async function once(w, canvas, straighten) {
+  const { data } = await w.recognize(canvas, straighten ? { rotateAuto: true } : {}, { text: true, blocks: true });
+  const read = data?.blocks ? wordsRead(data.blocks) : { text: String(data?.text || ""), doubts: [] };
+  return { ...read, sure: Number(data?.confidence) || 0 };
+}
+// A photo read with at least this confidence is not read a second time.
+const SURE = 80;
+
+// readPicture(blob, onStep?, { detail }?) -> the text in the picture, as read (lines kept); with detail, { text, doubts }.
+// onStep({ status, progress }) hears how far along it is (a photo's two readings share the one bar).
+export async function readPicture(blob, onStep, opts) {
+  const detail = !!opts?.detail;
   clearTimeout(idle);
-  step = onStep || null;
+  const part = (lo, hi) => { step = onStep ? (m) => onStep(m?.status === "recognizing text" ? { ...m, progress: lo + (hi - lo) * (m.progress || 0) } : m) : null; };
+  part(0, 1);
   try {
-    const [canvas, w] = await Promise.all([prepared(blob), reader()]);
-    const { data } = await w.recognize(canvas);
-    return String(data?.text || "");
+    const [{ canvas, photo }, w] = await Promise.all([prepared(blob), reader()]);
+    if (photo) part(0, 0.7);
+    let best = await once(w, canvas, false);
+    if (photo && best.sure < SURE) {
+      part(0.7, 1);
+      const again = await once(w, canvas, true);
+      if (again.sure > best.sure) best = again;
+    }
+    return detail ? { text: best.text, doubts: best.doubts } : best.text;
   } finally {
     step = null;
     putAwaySoon();

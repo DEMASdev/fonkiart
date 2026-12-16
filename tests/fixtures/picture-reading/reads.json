@@ -1,0 +1,171 @@
+{
+ "wa-light-us.png": {
+  "before": "9:41                                                                    5G 78%\n\nMegan Holloway\nonline\n\nToday\n\nHi Aliana! The pelican print is\nperfect, I'll take it                 6:12 PM\n\nWonderful! Where should it go?\n6:14 PM\n\nMegan Holloway\n\n2715 Sunset Blvd\n\nKey Largo, FL 33037\n\n(305) 555-0148\nmegan.holloway@example.com\n\n6:15 PM\n\nMessage\n",
+  "after": "9:41                                                                    5G 78%\n\nMegan Holloway\nonline\n\nToday\n\nHi Aliana! The pelican print is\nperfect, I'll take it                 6:12 PM\n\nWonderful! Where should it go?\n6:14 PM\n\nMegan Holloway\n\n2715 Sunset Blvd\n\nKey Largo, FL 33037\n\n(305) 555-0148\nmegan.holloway@example.com\n\n6:15 PM\n\nMessage",
+  "doubts": []
+ },
+ "wa-dark-cr-es.png": {
+  "before": "8:05\n\nValeria Solis\nen linea\n\nHoy\n\njHola! Me encant la pieza del\n\ncolibri                                8:02 p. m.\n\nNombre: Valeria Solis Araya\nDirección: Barrio Escalante, de la\niglesia 200 m norte\n\nSan José, 10101\n\nCosta Rica\n\nTel: +506 8812 3456\n\nCorreo: valeria.solis@example.com\n\n8:03 p. m.\n\nMessage\n\n4G 71%\n",
+  "after": "8:05\n\nValeria Solis\nen linea\n\nHoy\n\njHola! Me encant la pieza del\n\ncolibri                                8:02 p. m.\n\nNombre: Valeria Solis Araya\nDirección: Barrio Escalante, de la\niglesia 200 m norte\n\nSan José, 10101\n\nCosta Rica\n\nTel: +506 8812 3456\n\nCorreo: valeria.solis@example.com\n\n8:03 p. m.\n\nMessage\n\n4G 71%",
+  "doubts": [
+   "71%"
+  ]
+ },
+ "imsg-light-apt.png": {
+  "before": "9:41                                                                    5G 78%\n\n<          Ethan Caldwell\n\nToday 11:20 AM\nHere's my shipping info!\n\nEthan Caldwell\n\n88 Riverside Dr\n\nApt 5C\n\nNew York, NY 10024\n212-555-0173\nethan.caldwell@example.com\n\nThank you, Ethan\n\niMessage\n",
+  "after": "9:41                                                                    5G 78%\n\n<          Ethan Caldwell\n\nToday 11:20 AM\nHere's my shipping info!\n\nEthan Caldwell\n\n88 Riverside Dr\n\nApt 5C\n\nNew York, NY 10024\n212-555-0173\nethan.caldwell@example.com\n\nThank you, Ethan\n\niMessage",
+  "doubts": []
+ },
+ "imsg-dark-ca.png": {
+  "before": "9:41                                                                    5G 78%\n\n<           Chloé Tremblay\n\nYesterday 9:04 PM\n\nChloé Tremblay\n\n1450 Rue Sherbrooke Ouest\nMontréal, QC H3G 1K4\nCanada\n\n+1 514 555 0136\nchloe.tremblay@example.com\n\niMessage\n",
+  "after": "9:41                                                                    5G 78%\n\n<           Chloé Tremblay\n\nYesterday 9:04 PM\n\nChloé Tremblay\n\n1450 Rue Sherbrooke Ouest\nMontréal, QC H3G 1K4\nCanada\n\n+1 514 555 0136\nchloe.tremblay@example.com\n\niMessage",
+  "doubts": []
+ },
+ "ig-light-us.png": {
+  "before": "9:41                                                                    5G 78%\n\nolivia.bennett\nActive 5m ago\n\nDec 14, 3:18 PM\n\nhi! is the mangrove piece still\navailable?\n\nyay I'll take it\n\nOlivia Bennett\n\n4021 Palm Ave\n\nSan Diego, CA 92103\n\nolivia.b@example.com\n\nMessage\n",
+  "after": "9:41                                                                    5G 78%\n\nolivia.bennett\nActive 5m ago\n\nDec 14, 3:18 PM\n\nhi! is the mangrove piece still\navailable?\n\nyay I'll take it\n\nOlivia Bennett\n\n4021 Palm Ave\n\nSan Diego, CA 92103\n\nolivia.b@example.com\n\nMessage",
+  "doubts": [
+   "olivia.b@example.com"
+  ]
+ },
+ "ig-dark-mx.png": {
+  "before": "9:41                                                                    5G 78%\n\nandres.gtz\nActivo ahora\n\nHoy 10:41\nHola, quiero el cuadro de la garza\nAndrés Gutiérrez\nCalle Morelos 45\nGuadalajara, Jalisco 44100\nMéxico\n+52 33 5555 0192\n\nMessage\n",
+  "after": "9:41                                                                    5G 78%\n\nandres.gtz\nActivo ahora\n\nHoy 10:41\nHola, quiero el cuadro de la garza\nAndrés Gutiérrez\nCalle Morelos 45\nGuadalajara, Jalisco 44100\nMéxico\n+52 33 5555 0192\n\nMessage",
+  "doubts": []
+ },
+ "messenger-light-uk.png": {
+  "before": "9:41                                            5G 78%\nHarriet Ashford\n\nActive now\n12:05\nLovely! Please post it to:\n\nHarriet Ashford\n\n14 Kensington Gardens Sq\nLondon W2 4BH\n\nUnited Kingdom\n\n+44 20 7946 0321\nharriet.ashford@example.co.uk\n\nMessage\n",
+  "after": "9:41                                            5G 78%\nHarriet Ashford\n\nActive now\n12:05\nLovely! Please post it to:\n\nHarriet Ashford\n\n14 Kensington Gardens Sq\nLondon W2 4BH\n\nUnited Kingdom\n\n+44 20 7946 0321\nharriet.ashford@example.co.uk\n\nMessage",
+  "doubts": []
+ },
+ "messenger-dark-zip4.png": {
+  "before": "9:41                                                                    5G 78%\n\nMarcus Whitley\nActive 2h ago\n\nMon 4:47 PM\n\nMarcus Whitley\n\n9 Lighthouse Ln\nMarathon, FL 33050-2211\n305.555.0164\nmwhitley@example.net\n\nGot it, thank you!\n\nMessage\n",
+  "after": "9:41                                                                    5G 78%\n\nMarcus Whitley\nActive 2h ago\n\nMon 4:47 PM\n\nMarcus Whitley\n\n9 Lighthouse Ln\nMarathon, FL 33050-2211\n305.555.0164\nmwhitley@example.net\n\nGot it, thank you!\n\nMessage",
+  "doubts": []
+ },
+ "email-light-suite.png": {
+  "before": "The coral reef triptych\n\nO   Priya Raman to me - Dec 12, 2026, 9:31 AM\n\nHello Aliana,\nWe would love the coral reef triptych for our lobby. Please invoice the studio at the address below.\n\nBest,\n\nPriya Raman\n\nRaman Design Studio\n\n600 Brickell Ave, Suite 1210\nMiami, FL 33131\n\nT 786 555 0185\n\npriya E ramandesign.example.com\n",
+  "after": "The coral reef triptych\n\nO   Priya Raman to me - Dec 12, 2026, 9:31 AM\n\nHello Aliana,\nWe would love the coral reef triptych for our lobby. Please invoice the studio at the address below.\n\nBest,\n\nPriya Raman\n\nRaman Design Studio\n\n600 Brickell Ave, Suite 1210\nMiami, FL 33131\n\nT 786 555 0185\n\npriya E ramandesign.example.com",
+  "doubts": [
+   "O",
+   "E"
+  ]
+ },
+ "email-dark-es.png": {
+  "before": "Pedido: atardecer en los cayos\n\nO   Lucía Navarro Gil para mí - 13 dic 2026, 18:02\n\nHola Aliana:\nMe gustaría comprar la pieza del atardecer. Te dejo mis datos para el envío.\n\nUn saludo,\n\nLucía Navarro Gil\n\nCalle de Velázquez 27, 3° B\n28001 Madrid\n\nEspaña\n\nTel. +34 612 555 019\nlucia.navarro@example.com\n",
+  "after": "Pedido: atardecer en los cayos\n\nO   Lucía Navarro Gil para mí - 13 dic 2026, 18:02\n\nHola Aliana:\nMe gustaría comprar la pieza del atardecer. Te dejo mis datos para el envío.\n\nUn saludo,\n\nLucía Navarro Gil\n\nCalle de Velázquez 27, 3° B\n28001 Madrid\n\nEspaña\n\nTel. +34 612 555 019\nlucia.navarro@example.com",
+  "doubts": [
+   "O"
+  ]
+ },
+ "note-typed-cr.png": {
+  "before": "10:12                              LTE 61%\n\n< Notes                                        Done\n\nDecember 15, 2026 at 7:48 PM\n\nEnvio\n\nJosé\n\nRamirez Quesada\n\n150 m sur del parque, Santa Ana, San José\n10901, Costa Rica\n\n+506 7012 3344\njose.ramirez@example.com\n",
+  "after": "10:12                              LTE 61%\n\n< Notes                                        Done\n\nDecember 15, 2026 at 7:48 PM\n\nEnvio\n\nJosé\n\nRamirez Quesada\n\n150 m sur del parque, Santa Ana, San José\n10901, Costa Rica\n\n+506 7012 3344\njose.ramirez@example.com",
+  "doubts": []
+ },
+ "photo-printed-card.jpg": {
+  "before": "Rebecca Lindqvist\n3307 Gulfview Blvd N\n\nNaples, FL 34103\n(239) 555-0127\n\n",
+  "after": "Rebecca Lindqvist\n3307 Gulfview Blvd N\nNaples, FL 34103\n(239) 555-0127",
+  "doubts": []
+ },
+ "photo-printed-label.jpg": {
+  "before": "SHIP TO:\nDaniel Okafor\n\n77 Linden Street\n\nBrookline, MA 02445\n\n",
+  "after": "SHIP TO:\n\nDaniel Okafor\n\n77 Linden Street\n\nBrookline, Ma 02445\nUSA\n\n€",
+  "doubts": []
+ },
+ "photo-printed-es.jpg": {
+  "before": "Para: Isabel Cordero\nAvenida Central 455\n\nCartago, 30101\nCosta Rica\nTel. 8765 4321\n\n",
+  "after": "Para: Isabel Cordero\n\nAvenida Central 455\n\nCartago, 30101\nCosta Rica\n\nTel. 8765 4321",
+  "doubts": []
+ },
+ "hand-lined-us.jpg": {
+  "before": "_—]]\nPTE\n\n11\n40\n\nNatalie Brooks\n\n1184 Ocean Dr        ,\n2\nvero Beach, FL 329\n\nNNUU\n",
+  "after": "Natalie Brooks\n\n1184 Ocean Dr\n\nVero Beach, FL 32963",
+  "doubts": []
+ },
+ "hand-lined-phone.jpg": {
+  "before": "Sam Whitaker\n\n52 Elm Street\nBurlington, UT 0540\n802-555-013\n\n",
+  "after": "Sam Whitaker\n\n52 Elm Street\nBurlington, UT 05401\n802-555-013]",
+  "doubts": [
+   "802-555-013]"
+  ]
+ },
+ "hand-mixed-caps.jpg": {
+  "before": "GRACE MiLLeR\n917 W HaRBOR DR\nBig PINE Key, FL, 33043\n",
+  "after": "GRaCE MiLLeR\n917 W HarRBOR DR\nBig PiNE Key, FL, 33043",
+  "doubts": [
+   "HarRBOR",
+   "DR"
+  ]
+ },
+ "hand-spanish-cr.jpg": {
+  "before": "| Mariana Ji Jiménez\ncalle 5,  Calle 5, Avenida < 3,  caca! 2.\n| Heredia, 4olol\n\nCosta Rica\n8899-221\n",
+  "after": "Mariana Jimenez\n\nCalle 5, Avenida 3, casa 12\nHeredia, 40101\n\nCosta Rica\n\n8899-221!",
+  "doubts": [
+   "8899-221!"
+  ]
+ },
+ "hand-blue-tilted.jpg": {
+  "before": "1\n\n4\n\nLa\nOwen Fitzgera\n\ne\n¿40 Maple Y\n\n1\n6020\ngvanston, 'L-\n\nPTE\n\nNNUU\n",
+  "after": "Owen Fitzgerald\n\n40 Maple Ave\nEvanston, IL 0201",
+  "doubts": [
+   "40",
+   "IL",
+   "0201"
+  ]
+ },
+ "hand-sticky-email.jpg": {
+  "before": "Lena Park\n23 Bay Rd\n\nSaUsalito, CA 94965\n\nena parrEerample.com\n\n",
+  "after": "Lena Park\n\n23 Bay Rd\n\nSausalito, CA 94965\nlena.park@example.com",
+  "doubts": []
+ },
+ "hand-dark-table.jpg": {
+  "before": "Diego Morales\n415 coral Reef Dr\n\nKey West, FL 33040\n\n",
+  "after": "Diego Morales\n415 coral Reef Dr\n\nKey West, FL 33040",
+  "doubts": []
+ },
+ "hand-five-lines.jpg": {
+  "before": "Camila\n\nOrtiz\n\n230 Bayview Ave, Tavernier, FL 33070\n305 555 Ollg\n\ncamila ortiz(Qexarrple.com\n\na\n\n",
+  "after": "Camila\n\nOrtiz\n\n230 Bayview Ave, Tavernier, FL 33070\n305 555 Ollg",
+  "doubts": []
+ },
+ "hand-puerto-rico.jpg": {
+  "before": "_—]]\nPTE\n\n11\n40\n\nNNUU\n\nLuís Rivera Colón\ncalle Luna 152\n\nSan Juan, pr. 00901\n",
+  "after": "Luis Rivera Colón\n\ncalle  Luna 152\n\nSan Juan, PR 00901",
+  "doubts": [
+   "calle",
+   "Juan,"
+  ]
+ },
+ "wa-light-es-pa.png": {
+  "before": "2:33                                               4G 66%\n\nSofia Herrera\nen linea\n\nHoy\n¡Hola! Te paso mis datos: >.31 p.m.\n\nSofía Herrera\nCalle 50, Torre Global, Piso 12\nCiudad de Panamá\nPanamá\n+507 6555 0123\nsofia.herrera@example.com\n\n2:32 p.m.\n\nMessage\n",
+  "after": "2:33                                               4G 66%\n\nSofia Herrera\nen linea\n\nHoy\n¡Hola! Te paso mis datos: >.31 p.m.\n\nSofía Herrera\nCalle 50, Torre Global, Piso 12\nCiudad de Panamá\nPanamá\n+507 6555 0123\nsofia.herrera@example.com\n\n2:32 p.m.\n\nMessage",
+  "doubts": [
+   ">.31"
+  ]
+ },
+ "sms-android-dark.png": {
+  "before": "9:41                                                                    5G 78%\n\nBrian Castillo\n\nToday : 7:16 PM\n\nBrian Castillo\n\n3021 N Federal Hwy\n\nFort Lauderdale FL 33306\nbrian.castillo@example.com\n954 555 0182\n\nPerfect, thanks Brian\n\nMessage\n",
+  "after": "9:41                                                                    5G 78%\n\nBrian Castillo\n\nToday : 7:16 PM\n\nBrian Castillo\n\n3021 N Federal Hwy\n\nFort Lauderdale FL 33306\nbrian.castillo@example.com\n954 555 0182\n\nPerfect, thanks Brian\n\nMessage",
+  "doubts": []
+ },
+ "imsg-light-labels.png": {
+  "before": "9:41                                                                    5G 78%\n\nAva Thompson\n\nName: Ava Thompson\nAddress: 1209 Pine Ridge Rd\nCity: Asheville\n\nState: NC\n\nZip: 28804\n\nPhone: (828) 555-0156\n\nEmail:\nava.thompson@example.com\n",
+  "after": "9:41                                                                    5G 78%\n\nAva Thompson\n\nName: Ava Thompson\nAddress: 1209 Pine Ridge Rd\nCity: Asheville\n\nState: NC\n\nZip: 28804\n\nPhone: (828) 555-0156\n\nEmail:\nava.thompson@example.com",
+  "doubts": []
+ },
+ "email-sig-cr.png": {
+  "before": "Compra: la serie de colibries\n\nO   Esteban Vargas Mora para mí - 10 dic 2026, 16:40\n\nEstimada Aliana:\nQuisiera adquirir la pieza mediana. Le dejo mis datos de envío.\n\nAtentamente,\n\nIng. Esteban Vargas Mora\n\nDirección: Del Automercado 300 m oeste, Escazú, San José 10203, Costa Rica\nTel.: +506 2288 4455\n\nCorreo: esteban.vargas € example.com\n",
+  "after": "Compra: la serie de colibries\n\nO   Esteban Vargas Mora para mí - 10 dic 2026, 16:40\n\nEstimada Aliana:\nQuisiera adquirir la pieza mediana. Le dejo mis datos de envío.\n\nAtentamente,\n\nIng. Esteban Vargas Mora\n\nDirección: Del Automercado 300 m oeste, Escazú, San José 10203, Costa Rica\nTel.: +506 2288 4455\n\nCorreo: esteban.vargas € example.com",
+  "doubts": [
+   "O"
+  ]
+ },
+ "small-crop.jpg": {
+  "before": "9:41\n\nNoah Jensen\nonline\n\nToday\n\nNoah Jensen\n\n71 Willow Ct\nBoulder, CO 80302\n720-555-0144 1.57 pm\n\n5G 78%\n",
+  "after": "9:41\n\nNoah Jensen\nonline\n\nToday\n\nNoah Jensen\n\n71 Willow Ct\nBoulder, CO 80302\n720-555-0144 1.57 pm\n\n5G 78%",
+  "doubts": [
+   "1.57"
+  ]
+ }
+}

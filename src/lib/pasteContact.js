@@ -7,10 +7,18 @@
 // the phone's status bar, the chat's own words, each message's time and the reader's stray marks are set aside first,
 // and his five lines (first name / last name / address / phone / email) are read exactly as he sends them.
 //
-// guessContact(text) -> { fields, guessed, left }      tidyText(text) -> the text read from a picture, tidied
+// Smarter for pictures (Andy, 2026-12-16: "the picture reading should be smarter!!"): what the reader is known to get
+// wrong is mended (an O or an l inside a ZIP or a phone, "gmial", "@" read as "€"), names and towns written in mixed
+// capitals are set in the usual way, a ZIP puts right a state read one letter off, and the boxes it was least sure of
+// are named. Measured on 28 made-up pictures (tests/fixtures/picture-reading/); typed text is read as before.
+//
+// guessContact(text, { picture }) -> { fields, guessed, left }      tidyText(text) -> the text read from a picture, tidied
 //   fields:  { first, last, email, phone, street, city, state, zip, country } (only what was found)
 //   guessed: the keys of fields, in form order
 //   left:    the lines it could not place, as written, so nothing is lost without a word
+//   picture: the text was read from a picture (mended as above); typed or pasted text is left as it was written
+// doubtfulKeys(fields, doubts) -> the keys whose words the reader was least sure of (doubts: wordsRead in picturePrep.js)
+// zipState("33139") -> "FL": the state a US ZIP belongs to, from its first three digits, offline
 import { isUsCountry, stateCode } from "./usStates.js";
 
 const KEYS = ["first", "last", "email", "phone", "street", "city", "state", "zip", "country"];
@@ -18,7 +26,7 @@ const KEYS = ["first", "last", "email", "phone", "street", "city", "state", "zip
 // Lines that carry nothing to keep: greetings, sign-offs, the phone's own footer.
 const JUNK = [
   /^(hi|hello|hey|hola|dear|good (morning|afternoon|evening))\b.{0,40}$/i,
-  /^(thanks?|thank you|thx|ty|cheers|best|all the best|best wishes|regards|kind regards|warm regards|warmly|sincerely|love|xoxo|xo|gracias|saludos|un abrazo|blessings)\b[\s\S]{0,30}$/i,
+  /^(thanks?|thank you|thx|ty|cheers|best|all the best|best wishes|regards|kind regards|warm regards|warmly|sincerely|love|xoxo|xo|gracias|saludos|un abrazo|blessings|un saludo|atentamente|cordialmente|muchas gracias|mil gracias|abrazos|un beso|besos|bendiciones|quedo atent[oa])\b[\s\S]{0,30}$/i,
   /^sent from my\b/i, /^(get|download) outlook for\b/i, /^enviado desde mi\b/i, /^sent via\b/i,
   /^(on .+ wrote:|-{2,}.*|_{2,}.*|={2,}.*|>+)$/i,
   /^(my|the|here('s| is| are)?( my)?|please (send|ship)( it)?( to)?|ship(ping)? (it )?to|send (it )?to|address|details|info|information)\s*(address|details|info|information)?\s*:?$/i,
@@ -27,17 +35,18 @@ const isJunk = (line) => JUNK.some((re) => re.test(line));
 
 // "Name: Jane Smith", "E-mail - jane@x.com", "Ship to: …": the label says where it goes.
 const LABELS = [
-  [/^(full\s*name|name|nombre|recipient|attn|attention|ship\s*to|deliver\s*to|customer|client)$/i, "name"],
-  [/^(first\s*name|given\s*name)$/i, "first"], [/^(last\s*name|surname|family\s*name|apellidos?)$/i, "last"],
-  [/^(e-?mail(\s*address)?|correo)$/i, "email"],
-  [/^(phone(\s*number)?|tel(ephone)?|mobile|cell(\s*phone)?|whats\s*app|celular|tel[eé]fono|m)$/i, "phone"],
-  [/^(address(\s*(line\s*)?1)?|street(\s*address)?|shipping\s*address|mailing\s*address|direcci[oó]n|addr)$/i, "street"],
-  [/^(address\s*(line\s*)?2|apt|apartment|suite|unit)$/i, "unit"],
-  [/^(city|town|ciudad)$/i, "city"], [/^(state|province|region|state\s*\/\s*province|provincia|estado)$/i, "state"],
-  [/^(zip(\s*code)?|postal\s*code|post\s*code|postcode|c[oó]digo\s*postal|cp)$/i, "zip"],
+  [/^(full\s*name|name|nombre(\s*completo)?|recipient|attn|attention|ship\s*to|deliver\s*to|customer|client|cliente|para|destinatario|enviar\s*a|env[ií]o\s*a|a\s*nombre\s*de)$/i, "name"],
+  [/^(first\s*name|given\s*name|primer\s*nombre)$/i, "first"], [/^(last\s*name|surname|family\s*name|apellidos?)$/i, "last"],
+  [/^(e-?mail(\s*address)?|correo(\s*electr[oó]nico)?)$/i, "email"],
+  [/^(phone(\s*number)?|tel(ephone)?|mobile|cell(\s*phone)?|whats\s*app|celular|cel|m[oó]vil|tel[eé]fono(\s*celular)?|tlf|tfno|m)$/i, "phone"],
+  [/^(address(\s*(line\s*)?1)?|street(\s*address)?|shipping\s*address|mailing\s*address|direcci[oó]n(\s*(de\s*)?(env[ií]o|entrega))?|dir|domicilio|(otras\s*)?se[nñ]as|addr)$/i, "street"],
+  [/^(address\s*(line\s*)?2|apt|apartment|suite|unit|distrito|colonia|barrio)$/i, "unit"],
+  [/^(city|town|ciudad|cant[oó]n|municipio|localidad)$/i, "city"], [/^(state|province|region|state\s*\/\s*province|provincia|estado)$/i, "state"],
+  [/^(zip(\s*code)?|postal\s*code|post\s*code|postcode|c[oó]digo\s*postal|cp|c\.p)$/i, "zip"],
   [/^(country|pa[ií]s|nation)$/i, "country"],
 ];
-const labelOf = (key) => LABELS.find(([re]) => re.test(key.trim()))?.[1] || null;
+// "Tel.:" and "Dir.:" too: a dot after a short label is the label's own.
+const labelOf = (key) => { const k = key.trim().replace(/\.+$/, ""); return LABELS.find(([re]) => re.test(k))?.[1] || null; };
 
 const EMAIL = /(?:mailto:)?([A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
 // A phone as people write it: +1 (305) 555-0100 · 305.555.0100 · 1-305-555-0100 · +506 8888 8888 · +44 20 7946 0958
@@ -91,15 +100,19 @@ const CHAT = new Set(["send", "sending", "sent", "it", "yes", "no", "ok", "okay"
   "very", "great", "perfect", "done", "seen", "now", "today", "message", "the", "online", "typing", "see", "show", "gallery"]);
 const everyday = (w) => w === w.toLowerCase() && (FILLER.has(w) || CHAT.has(w));
 const NAME_WORD = /^[\p{L}][\p{L}'’.-]*$/u;
-const TITLES = /^(mr|mrs|ms|miss|mx|dr|prof|sr|sra|srta|don|doña)\.?\s+/i;
+// Titles before a name, in English and Spanish ("Ing. Esteban Vargas", "Licda. Ana Mora", "Dra. Rojas").
+const TITLES = /^(mr|mrs|ms|miss|mx|dr|dra|prof|profa|sr|sra|srta|don|doña|dña|ing|lic|licda|licdo|lcda|lcdo|arq)\.?\s+/i;
 function looksLikeName(s) {
   const t = s.replace(TITLES, "").trim();
   if (!t || /\d|@/.test(t) || countryOf(t) || stateCode(t)) return false;
   const parts = t.includes(",") ? t.split(",").map((x) => x.trim()) : [t];
   if (parts.length > 2) return false;
   const words = parts.join(" ").split(/\s+/);
-  // "see you at the show" is a sentence, not a name: small everyday words written in lower case never are.
+  // "see you at the show" is a sentence, not a name: small everyday words written in lower case never are. Nor is a
+  // capitalised line whose other words are in lower case ("The coral reef triptych", an email's subject): a name keeps
+  // one way of writing, all but the small linking words ("María de la Cruz").
   if (words.some(everyday)) return false;
+  if (/^\p{Lu}/u.test(words[0]) && words.slice(1).filter((w) => /^\p{Ll}/u.test(w) && !NAME_LINKS.has(w)).length >= 2) return false;
   return words.length >= 2 && words.length <= 5 && words.every((w) => NAME_WORD.test(w)) && !isStreet(t) && !UNIT.test(t);
 }
 // "Smith, Jane" -> Jane / Smith · "Jane Q. Smith" -> Jane Q. / Smith · "María José Rodríguez Mora" -> María / José Rodríguez Mora
@@ -120,6 +133,26 @@ function nameThenStreet(s) {
   const m = s.match(/^(\D+?)\s+(\d.*)$/);
   return m && looksLikeName(m[1]) && isStreet(m[2]) ? { name: m[1], street: m[2] } : null;
 }
+
+// The state a US ZIP belongs to, by its first three digits (USPS), offline: [first, last, state]. The military and
+// unused ranges have none.
+const ZIP3 = [[5, 5, "NY"], [6, 7, "PR"], [8, 8, "VI"], [9, 9, "PR"], [10, 27, "MA"], [28, 29, "RI"], [30, 38, "NH"], [39, 49, "ME"],
+  [50, 54, "VT"], [55, 55, "MA"], [56, 59, "VT"], [60, 69, "CT"], [70, 89, "NJ"], [100, 149, "NY"], [150, 196, "PA"], [197, 199, "DE"],
+  [200, 200, "DC"], [201, 201, "VA"], [202, 205, "DC"], [206, 219, "MD"], [220, 246, "VA"], [247, 268, "WV"], [270, 289, "NC"],
+  [290, 299, "SC"], [300, 319, "GA"], [320, 339, "FL"], [341, 349, "FL"], [350, 369, "AL"], [370, 385, "TN"], [386, 397, "MS"],
+  [398, 399, "GA"], [400, 427, "KY"], [430, 459, "OH"], [460, 479, "IN"], [480, 499, "MI"], [500, 528, "IA"], [530, 549, "WI"],
+  [550, 567, "MN"], [569, 569, "DC"], [570, 577, "SD"], [580, 588, "ND"], [590, 599, "MT"], [600, 629, "IL"], [630, 658, "MO"],
+  [660, 679, "KS"], [680, 693, "NE"], [700, 714, "LA"], [716, 729, "AR"], [730, 732, "OK"], [733, 733, "TX"], [734, 749, "OK"],
+  [750, 799, "TX"], [800, 816, "CO"], [820, 831, "WY"], [832, 838, "ID"], [840, 847, "UT"], [850, 865, "AZ"], [870, 884, "NM"],
+  [885, 885, "TX"], [889, 898, "NV"], [900, 961, "CA"], [967, 968, "HI"], [969, 969, "GU"], [970, 979, "OR"], [980, 994, "WA"], [995, 999, "AK"]];
+export function zipState(zip) {
+  const m = String(zip || "").trim().match(/^(\d{3})\d{2}(?:-\d{4})?$/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return ZIP3.find(([a, b]) => n >= a && n <= b)?.[2] || null;
+}
+// Two state codes one letter apart, the way a reader or a quick hand slips: "EL" for FL, "UT" for VT.
+const oneOff = (a, b) => a.length === 2 && b.length === 2 && a !== b && (a[0] === b[0] || a[1] === b[1]);
 
 // The end of a line as "[city,] State ZIP [, country]": "Miami, FL 33101" · "Coral Gables FL 33134-1234" ·
 // "New York, New York 10001, USA" · "fla 33036". Earlier comma parts come back as `before` (a one-line paste).
@@ -150,6 +183,15 @@ function cityStateZip(line) {
     }
     return { city, state: code, zip, country: country || "USA", before };
   }
+  // Two letters before a US ZIP that are no state, one letter off the ZIP's own ("Miami, EL 33101"): that state.
+  const near = words.length > 1 || parts.length ? words[words.length - 1].replace(/\.$/, "").toUpperCase() : "";
+  const byZip = /^[A-Z]{2}$/.test(near) && zipState(zip);
+  if (byZip && oneOff(near, byZip) && (!country || country === "USA")) {
+    const before = [...parts];
+    let city = words.slice(0, -1).join(" ") || before.pop() || "";
+    if (/\d/.test(city)) { before.push(city); city = ""; }
+    return { city, state: byZip, zip, country: "USA", before };
+  }
   return null;
 }
 
@@ -178,8 +220,13 @@ function cityAbroad(line) {
   if (!out.zip && !out.country && !placeWords(`${out.city} ${out.state || ""}`)) return null;
   return out.zip || out.country || out.state ? out : null;
 }
+// Costa Rica's seven provinces: after the street and the town, the province ("Santa Ana, San José").
+const CR_PROVINCES = ["San José", "Alajuela", "Cartago", "Heredia", "Guanacaste", "Puntarenas", "Limón"];
+const crProvince = (t) => CR_PROVINCES.find((p) => fold(p) === fold(String(t).replace(/[,;.]+$/, ""))) || null;
 const LINKS = new Set(["de", "del", "la", "las", "los", "el", "y", "of", "the", "on", "upon", "sur", "do", "da", "das", "dos", "di", "du", "le", "les", "en"]);
 const placeWords = (s) => s.trim().split(/\s+/).every((w) => LINKS.has(w) || /^[\p{Lu}\d]/u.test(w));
+// The small words inside a name, kept in lower case: "María de la Cruz", "Ludwig van der Rohe", "Ali bin Rashid".
+const NAME_LINKS = new Set([...LINKS, "van", "von", "der", "den", "ter", "zu", "bin", "ibn", "al", "ben", "e"]);
 
 // ── Text read from a picture ──
 // The time a message was sent, as a chat shows it and as the reader reads it ("10:42 AM", "8:56 p.m.", "5.45 Am").
@@ -202,13 +249,14 @@ const isStatusBar = (l) => { const w = l.split(/\s+/); return w.every((x) => STA
 // The chat's or the mail's own words: who is online, the box to type in, the buttons, the encryption note.
 const SCREEN = [
   /^(online|en l[ií]nea|typing[.…]*|escribiendo[.…]*|recording audio[.…]*|grabando audio[.…]*|now|just now|ahora)$/i,
+  /^activ[oa]\s+(ahora|hoy|ayer|hace\s.*)$/i,
   /^(last seen|[uú]lt\.? vez|visto por [uú]ltima vez)\b/i,
   /\bactive (now|today|yesterday|\d+\s*(m|h|d|min|mins|hr|hrs|hours?|minutes?|days?) ago)$/i,
   /^(seen|delivered|read|sent|visto|entregado|le[ií]do|enviado)(\s+(just now|by\b.*|today\b.*|yesterday\b.*|\d.*))?$/i,
   /^(type a message|message[.…]*|mensaje[.…]*|send a message|imessage|text message|write a message|escribe un mensaje)$/i,
   /end-to-end encrypted|de extremo a extremo/i,
   /^(done|edit|back|notes|folders|cancel|search|chats?|calls|updates|settings|contacts?|reply|forward|archive|inbox|listo|editar|atr[aá]s|notas|buscar)$/i,
-  /\bto me\b.*\d/i,
+  /\bto me\b.*\d/i, /\bpara m[ií]\b.*\d/i,
 ];
 const isScreen = (l) => TIME_ONLY.test(l) || isStatusBar(l) || DATES.some((re) => re.test(l)) || SCREEN.some((re) => re.test(l));
 // A line as the reader gave it, tidied: the "|" it reads for an "l", a stray mark where an avatar or a tick was, an
@@ -241,12 +289,66 @@ function linesOf(text) {
 }
 const takePhoneOnly = (l) => { const p = takePhone(l); return !!p && l.replace(p, "").replace(/[\s,;:.-]+/g, "") === ""; };
 
+// ── What the reader is known to get wrong, mended (text read from a picture only) ──
+// Inside a number, the marks a reader mistakes for digits: O for 0, l, I, ! and ] for 1, S for 5, Z for 2, g and q for 9.
+const LOOKS = { O: "0", o: "0", l: "1", I: "1", i: "1", "|": "1", "!": "1", "]": "1", S: "5", s: "5", Z: "2", z: "2", g: "9", q: "9" };
+const asDigits = (t) => { let o = ""; for (const ch of t) { if (/[\d-]/.test(ch)) o += ch; else if (LOOKS[ch]) o += LOOKS[ch]; else return null; } return o; };
+function mendNumbers(line) {
+  const toks = line.split(/(\s+)/);
+  const words = toks.filter((t) => t.trim());
+  const lastWord = words[words.length - 1];
+  const mend = (tok, loose) => {
+    const m = tok.match(/^([(+]*)(.*?)([,.;:)]*)$/);
+    const core = m[2];
+    // Never an email, a web address, a word with no digit-like letters, nor "I-95".
+    if (core.length < 3 || /[@/]|\.\S/.test(core) || /^[A-Za-z]-/.test(core) || /^[\d-]+$/.test(core)) return tok;
+    const d = asDigits(core);
+    if (!d || !/\d/.test(d)) return tok;
+    const real = (core.match(/\d/g) || []).length;
+    // "33O42", "305-555-O119": mostly digits already. "4olol" at the end of a line: a postal code.
+    const ok = (core.length >= 4 && real >= 2 && real >= core.length - real) || (tok === lastWord && core.length === 5 && real >= 1) || loose;
+    return ok ? m[1] + d + m[3] : tok;
+  };
+  let out = toks.map((t) => (t.trim() ? mend(t, false) : t)).join("");
+  // "305 555 Ollg": in a line that is a phone once mended, even a group with no real digit.
+  if (!takePhoneOnly(out)) {
+    const loose = out.split(/(\s+)/).map((t) => (t.trim() && t.replace(/[^\p{L}\d]/gu, "").length <= 4 ? mend(t, true) : t)).join("");
+    if (takePhoneOnly(loose) && digits(loose) - digits(out) <= 4) out = loose;
+  }
+  return out;
+}
+// The big mail services, misread or mistyped one letter off ("gmial.com", "gmai1.com", "hotmial.com"), and ".con".
+const MAIL = ["gmail.com", "hotmail.com", "yahoo.com", "outlook.com", "icloud.com"];
+function oneEdit(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+function mendDomain(domain) {
+  const d = domain.toLowerCase().replace(/\.(con|cmo|cpm|comn|c0m|corn|om)$/, ".com");
+  return MAIL.find((m) => d !== m && d[0] === m[0] && oneEdit(d, m)) || d;
+}
+function mendEmail(line) {
+  let t = line
+    // "priya E ramandesign.example.com", "ana (Q example.com": the @ read as a letter or a bracket.
+    .replace(/^([a-z0-9._%+-]+)\s+[E€©®]\s+([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})$/i, "$1@$2")
+    .replace(/([a-z0-9._%+-])\s?\((?:Q|a|@)\s?(?=[a-z0-9-]+\.[a-z]{2,})/gi, "$1@")
+    // "esteban.vargas € example.com": the @ read as a euro, a © or a ®, with a space either side.
+    .replace(/([a-z0-9._%+-]*[a-z][a-z0-9._%+-]*)\s?[©®€]\s?(?=[a-z0-9-]+\.[a-z]{2,})/gi, "$1@");
+  t = t.replace(/([A-Za-z0-9._%+'-]+)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g, (all, who, dom) => `${who}@${mendDomain(dom)}`);
+  return t;
+}
+const mendRead = (line) => mendEmail(mendNumbers(line));
+
 // Andy's five lines (2026-12-16: "i msg x number with structure / name / lastname / address / phone / email"): a
 // first name on its own line, the last name on the next, then the address, phone or email. Found anywhere in the
 // text (a chat around it, a header above it), before any street; the two name lines are read as first and last.
 const COMPANY = /\b(inc|llc|ltd|corp|co|company|group|studios?|designs?|designer|interiors?|gallery|galleries|arts?|foundation|realty|hotel|restaurant|caf[eé]|shop|store|associates|partners|consulting|properties|team|official)\b\.?/i;
 function nameLine(s) {
-  if (/[\d@:,;!?()]/.test(s) || COMPANY.test(s) || isStreet(s) || UNIT.test(s) || countryOf(s) || labelOf(s)) return false;
+  // "andres.gtz", "j.smith": a username (an Instagram header), never a name.
+  if (/[\d@:,;!?()]/.test(s) || /\p{L}\.\p{L}{2,}/u.test(s) || COMPANY.test(s) || isStreet(s) || UNIT.test(s) || countryOf(s) || labelOf(s)) return false;
   const words = s.replace(TITLES, "").trim().split(/\s+/);
   return words.length >= 1 && words.length <= 3 && words.every((w) => NAME_WORD.test(w) && !everyday(w));
 }
@@ -266,14 +368,14 @@ function fiveLines(lines) {
   return -1;
 }
 
-export function guessContact(text) {
+export function guessContact(text, { picture = false } = {}) {
   const fields = {};
   const left = [];
   const put = (k, v) => { const s = String(v ?? "").trim(); if (s && !fields[k]) fields[k] = s; };
   const streets = [], units = [];
   let name = null;
   // Each line, tidied: quote marks, bullets and outer spaces off; empty, junk and the screen's own lines dropped.
-  const raw = linesOf(text);
+  const raw = picture ? linesOf(text).map(mendRead) : linesOf(text);
   // His five lines, when they are there: the first and last name, exactly as written.
   const five = fiveLines(raw);
   if (five >= 0) { put("first", raw[five]); put("last", raw[five + 1]); raw.splice(five, 2); }
@@ -344,6 +446,17 @@ export function guessContact(text) {
     const next = pieces[i + 1];
     const c = countryOf(t);
     if (c) { put("country", c); return; }
+    // After the street and the town, one of Costa Rica's provinces: the state ("Santa Ana" then "San José").
+    const prov = crProvince(t);
+    if (prov && seenStreet && fields.city && !fields.state) { put("state", prov); return; }
+    // The postal code before the town, as Spain, Mexico and most of Europe write it: "28001 Madrid".
+    const pc = t.match(/^(\d{4,5})[\s,]+(\p{Lu}[\p{L}'’.-]*(?:\s+[\p{L}'’.-]+){0,3})$/u);
+    if (pc && seenStreet && !STREET_WORDS.test(pc[2]) && !countryOf(pc[2]) && placeWords(pc[2])) { put("zip", pc[1]); put("city", pc[2]); return; }
+    // A British or Canadian postcode after the town, with no comma: "London W2 4BH", "Toronto ON M5V 2T6".
+    const ca = t.match(/^(\p{L}[\p{L} .'’-]*?)[,\s]+([A-Z]{2})[,\s]+([A-Z]\d[A-Z]\s?\d[A-Z]\d)$/u);
+    if (ca && seenStreet && placeWords(ca[1])) { put("city", ca[1].trim()); put("state", ca[2]); put("zip", ca[3]); return; }
+    const uk = t.match(/^(\p{L}[\p{L} .'’-]*?)[,\s]+([A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2})$/u);
+    if (uk && seenStreet && placeWords(uk[1]) && !STREET_WORDS.test(uk[1])) { put("city", uk[1].trim()); put("zip", uk[2]); return; }
     if (UNIT.test(t) && (streets.length || seenStreet)) { units.push(t); return; }
     const ns = !name && !seenStreet && nameThenStreet(t);
     if (ns) { name = ns.name; streets.push(ns.street); seenStreet = true; return; }
@@ -379,11 +492,29 @@ export function guessContact(text) {
     left.push(t);
   });
   if (streets.length || units.length) put("street", [...streets, ...units].join(", "));
+  // The same name twice (a chat's saved name, then the name in the message): the one written with its accents.
+  if (name) {
+    const marks = (x) => (x.match(/[^\x00-\x7F]/g) || []).length;
+    for (let i = left.length - 1; i >= 0; i--) {
+      if (fold(left[i]) !== fold(name) || !looksLikeName(left[i])) continue;
+      if (marks(left[i]) > marks(name)) name = left[i];
+      left.splice(i, 1);
+    }
+  }
   if (name && !fields.first) {
     const { first, last } = splitName(name);
     put("first", first); if (!fields.last) put("last", last);
   }
   if (fields.state && !fields.country && stateCode(fields.state) && fields.zip && /^\d{5}/.test(fields.zip)) fields.country = "USA";
+  // A US address with its ZIP and no state: the ZIP's own state.
+  if (!fields.state && fields.country === "USA" && zipState(fields.zip)) fields.state = zipState(fields.zip);
+  if (picture) {
+    // A state read one letter off its ZIP's ("UT" over 05401, Vermont): the ZIP's five digits are the surer read.
+    const byZip = fields.country === "USA" && zipState(fields.zip);
+    if (byZip && fields.state && oneOff(fields.state, byZip)) fields.state = byZip;
+    // Names and towns written in mixed capitals ("GRACE MiLLeR", "SaUsalito", "Big PINE Key"): set the usual way.
+    for (const k of ["first", "last", "city"]) if (fields[k]) fields[k] = nameCase(fields[k]);
+  }
   const out = {};
   for (const k of KEYS) if (fields[k]) out[k] = fields[k];
   // The same name, phone or email a second time (a chat's header and the message under it): already placed, so not
@@ -397,4 +528,52 @@ export function guessContact(text) {
 
 // The text read from a picture, as it is worth keeping in the box: the phone's status bar, the chat's own words and
 // each message's time set aside, the reader's stray marks mended, one line each. Reading it again gives the same.
-export const tidyText = (text) => linesOf(text).join("\n");
+export const tidyText = (text) => linesOf(text).map(mendRead).join("\n");
+
+// A name or a town as it is usually written: "GRACE MiLLeR" -> "Grace Miller", "big PINE key" -> "Big Pine Key". Kept as
+// written: a word already capitalised, "McAllister", "DeLuca", "O'Brien", "IslaMorada", the small linking words
+// ("de la"), "III".
+function caseWord(w, first) {
+  if (!/\p{L}/u.test(w)) return w;
+  if (/^(ii|iii|iv|vi|vii|viii)$/i.test(w)) return w.toUpperCase();
+  if (/^\p{Lu}[\p{Ll}'’.]*$/u.test(w)) return w;
+  if (!first && NAME_LINKS.has(w.toLowerCase())) return w.toLowerCase();
+  if (/^(Mc|Mac|O['’]|D['’]|De|Di|Da|Du|La|Le|Van|Von|Fitz)\p{Lu}\p{Ll}+$/u.test(w) || /^\p{Lu}\p{Ll}{2,}\p{Lu}\p{Ll}{2,}$/u.test(w)) return w;
+  const low = w.toLocaleLowerCase();
+  const ap = low.match(/^([od])(['’])(\p{L})(.*)$/u);
+  if (ap) return ap[1].toUpperCase() + ap[2] + ap[3].toUpperCase() + ap[4];
+  return low.charAt(0).toLocaleUpperCase() + low.slice(1);
+}
+// "van der Rohe" is kept as written: a small word in lower case at the start, beside a capitalised one, was meant.
+function nameCase(s) {
+  const words = String(s).split(/(\s+)/);
+  const meant = words.some((w) => /^\p{Lu}\p{Ll}/u.test(w));
+  return words.map((w, i) => {
+    if (!w.trim()) return w;
+    if (i === 0 && meant && NAME_LINKS.has(w)) return w;
+    return w.split("-").map((p, j) => caseWord(p, i === 0 || j > 0)).join("-");
+  }).join("");
+}
+
+// The boxes whose words the reader was least sure of (doubts: the words, as wordsRead in picturePrep.js gives them),
+// so the form can name them: "the last name and the street were hardest to read". A box holding what cannot be right
+// is named too, however sure the reader was: a US ZIP that is not five digits, a state that is no state, a phone too
+// short to call.
+const tokensOf = (s) => fold(String(s)).split(/[^\p{L}\p{N}@.]+/u).map((x) => x.replace(/^\.+|\.+$/g, "")).filter((x) => x.length >= 2);
+export function doubtfulKeys(fields, doubts) {
+  const bag = new Set();
+  for (const d of doubts || []) {
+    const w = String(d);
+    for (const t of tokensOf(mendRead(w))) bag.add(t);
+    const n = asDigits(w.replace(/[^\p{L}\d|!-]/gu, ""));
+    if (n && /\d/.test(n)) bag.add(n);
+  }
+  const f = fields || {};
+  const us = f.country ? isUsCountry(f.country) : /^\d/.test(String(f.zip || ""));
+  const wrong = {
+    zip: us && !/^\d{5}(-\d{4})?$/.test(String(f.zip).trim()),
+    state: us && /^[A-Za-z]{2}\.?$/.test(String(f.state).trim()) && !stateCode(String(f.state)),
+    phone: digits(String(f.phone)) < 7,
+  };
+  return KEYS.filter((k) => f[k] && (wrong[k] || tokensOf(f[k]).some((t) => bag.has(t))));
+}

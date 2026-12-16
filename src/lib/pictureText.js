@@ -1,14 +1,15 @@
 // The one door to "From a picture" (Admin -> Orders and Clients; Andy, 2026-12-16): the reader (src/lib/readPicture.js
 // and tesseract.js) is fetched only the first time a picture is read, so the shop never carries it.
-//   readPictureText(file, onStep?) -> the text in the picture
+//   readPictureText(file, onStep?, { detail }?) -> the text in the picture; with detail, { text, doubts }: the words the
+//                                   reader was least sure of too (src/lib/readPicture.js)
 //   pictureIn(dataTransfer)         -> the first picture in a paste or a drop, or null
 //   textIn(dataTransfer)            -> the text in a paste or a drop, or ""
 let loading = null;
-export async function readPictureText(file, onStep) {
+export async function readPictureText(file, onStep, opts) {
   loading ||= import("./readPicture.js");
   try {
     const { readPicture } = await loading;
-    return await readPicture(file, onStep);
+    return await readPicture(file, onStep, opts);
   } catch (e) {
     // A reader that could not be fetched (offline, a new version of the site) is fetched again next time.
     loading = null;

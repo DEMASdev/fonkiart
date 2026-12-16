@@ -10,7 +10,8 @@ import "./pictureIntake.css";
 // (src/lib/readPicture.js, loaded only now), and the normal New Order or New Client form opens filled in, each box it
 // filled marked in pink, the picture beside the paste box to check against. Nothing is saved until the form's own Save.
 // Pasted TEXT (Cmd/Ctrl+V of a message) goes straight to the same reading as the paste box.
-//   onRead({ text, picture }): picture is { url, name } (an in-memory link to the picture), or null for pasted text.
+//   onRead({ text, picture, doubts }): picture is { url, name } (an in-memory link to the picture), or null for pasted
+//   text; doubts, the words the reader was least sure of (the form names the boxes they landed in).
 //   what: "order" or "client", for the window's title.
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 export const CameraMark = ({ size = 22 }) => (
@@ -50,15 +51,17 @@ export default function PictureIntake({ onRead, what = "order", startOpen = fals
     const mine = ++ticket.current;
     setErr(""); setReading({ url }); setProgress(0); setFirst(false);
     try {
-      const text = await readPictureText(file, (m) => {
+      const got = await readPictureText(file, (m) => {
         if (mine !== ticket.current) return;
         if (/loading|initiali/i.test(m?.status || "")) setFirst(true);
         if (m?.status === "recognizing text") { setFirst(false); setProgress(Math.round((m.progress || 0) * 100)); }
-      });
+      }, { detail: true });
+      const text = typeof got === "string" ? got : String(got?.text || "");
+      const doubts = typeof got === "string" ? [] : got?.doubts || [];
       if (mine !== ticket.current) { URL.revokeObjectURL?.(url); return; }
       handed.current = true;
       setOpen(false); setReading(null); setProgress(0); setFirst(false);
-      onRead({ text, picture: { url, name: file.name || "" } });
+      onRead({ text, picture: { url, name: file.name || "" }, doubts });
     } catch (e) {
       URL.revokeObjectURL?.(url);
       if (mine !== ticket.current) return;
