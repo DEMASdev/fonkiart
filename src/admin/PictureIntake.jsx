@@ -22,8 +22,11 @@ export const CameraMark = ({ size = 22 }) => (
 // A phone or a tablet: the finger is the pointer, so "Take a photo" is offered.
 const onPhone = () => { try { return !!window.matchMedia?.("(pointer: coarse)").matches; } catch { return false; } };
 
-export default function PictureIntake({ onRead, what = "order" }) {
-  const [open, setOpen] = useState(false);
+// startOpen + noButton (Andy, 2026-12-16 "the drop down in add new client, in new order, should have the add by picture"):
+// the client list in New Order opens this window straight away, with no camera button of its own; onDismiss tells it
+// the window was closed without a picture.
+export default function PictureIntake({ onRead, what = "order", startOpen = false, noButton = false, onDismiss }) {
+  const [open, setOpen] = useState(startOpen);
   const [reading, setReading] = useState(null);   // { url } while a picture is read
   const [first, setFirst] = useState(false);      // the reader is still loading (the first picture on this device)
   const [progress, setProgress] = useState(0);
@@ -39,6 +42,7 @@ export default function PictureIntake({ onRead, what = "order" }) {
     ticket.current += 1;
     if (reading?.url) URL.revokeObjectURL?.(reading.url);
     setOpen(false); setReading(null); setErr(""); setOver(false); setProgress(0); setFirst(false);
+    onDismiss?.();
   };
   const read = async (file) => {
     if (!file || busy) return;
@@ -105,10 +109,12 @@ export default function PictureIntake({ onRead, what = "order" }) {
   const downOnBg = useRef(false);
   return (
     <>
-      <button type="button" className="tap pic-btn" aria-label="From a picture" data-tip="Add from a screenshot or photo"
-        onClick={() => { setOpen(true); setErr(""); }}>
-        <CameraMark />
-      </button>
+      {!noButton && (
+        <button type="button" className="tap pic-btn" aria-label="From a picture" data-tip="Add from a screenshot or photo"
+          onClick={() => { setOpen(true); setErr(""); }}>
+          <CameraMark />
+        </button>
+      )}
       {open && (
         <div className="pic-bg lock-scroll" onKeyDown={onKeyDown}
           onPointerDown={(e) => { downOnBg.current = e.target === e.currentTarget; }}

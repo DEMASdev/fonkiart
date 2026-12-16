@@ -172,7 +172,9 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   // boxes back as they were before the paste. Nothing is saved until Save Order.
   const [guessed, setGuessed] = useState([]);
   const [pastedFrom, setPastedFrom] = useState(null);
-  const [picGiven, setPicGiven] = useState(null); // what "From a picture" read: { text, picture } (below)
+  const [picGiven, setPicGiven] = useState(null);
+  // "+ New client from a picture" in the client list opens the picture window from there (Andy, 2026-12-16).
+  const [picAsk, setPicAsk] = useState(false); // what "From a picture" read: { text, picture } (below)
   const PASTED_TO = { first:"first", last:"last", email:"email", phone:"phone", street:"address", city:"city", state:"state", zip:"zip", country:"country" };
   const fillManual = (fields, keys) => {
     setPastedFrom(was => was || manual);
@@ -1174,6 +1176,7 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                 <label>Select Client</label>
                 <select value={clientMode==="manual" ? "__manual__" : form.client_email}
                   onChange={e => {
+                    if (e.target.value==="__pic__") { setPicAsk(true); return; }
                     clearPasted();
                     if (e.target.value==="__manual__") { setClientMode("manual"); f("client_email",""); setSelectedClient(null); setClientUpdate({}); }
                     else {
@@ -1184,7 +1187,12 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                   <option value="">— Select a client —</option>
                   {clients.map(c => <option key={c.id} value={c.email}>{c.name} — {c.email}</option>)}
                   <option value="__manual__">+ New client</option>
+                  <option value="__pic__">+ New client from a picture</option>
                 </select>
+                {picAsk && (
+                  <PictureIntake what="order" startOpen noButton onDismiss={() => setPicAsk(false)}
+                    onRead={(r) => { setPicAsk(false); fromPicture(r); }} />
+                )}
               </div>
               {selectedClient && missingFields.length > 0 && (
                 <div className="o-form-missing">
