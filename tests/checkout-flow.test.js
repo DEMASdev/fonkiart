@@ -453,7 +453,7 @@ const CheckoutModal = await load("components/CheckoutModal.jsx", {
   "./PayRows": { default: PayRows }, "../lib/payWays": payWays,
   "./WayBack": { default: WayBack }, "../lib/payTries": payTries, "../lib/backInside": backInside,
   "../lib/spokenFor": await import("../src/lib/spokenFor.js"), "./Handle": { default: Handle }, "./CopyButton": { default: CopyButton },
-  "./AddressBox": addressBoxLib,
+  "./AddressBox": addressBoxLib, "../lib/addressMatch": await import("../src/lib/addressMatch.js"),
 });
 const CartPage = await load("pages/CartPage.jsx", {
   react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
@@ -3130,6 +3130,35 @@ test("BUYER ZIP, the keyboard, the invoice page: the number pad only for a US ad
   for (const [state, country, keys] of [["", "United Kingdom", "text"], ["San José", "Costa Rica", "text"], ["FL", "USA", "numeric"], ["FL", "", "numeric"]]) {
     const { root } = await invoiceShipForm({ country, state });
     assert.equal(zipKeyboard(root), keys, `${state || "no state"}, ${country || "no country"}`);
+  }
+});
+
+// The State box's grey example at the checkout (2026-12-17: a collector in London saw "FL" there, a Florida example in
+// a London address). A US example only for a US address, by the shop's one US test (stateExample beside zipKeys,
+// src/lib/addressMatch.js); anywhere else, and before anything says where (the checkout asks the country after the
+// state), no example at all. Fails on 5bc1a3b (every collector saw "FL"). Invented collectors only.
+const stateHint = (root) => field(root, "address-level1").props.placeholder;
+test("BUYER STATE, the example: a collector in London is never shown a US state; a US address keeps its example", async () => {
+  let root = await checkoutDetails();
+  assert.equal(stateHint(root), "", "nothing written yet says where: no example");
+  typeIn(field(root, "street-address"), "14 Cheyne Walk");
+  typeIn(field(root, "address-level2"), "London"); await settle();
+  assert.equal(stateHint(root), "", "a London street and city: still no US state");
+  typeIn(field(root, "postal-code"), "SW3 5HL");
+  typeIn(field(root, "country-name"), "United Kingdom"); await settle();
+  assert.equal(stateHint(root), "", "the UK: no example");
+  assert.equal(field(root, "address-level1").props.value, "", "the State box stays empty, as she left it");
+  await choose(root, "Zelle");
+  click(button(root, "✓ I've Sent the Payment")); await settle();
+  assert.match(screen(root), /Thank you!/, "control: the order goes through with no state");
+  assert.deepEqual([server.orders()[0].customer.city, server.orders()[0].customer.state, server.orders()[0].customer.country], ["London", "", "United Kingdom"]);
+
+  for (const [country, hint] of [["Costa Rica", ""], ["Canada", ""], ["USA", "FL"], ["United States", "FL"]]) {
+    root = await checkoutDetails();
+    typeIn(field(root, "country-name"), country); await settle();
+    assert.equal(stateHint(root), hint, country);
+    // control: the other examples are as they were.
+    assert.deepEqual(["address-level2", "postal-code", "country-name"].map((k) => field(root, k).props.placeholder), ["Miami", "33101", "USA"]);
   }
 });
 

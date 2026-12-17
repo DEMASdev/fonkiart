@@ -203,7 +203,7 @@ export default function ClientsTab() {
           <div className={gf("email")}><label>Email</label><input type="email" autoCapitalize="none" value={form.email||""} onChange={e=>f("email",e.target.value)} placeholder="jane@email.com" /></div>
           <div className={gf("phone")}><label>Phone</label><input type="tel" value={form.phone||""} onChange={e=>f("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>
           <div className={gf("address")}><label>Street Address</label><AddressBox label="Street Address" parts={{street:form.address||"", city:form.city||"", state:form.state||"", zip:form.zip||"", country:form.country||""}} onStreet={v=>f("address",v)} onPick={pickAddress} placeholder="123 Main St" /></div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          <div className="addr-line">
             <div className={gf("city")}><label>City</label><input value={form.city||""} onChange={e=>f("city",e.target.value)} placeholder="Miami" /></div>
             <div className={gf("state")}><label>State</label><StatePicker value={form.state||""} country={form.country} onChange={v=>f("state",v)} placeholder="FL" /></div>
           </div>

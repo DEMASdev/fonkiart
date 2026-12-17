@@ -18,6 +18,7 @@ import Shine from "./Shine";
 import Handle from "./Handle";
 import CopyButton from "./CopyButton";
 import AddressBox, { ZipNote, zipKeys, zipNote, ZIP_HELD } from "./AddressBox";
+import { stateExample } from "../lib/addressMatch";
 import { payRows, stripeRows, isStripe, serverWays, shopName, cartWays } from "../lib/payWays";
 import { useDialog, focusHeading } from "../lib/a11y";
 import { sellPrice } from "../lib/salePrice";
@@ -730,7 +731,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
               <div className="fld"><label htmlFor="co-address">Street</label><AddressBox id="co-address" label="Street" autoComplete="street-address" parts={{street:customer.address, city:customer.city, state:customer.state, zip:customer.zip, country:customer.country}} onStreet={v=>cv("address",v)} onPick={pickAddress} placeholder="123 Main St" /></div>
               <div className="checkout-two">
                 <div className="fld"><label htmlFor="co-city">City</label><input id="co-city" autoComplete="address-level2" value={customer.city} onChange={e=>cv("city",e.target.value)} placeholder="Miami" /></div>
-                <div className="fld"><label htmlFor="co-state">State</label><input id="co-state" autoComplete="address-level1" value={customer.state} onChange={e=>cv("state",e.target.value)} placeholder="FL" /></div>
+                <div className="fld"><label htmlFor="co-state">State</label><input id="co-state" autoComplete="address-level1" value={customer.state} onChange={e=>cv("state",e.target.value)} placeholder={stateExample(customer)} /></div>
               </div>
               {/* The ZIP's note sits right under its box on a phone, and under the ZIP and Country on a computer (src/index.css). */}
               <div className="checkout-two checkout-zip-row">

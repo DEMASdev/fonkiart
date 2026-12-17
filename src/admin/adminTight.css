@@ -109,7 +109,8 @@
 .orders-tab .o-form .o-form-catalog { margin-bottom:6px; }
 .orders-tab .o-form .o-form-notes { min-height:64px;height:64px; }
 .orders-tab .o-pair { display:grid;grid-template-columns:1fr 1fr;gap:0 10px; }
-.orders-tab .o-addr-row { display:grid;grid-template-columns:minmax(0, 1.5fr) minmax(0, 1.25fr) minmax(0, .9fr) minmax(0, .9fr);gap:0 10px; }
+/* ZIP and Country, side by side; City and State have their own line above them (.addr-line, statePicker.css). */
+.orders-tab .o-addr-row { display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:0 10px; }
 .orders-tab .o-addr-row > .fld { margin-bottom:8px; }
 .orders-tab .o-form-missing { margin:0 0 var(--a-2, 8px);padding:12px 14px 2px;background:#fff;border:1px solid #f3c49b;border-radius:12px; }
 .orders-tab .o-form-missing-say { margin:0 0 8px;font-size:16px;line-height:1.45;color:#9a4a0c; }
@@ -152,7 +153,6 @@
   .orders-tab .o-form .o-form-title { font-size:26px; }
   .orders-tab .o-form-grid { grid-template-columns:1fr;gap:0; }
   .orders-tab .o-form-grid > .o-form-col + .o-form-col { margin-top:var(--a-2, 8px); }
-  .orders-tab .o-addr-row { grid-template-columns:1fr 1fr; }
   .orders-tab .o-form-bar { margin:6px -14px 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom)); }
   .orders-tab .o-form-bar .btn-p { flex:1 1 auto; }
   .paste-fill-row .o-btn { min-height:44px; }

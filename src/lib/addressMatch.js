@@ -295,3 +295,6 @@ export function zipNote(parts) {
 // Numbers only for a US address. Anywhere else, and while nothing yet says where, the full keyboard: a postcode may have
 // letters, and in the shop's checkout the country comes after the ZIP.
 export const zipKeys = (parts) => (usAddress(parts) === true ? "numeric" : "text");
+// The State box's grey example at the checkout (2026-12-17: a collector in London was shown "FL"). A US state only for a
+// US address; anywhere else, and while nothing yet says where (the checkout asks the country after the state), none.
+export const stateExample = (parts) => (usAddress(parts) === true ? "FL" : "");

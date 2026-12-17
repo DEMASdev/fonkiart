@@ -11,3 +11,12 @@
 .state-pick-code { font-size:16px;font-weight:600;letter-spacing:.06em;color:#7a5b14; }
 @media (pointer:coarse) { .state-pick-opt { min-height:44px;align-items:center; } .state-pick-all { width:44px; } }
 .ship-dlg-field .state-pick { margin-top:auto; }
+/* The line the State box shares with City: New Order, Send Invoice, a client missing details, Clients and the address
+   pop-up. The box shows the whole name, and the longest, "Northern Mariana Islands", is 11.53em of text (DM Sans,
+   measured in Chrome); with the box's padding, the arrow's room and the border it needs 11.53em + 56px, 252px at 17px.
+   Half a phone's line (155px) or a quarter of New Order's on a computer (180px) cut "North Carolina" (2026-12-17). Now
+   City and State each start at that width: side by side, in halves, where the line holds both; each on a line of its
+   own where it does not. The type stays its size and nothing scrolls sideways. */
+.addr-line { display:flex;flex-wrap:wrap;gap:0 10px; }
+.addr-line > * { flex:1 1 calc(11.8em + 56px);min-width:0; }
+.ship-dlg-form > .addr-line { grid-column:1 / -1;gap:inherit; }

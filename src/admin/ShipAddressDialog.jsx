@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SHIP_FIELDS, shipFields, withUsCountry } from "../lib/shipAddress";
 import { neededFields, orderRef } from "../lib/orderRow";
 import ArtThumb from "./ArtThumb";
@@ -104,30 +104,34 @@ export default function ShipAddressDialog({ order, art, prefill, clientName, bus
               // and its buttons sit in a plain group, not inside a label.
               const Field = column === "ship_address" ? "div" : "label";
               return (
-                <Fragment key={column}>
-                  <Field className={`ship-dlg-field${WIDE.has(column) ? " wide" : ""}${empty ? " is-needed" : ""}`} role={column === "ship_address" ? "group" : undefined}>
-                    <span className="ship-dlg-label">
-                      <span className="ship-label-text">{label}</span>
-                      {empty && <span className="ship-dlg-needed">Needed</span>}
-                    </span>
-                    {column === "ship_state"
-                      ? <StatePicker value={form.ship_state} country={form.ship_country} placeholder="" label={label}
-                          aria-required={required || undefined}
-                          onChange={v => { setForm(f => ({ ...f, ship_state: v })); setErr(""); }}
-                          onBlur={() => setForm(withUsCountry)} />
-                      : column === "ship_address"
-                      ? <AddressBox label={label} aria-required={required || undefined}
-                          parts={{ street: form.ship_address, city: form.ship_city, state: form.ship_state, zip: form.ship_zip, country: form.ship_country }}
-                          onStreet={v => { setForm(f => ({ ...f, ship_address: v })); setErr(""); }}
-                          onPick={p => { setForm(f => ({ ...f, ship_address: p.street, ship_city: p.city, ship_state: p.state, ship_zip: p.zip, ship_country: p.country })); setErr(""); }} />
-                      : <input type={column === "ship_phone" ? "tel" : "text"} value={form[column]} autoComplete="off" spellCheck={false}
-                          aria-required={required || undefined}
-                          {...(column === "ship_zip" && { inputMode: zipKeys(zipParts), onFocus: () => setZipTyping(true), onBlur: () => setZipTyping(false) })}
-                          onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [column]: v })); setErr(""); }} />}
-                  </Field>
-                  {column === "ship_country" && <ZipNote parts={zipParts} typing={zipTyping} />}
-                </Fragment>
+                <Field key={column} className={`ship-dlg-field${WIDE.has(column) ? " wide" : ""}${empty ? " is-needed" : ""}`} role={column === "ship_address" ? "group" : undefined}>
+                  <span className="ship-dlg-label">
+                    <span className="ship-label-text">{label}</span>
+                    {empty && <span className="ship-dlg-needed">Needed</span>}
+                  </span>
+                  {column === "ship_state"
+                    ? <StatePicker value={form.ship_state} country={form.ship_country} placeholder="" label={label}
+                        aria-required={required || undefined}
+                        onChange={v => { setForm(f => ({ ...f, ship_state: v })); setErr(""); }}
+                        onBlur={() => setForm(withUsCountry)} />
+                    : column === "ship_address"
+                    ? <AddressBox label={label} aria-required={required || undefined}
+                        parts={{ street: form.ship_address, city: form.ship_city, state: form.ship_state, zip: form.ship_zip, country: form.ship_country }}
+                        onStreet={v => { setForm(f => ({ ...f, ship_address: v })); setErr(""); }}
+                        onPick={p => { setForm(f => ({ ...f, ship_address: p.street, ship_city: p.city, ship_state: p.state, ship_zip: p.zip, ship_country: p.country })); setErr(""); }} />
+                    : <input type={column === "ship_phone" ? "tel" : "text"} value={form[column]} autoComplete="off" spellCheck={false}
+                        aria-required={required || undefined}
+                        {...(column === "ship_zip" && { inputMode: zipKeys(zipParts), onFocus: () => setZipTyping(true), onBlur: () => setZipTyping(false) })}
+                        onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [column]: v })); setErr(""); }} />}
+                </Field>
               );
+            }).flatMap((field, i, all) => {
+              // City and State share one line (.addr-line, statePicker.css): side by side where it holds the State box's
+              // longest name, each on a line of its own where it does not. The ZIP's note sits just under ZIP and Country.
+              const column = SHIP_FIELDS[i][0];
+              if (column === "ship_state") return [];
+              if (column === "ship_city") return [<div key="city-state" className="addr-line">{field}{all[SHIP_FIELDS.findIndex(([c]) => c === "ship_state")]}</div>];
+              return column === "ship_country" ? [field, <ZipNote key="zip-note" parts={zipParts} typing={zipTyping} />] : [field];
             })}
           </div>
           {err && <p className="ship-dlg-err" role="alert">⚠ {err}</p>}

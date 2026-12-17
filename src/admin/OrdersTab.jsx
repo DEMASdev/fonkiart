@@ -1177,9 +1177,11 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                     <>
                       <p className="o-form-sec o-form-sec-next">Shipping Address</p>
                       <div className={ig("newAddress")}><label>Street Address</label><AddressBox label="Street Address" parts={{street:inv.newAddress, city:inv.newCity, state:inv.newState, zip:inv.newZip, country:inv.newCountry}} onStreet={v=>iv("newAddress",v)} onPick={pickInvoice} placeholder="e.g. 123 Main St" /></div>
-                      <div className="o-addr-row">
+                      <div className="addr-line">
                         <div className={`${ig("newCity")} o-addr-city`}><label>City</label><input value={inv.newCity} onChange={e=>iv("newCity",e.target.value)} placeholder="e.g. Miami" /></div>
                         <div className={`${ig("newState")} o-addr-state`}><label>State</label><StatePicker value={inv.newState} country={inv.newCountry} onChange={v=>iv("newState",v)} /></div>
+                      </div>
+                      <div className="o-addr-row">
                         <div className={`${ig("newZip")} o-addr-zip`}><label>ZIP Code</label><input value={inv.newZip} onChange={e=>iv("newZip",e.target.value)} {...zipAt("invoice", invZipParts)} placeholder="e.g. 33101" /></div>
                         <div className={`${ig("newCountry")} o-addr-country`}><label>Country</label><input value={inv.newCountry} onChange={e=>iv("newCountry",e.target.value)} placeholder="e.g. USA" /></div>
                       </div>
@@ -1311,10 +1313,14 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                   <p className="o-form-missing-say">⚠ Some info is missing for this client. Fill in what you know:</p>
                   {missingFields.includes("phone") && <div className="fld"><label>Phone</label><input type="tel" value={clientUpdate.phone||""} onChange={e=>cu("phone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>}
                   {missingFields.includes("address") && <div className="fld"><label>Street Address</label><AddressBox label="Street Address" only={["street",...["city","state","zip","country"].filter(k => missingFields.includes(k))]} parts={{street:clientUpdate.address||"", ...Object.fromEntries(["city","state","zip","country"].map(k => [k, missingFields.includes(k) ? clientUpdate[k]||"" : selectedClient[k]||""]))}} onStreet={v=>cu("address",v)} onPick={pickUpdate} placeholder="e.g. 123 Main St" /></div>}
-                  {["city","state","zip","country"].some(k => missingFields.includes(k)) && (
-                    <div className="o-addr-row">
+                  {["city","state"].some(k => missingFields.includes(k)) && (
+                    <div className="addr-line">
                       {missingFields.includes("city") && <div className="fld o-addr-city"><label>City</label><input value={clientUpdate.city||""} onChange={e=>cu("city",e.target.value)} placeholder="e.g. Miami" /></div>}
                       {missingFields.includes("state") && <div className="fld o-addr-state"><label>State</label><StatePicker value={clientUpdate.state||""} country={clientUpdate.country ?? selectedClient.country} onChange={v=>cu("state",v)} /></div>}
+                    </div>
+                  )}
+                  {["zip","country"].some(k => missingFields.includes(k)) && (
+                    <div className="o-addr-row">
                       {missingFields.includes("zip") && <div className="fld o-addr-zip"><label>ZIP Code</label><input value={clientUpdate.zip||""} onChange={e=>cu("zip",e.target.value)} {...zipAt("update", updateZipParts)} placeholder="e.g. 33101" /></div>}
                       {missingFields.includes("country") && <div className="fld o-addr-country"><label>Country</label><input value={clientUpdate.country||""} onChange={e=>cu("country",e.target.value)} placeholder="e.g. USA" /></div>}
                     </div>
@@ -1335,9 +1341,11 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
                   </div>
                   <p className="o-form-sec o-form-sec-next">Shipping Address</p>
                   <div className={gf("address")}><label>Street Address</label><AddressBox label="Street Address" parts={{street:manual.address, city:manual.city, state:manual.state, zip:manual.zip, country:manual.country}} onStreet={v=>m("address",v)} onPick={pickManual} placeholder="e.g. 123 Main St" /></div>
-                  <div className="o-addr-row">
+                  <div className="addr-line">
                     <div className={`${gf("city")} o-addr-city`}><label>City</label><input value={manual.city} onChange={e=>m("city",e.target.value)} placeholder="e.g. Miami" /></div>
                     <div className={`${gf("state")} o-addr-state`}><label>State</label><StatePicker value={manual.state} country={manual.country} onChange={v=>m("state",v)} /></div>
+                  </div>
+                  <div className="o-addr-row">
                     <div className={`${gf("zip")} o-addr-zip`}><label>ZIP Code</label><input value={manual.zip} onChange={e=>m("zip",e.target.value)} {...zipAt("new", manual)} placeholder="e.g. 33101" /></div>
                     <div className={`${gf("country")} o-addr-country`}><label>Country</label><input value={manual.country} onChange={e=>m("country",e.target.value)} placeholder="e.g. USA" /></div>
                   </div>
