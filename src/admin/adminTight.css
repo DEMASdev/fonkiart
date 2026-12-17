@@ -135,6 +135,8 @@
 .paste-fill-name { display:block;margin-bottom:4px;font-size:16px;font-weight:500;color:var(--ink, #1c1a18); }
 .paste-fill-box { display:block;width:100%;min-height:52px;height:52px;padding:8px 12px;font-family:inherit;font-size:16px;line-height:1.4;color:var(--ink, #1c1a18);background:#fff;border:1px solid var(--border, #e5dde6);border-radius:10px;resize:vertical; }
 .paste-fill-box:focus { outline:none;border-color:#df88b7;height:96px; }
+/* With words in it the box keeps its height when it loses focus: shrinking then moved Fill in from under her finger mid-tap. */
+.paste-fill-box:not(:placeholder-shown) { height:96px; }
 .paste-fill-row { display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px; }
 .paste-fill-row .o-btn { padding:4px 16px;min-height:36px; }
 .paste-fill-said { margin:8px 0 0;font-size:16px;line-height:1.4;color:var(--muted); }

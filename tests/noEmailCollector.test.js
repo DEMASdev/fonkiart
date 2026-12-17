@@ -79,8 +79,8 @@ test("Clients: a collector saved with no email keeps email null, reads '—' on 
   const { db, screen, box, actions } = await clientsTab([]);
   await screen.press("+ Add Client"); await settle();
   assert.match(screen.text(), /Email(?! \*)/, "the email box has no star");
-  screen.type(box("Jane Smith"), "Rowan Ellis");
-  screen.type(box("123 Main St"), "12 Coral Way");
+  screen.type(box("e.g. Jane Smith"), "Rowan Ellis");
+  screen.type(box("e.g. 123 Main St"), "12 Coral Way");
   await settle();
   assert.match(screen.text(), new RegExp(NO_ROOM.replace(/[.:]/g, "\\$&")), "the Collectors Room says why it waits");
   assert.equal(screen.find((n) => n.props?.["data-password"]).length, 0, "no password box with no email");
@@ -98,12 +98,12 @@ test("Clients: a collector saved with no email keeps email null, reads '—' on 
 test("Clients: a typed email that isn't one says so and saves nothing; control: a real one saves, lower-cased", async () => {
   const { db, screen, box } = await clientsTab([]);
   await screen.press("+ Add Client"); await settle();
-  screen.type(box("Jane Smith"), "Rowan Ellis");
-  screen.type(box("jane@email.com"), "rowan@"); await settle();
+  screen.type(box("e.g. Jane Smith"), "Rowan Ellis");
+  screen.type(box("e.g. jane@email.com"), "rowan@"); await settle();
   await screen.press("Save Client"); await settle();
   assert.equal(db.rows.Clients.length, 0);
   assert.match(screen.text(), /That email doesn't look right/);
-  screen.type(box("jane@email.com"), "Rowan@Example.com"); await settle();
+  screen.type(box("e.g. jane@email.com"), "Rowan@Example.com"); await settle();
   await screen.press("Save Client"); await settle();
   assert.deepEqual(db.rows.Clients.map((c) => c.email), ["rowan@example.com"]);
 });
@@ -111,7 +111,7 @@ test("Clients: a typed email that isn't one says so and saves nothing; control: 
 test("Clients: a database that still asks for an email says so in one calm line", async () => {
   const { db, screen, box } = await clientsTab([], { refuse: true });
   await screen.press("+ Add Client"); await settle();
-  screen.type(box("Jane Smith"), "Rowan Ellis"); await settle();
+  screen.type(box("e.g. Jane Smith"), "Rowan Ellis"); await settle();
   await screen.press("Save Client"); await settle();
   assert.equal(db.refused[0].email, null);
   assert.match(screen.text(), /the shop's database still asks every collector for an email/);

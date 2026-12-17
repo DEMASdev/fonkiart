@@ -3162,6 +3162,16 @@ test("BUYER STATE, the example: a collector in London is never shown a US state;
   }
 });
 
+// The Phone box's grey example (2026-12-17): "+1 305 000 0000" stayed in front of a collector in London. It leaves once
+// her address says she is abroad. Fails on 6514d28.
+test("BUYER PHONE, the example: a US number until her address says she is abroad", async () => {
+  for (const [country, hint] of [["", "+1 305 000 0000"], ["USA", "+1 305 000 0000"], ["United Kingdom", ""], ["Costa Rica", ""]]) {
+    const root = await checkoutDetails();
+    if (country) { typeIn(field(root, "country-name"), country); await settle(); }
+    assert.equal(field(root, "tel").props.placeholder, hint, country || "nothing written yet");
+  }
+});
+
 // "ZIP / Postal code" (2026-12-17): the checkout's box said "ZIP", a US word, to a collector in London too. It now names
 // both, calmly; the US note keeps its own words exactly. The invoice page already read "ZIP / postal code", in the
 // sentence case of its neighbours ("State / province"), and Admin's own boxes stay "ZIP Code". Fails on f78e9b9.

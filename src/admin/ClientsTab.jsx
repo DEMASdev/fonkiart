@@ -199,17 +199,17 @@ export default function ClientsTab() {
         <div className="crm-add-form">
           <h3>{editClient ? "Edit Client" : "New Client"}</h3>
           {!editClient && <PasteToFill onFill={fillPasted} onClear={clearPasted} given={picGiven} />}
-          <div className={gf("name")}><label>Name *</label><input value={form.name} onChange={e=>f("name",e.target.value)} placeholder="Jane Smith" /></div>
-          <div className={gf("email")}><label>Email</label><input type="email" autoCapitalize="none" value={form.email||""} onChange={e=>f("email",e.target.value)} placeholder="jane@email.com" /></div>
-          <div className={gf("phone")}><label>Phone</label><input type="tel" value={form.phone||""} onChange={e=>f("phone",e.target.value)} placeholder="+1 305 000 0000" /></div>
-          <div className={gf("address")}><label>Street Address</label><AddressBox label="Street Address" parts={{street:form.address||"", city:form.city||"", state:form.state||"", zip:form.zip||"", country:form.country||""}} onStreet={v=>f("address",v)} onPick={pickAddress} placeholder="123 Main St" /></div>
+          <div className={gf("name")}><label>Name *</label><input value={form.name} onChange={e=>f("name",e.target.value)} placeholder="e.g. Jane Smith" /></div>
+          <div className={gf("email")}><label>Email</label><input type="email" autoCapitalize="none" value={form.email||""} onChange={e=>f("email",e.target.value)} placeholder="e.g. jane@email.com" /></div>
+          <div className={gf("phone")}><label>Phone</label><input type="tel" value={form.phone||""} onChange={e=>f("phone",e.target.value)} placeholder="e.g. +1 305 000 0000" /></div>
+          <div className={gf("address")}><label>Street Address</label><AddressBox label="Street Address" parts={{street:form.address||"", city:form.city||"", state:form.state||"", zip:form.zip||"", country:form.country||""}} onStreet={v=>f("address",v)} onPick={pickAddress} placeholder="e.g. 123 Main St" /></div>
           <div className="addr-line">
-            <div className={gf("city")}><label>City</label><input value={form.city||""} onChange={e=>f("city",e.target.value)} placeholder="Miami" /></div>
-            <div className={gf("state")}><label>State</label><StatePicker value={form.state||""} country={form.country} onChange={v=>f("state",v)} placeholder="FL" /></div>
+            <div className={gf("city")}><label>City</label><input value={form.city||""} onChange={e=>f("city",e.target.value)} placeholder="e.g. Miami" /></div>
+            <div className={gf("state")}><label>State</label><StatePicker value={form.state||""} country={form.country} onChange={v=>f("state",v)} placeholder="e.g. FL" /></div>
           </div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-            <div className={gf("zip")}><label>ZIP Code</label><input inputMode={zipKeys(form)} value={form.zip||""} onChange={e=>f("zip",e.target.value)} onFocus={()=>setZipTyping(true)} onBlur={()=>setZipTyping(false)} placeholder="33101" /></div>
-            <div className={gf("country")}><label>Country</label><input value={form.country||""} onChange={e=>f("country",e.target.value)} placeholder="USA" /></div>
+            <div className={gf("zip")}><label>ZIP Code</label><input inputMode={zipKeys(form)} value={form.zip||""} onChange={e=>f("zip",e.target.value)} onFocus={()=>setZipTyping(true)} onBlur={()=>setZipTyping(false)} placeholder="e.g. 33101" /></div>
+            <div className={gf("country")}><label>Country</label><input value={form.country||""} onChange={e=>f("country",e.target.value)} placeholder="e.g. USA" /></div>
           </div>
           <ZipNote parts={form} typing={zipTyping} />
           <div className="fld"><label>Notes</label><textarea value={form.notes||""} onChange={e=>f("notes",e.target.value)} placeholder="Any notes about this client…" /></div>

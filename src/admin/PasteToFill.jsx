@@ -141,7 +141,8 @@ export default function PasteToFill({ onFill, onClear, only, given }) {
       </div>
       <div className="paste-fill-row">
         <button type="button" className="tap o-btn o-btn-ink paste-fill-go" onClick={() => { setCalm(""); fill(text, !!pic); }} disabled={!text.trim() || reading}>Fill in</button>
-        <button type="button" className="tap o-btn paste-fill-picture" onClick={() => file.current?.click?.()} disabled={reading}>Picture</button>
+        {/* The press keeps the empty box open, so it does not shrink and move this button before the tap lands. */}
+        <button type="button" className="tap o-btn paste-fill-picture" onMouseDown={(e) => e.preventDefault()} onClick={() => file.current?.click?.()} disabled={reading}>Picture</button>
         {(said || text || pic) && <button type="button" className="tap o-btn" onClick={clear} disabled={reading}>Clear</button>}
         <input ref={file} className="pic-file" type="file" accept="image/*" tabIndex={-1} aria-hidden="true"
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; readPic(f); }} />

@@ -81,10 +81,10 @@ const noError = (screen) => {
 test("Clients, + Add Client: a name and an address, no email, no phone: saved", async () => {
   const { db, screen } = await clientsTab();
   await screen.press("+ Add Client"); await settle();
-  screen.type(box(screen, "Jane Smith"), "Rowan Ellis");
-  screen.type(box(screen, "123 Main St"), "12 Coral Way");
-  screen.type(box(screen, "Miami"), "IslaMorada");
-  screen.type(box(screen, "33101"), "33036");
+  screen.type(box(screen, "e.g. Jane Smith"), "Rowan Ellis");
+  screen.type(box(screen, "e.g. 123 Main St"), "12 Coral Way");
+  screen.type(box(screen, "e.g. Miami"), "IslaMorada");
+  screen.type(box(screen, "e.g. 33101"), "33036");
   await saveClient(screen);
   noError(screen);
   assert.deepEqual(db.rows.Clients.map(card), [SAVED]);
@@ -96,7 +96,7 @@ test("Clients, Edit: a card with no email and no phone updates, and stays withou
   const { db, screen } = await clientsTab([ROWAN]);
   await screen.press("Edit"); await settle();
   assert.match(screen.text(), /Edit Client/);
-  screen.type(box(screen, "Miami"), "IslaMorada");
+  screen.type(box(screen, "e.g. Miami"), "IslaMorada");
   await saveClient(screen, "Update Client");
   noError(screen);
   assert.deepEqual(db.rows.Clients.map(card), [SAVED]);
@@ -107,8 +107,8 @@ test("Clients, From a picture: name and address read, no email, no phone: Save C
   const { db, screen } = await clientsTab([], { readPicture: async () => TYPED });
   byLabel(screen, "From a picture")[0].props.onClick(); await settle();
   await choose(screen, fileBox(screen, screen.find((n) => n.props.role === "dialog")[0]));
-  assert.equal(box(screen, "Jane Smith").props.value, "Rowan Ellis");
-  assert.equal(box(screen, "jane@email.com").props.value, "");
+  assert.equal(box(screen, "e.g. Jane Smith").props.value, "Rowan Ellis");
+  assert.equal(box(screen, "e.g. jane@email.com").props.value, "");
   await saveClient(screen);
   noError(screen);
   assert.deepEqual(db.rows.Clients.map(card), [SAVED]);
@@ -118,7 +118,7 @@ test("Clients, Paste the collector's details: name and address only: Save Client
   const { db, screen } = await clientsTab();
   await screen.press("+ Add Client"); await settle();
   await paste(screen, TYPED);
-  assert.equal(box(screen, "Miami").props.value, "IslaMorada");
+  assert.equal(box(screen, "e.g. Miami").props.value, "IslaMorada");
   await saveClient(screen);
   noError(screen);
   assert.deepEqual(db.rows.Clients.map(card), [SAVED]);
@@ -128,7 +128,7 @@ test("Clients, From Telegram: a draft of name and address only: Save Client keep
   const tg = telegram();
   const { db, screen } = await clientsTab([], { telegram: tg.act });
   await openDraft(screen);
-  assert.equal(box(screen, "Jane Smith").props.value, "Rowan Ellis");
+  assert.equal(box(screen, "e.g. Jane Smith").props.value, "Rowan Ellis");
   await saveClient(screen);
   noError(screen);
   assert.deepEqual(db.rows.Clients.map(card), [SAVED]);

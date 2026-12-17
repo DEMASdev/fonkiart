@@ -298,3 +298,5 @@ export const zipKeys = (parts) => (usAddress(parts) === true ? "numeric" : "text
 // The State box's grey example at the checkout (2026-12-17: a collector in London was shown "FL"). A US state only for a
 // US address; anywhere else, and while nothing yet says where (the checkout asks the country after the state), none.
 export const stateExample = (parts) => (usAddress(parts) === true ? "FL" : "");
+// The grey example in a buyer's Phone box: a US number, until her address says she is abroad.
+export const phoneExample = (parts) => (usAddress(parts) === false ? "" : "+1 305 000 0000");

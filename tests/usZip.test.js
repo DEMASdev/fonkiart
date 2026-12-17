@@ -149,10 +149,10 @@ async function clientsTab(list = []) {
 test("Clients, + Add Client: a 4-digit US ZIP gets the note; Save Client waits; five numbers save", async () => {
   const { db, screen } = await clientsTab();
   await press(screen, "+ Add Client");
-  screen.type(box(screen, "Jane Smith"), "Rowan Ellis");
-  screen.type(box(screen, "123 Main St"), "12 Coral Way");
-  screen.type(box(screen, "Miami"), "IslaMorada");
-  const zip = () => box(screen, "33101");
+  screen.type(box(screen, "e.g. Jane Smith"), "Rowan Ellis");
+  screen.type(box(screen, "e.g. 123 Main St"), "12 Coral Way");
+  screen.type(box(screen, "e.g. Miami"), "IslaMorada");
+  const zip = () => box(screen, "e.g. 33101");
   zip().props.onFocus?.({});
   screen.type(zip(), "3303");
   assert.deepEqual(notes(screen), [], "not while typing it");
@@ -173,12 +173,12 @@ test("Clients, Edit: a saved card's ZIP changed to 4 digits waits; control: a Co
   {
     const { db, screen } = await clientsTab([ROWAN]);
     await press(screen, "Edit");
-    screen.type(box(screen, "33101"), "3303");
+    screen.type(box(screen, "e.g. 33101"), "3303");
     assert.deepEqual(notes(screen), [NOTE]);
     await press(screen, "Update Client");
     assert.deepEqual(screen.alerts(), ["Please check the ZIP above."]);
     assert.deepEqual(db.writes(), []);
-    screen.type(box(screen, "33101"), "33037");
+    screen.type(box(screen, "e.g. 33101"), "33037");
     await press(screen, "Update Client");
     assert.deepEqual(screen.alerts(), []);
     assert.equal(db.rows.Clients[0].zip, "33037");
@@ -186,7 +186,7 @@ test("Clients, Edit: a saved card's ZIP changed to 4 digits waits; control: a Co
   {
     const { db, screen } = await clientsTab([LUZ]);
     await press(screen, "Edit");
-    screen.type(box(screen, "33101"), "1010");
+    screen.type(box(screen, "e.g. 33101"), "1010");
     assert.deepEqual(notes(screen), [], "Costa Rica's postal code is its own");
     await press(screen, "Update Client");
     assert.deepEqual(screen.alerts(), []);
@@ -293,15 +293,15 @@ test("the keyboard, Admin's forms: New Order, a collector missing their ZIP, Sen
   {
     const { screen } = await clientsTab();
     await press(screen, "+ Add Client");
-    assert.equal(keyboard(box(screen, "33101")), "text", "+ Add Client, nothing yet says where");
-    screen.type(box(screen, "USA"), "USA");
-    assert.equal(keyboard(box(screen, "33101")), "numeric", "+ Add Client, the US");
+    assert.equal(keyboard(box(screen, "e.g. 33101")), "text", "+ Add Client, nothing yet says where");
+    screen.type(box(screen, "e.g. USA"), "USA");
+    assert.equal(keyboard(box(screen, "e.g. 33101")), "numeric", "+ Add Client, the US");
   }
   {
     const LUZ = { id: 8, name: "Luz Mora", email: "luz@example.com", phone: null, address: "Calle 5", city: "San José", state: "San José", zip: "10101", country: "Costa Rica" };
     const { screen } = await clientsTab([LUZ]);
     await press(screen, "Edit");
-    assert.equal(keyboard(box(screen, "33101")), "text", "Edit, a Costa Rica card");
+    assert.equal(keyboard(box(screen, "e.g. 33101")), "text", "Edit, a Costa Rica card");
   }
   {
     const { screen } = await addressStep({ ...ADDRESS, ship_zip: "33036" }, async () => null);

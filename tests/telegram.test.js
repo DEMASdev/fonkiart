@@ -533,11 +533,11 @@ test("Clients: a handwritten Telegram photo goes on to Claude: 'Reading the hand
   let_go(); await settle(); await settle();
   assert.equal(dialog(screen), undefined, "then the window closes onto the form");
   assert.deepEqual(kinds, ["ai-status", "ai-read"], "the photo went once");
-  assert.equal(box(screen, "Jane Smith").props.value, "Wren Calloway");
-  assert.equal(box(screen, "123 Main St").props.value, "77 Juniper Ln", "Claude's street, not the caption's");
-  assert.equal(box(screen, "Miami").props.value, "Asheville");
-  assert.equal(box(screen, "33101").props.value, "28801");
-  assert.equal(box(screen, "jane@email.com").props.value, "wren.calloway@example.com", "the email typed with the photo, where Claude found none");
+  assert.equal(box(screen, "e.g. Jane Smith").props.value, "Wren Calloway");
+  assert.equal(box(screen, "e.g. 123 Main St").props.value, "77 Juniper Ln", "Claude's street, not the caption's");
+  assert.equal(box(screen, "e.g. Miami").props.value, "Asheville");
+  assert.equal(box(screen, "e.g. 33101").props.value, "28801");
+  assert.equal(box(screen, "e.g. jane@email.com").props.value, "wren.calloway@example.com", "the email typed with the photo, where Claude found none");
   assert.match(screen.text(), /Read by Claude, Anthropic's AI: about 1\/28 of a cent\./);
   assert.match(screen.text(), /Hardest to read: street\. Check that first\./);
   assert.ok(pinkCount(screen) >= 5, `the boxes filled are marked until touched (${pinkCount(screen)})`);
@@ -559,7 +559,7 @@ test("Clients: a Telegram photo Claude couldn't help with keeps this device's re
     await t.screen.press("From Telegram (1)"); await settle();
     OPEN_ROW(t.screen, 0).props.onClick(); await settle(); await settle();
     assert.deepEqual(down.kinds, ["ai-status", "ai-read"]);
-    assert.equal(box(t.screen, "123 Main St").props.value, "77 Junipr Ln", "this device's reading stands");
+    assert.equal(box(t.screen, "e.g. 123 Main St").props.value, "77 Junipr Ln", "this device's reading stands");
     assert.match(t.screen.text(), /The handwriting reader couldn't help with this one just now, so the boxes hold what this device read\./);
     assert.match(t.screen.text(), /Hardest to read: street and ZIP\. Check those first\./, "this device's doubts, named as From a picture names them");
     assert.doesNotMatch(t.screen.text(), /Read by Claude/);
@@ -571,7 +571,7 @@ test("Clients: a Telegram photo Claude couldn't help with keeps this device's re
     assert.doesNotMatch(t.screen.text(dialog(t.screen)), /Claude/, "off: no word of Claude");
     OPEN_ROW(t.screen, 0).props.onClick(); await settle(); await settle();
     assert.ok(!off.kinds.includes("ai-read"), "off: the photo goes nowhere");
-    assert.equal(box(t.screen, "Jane Smith").props.value, "Wren Calloway");
+    assert.equal(box(t.screen, "e.g. Jane Smith").props.value, "Wren Calloway");
     assert.doesNotMatch(t.screen.text(), /Read by Claude|couldn't help/);
     t.screen.close();
   } finally { console.warn = quiet; }
@@ -613,8 +613,8 @@ test("Clients: 'From Telegram (2)' beside + Add Client opens New Client filled i
   await screen.press("From Telegram (2)"); await settle();
   assert.match(screen.text(dialog(screen)), /New Client form; nothing is saved until Save Client ?\./);
   OPEN_ROW(screen, 0).props.onClick(); await settle();
-  assert.equal(box(screen, "Jane Smith").props.value, "Jane Smith");
-  assert.equal(box(screen, "jane@email.com").props.value, "jane@example.com");
+  assert.equal(box(screen, "e.g. Jane Smith").props.value, "Jane Smith");
+  assert.equal(box(screen, "e.g. jane@email.com").props.value, "jane@example.com");
   assert.equal(db.writes().length, 0);
   await screen.press("Save Client"); await settle();
   assert.equal(db.rows.Clients[0].email, "jane@example.com");
