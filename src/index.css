@@ -1702,6 +1702,12 @@ p .copy-btn { min-width:24px;min-height:24px;padding:2px 4px;margin:0 2px; }
 .inv-ship-ok, .inv-ship-err { font-size:var(--inv-text);line-height:1.6;margin-top:10px; }
 .inv-ship-ok { color:var(--ok); }
 .inv-ship-err { color:#c0392b; }
+/* A US ZIP that is not five numbers (ZipNote, src/components/AddressBox.jsx): its calm line right under the ZIP box on a
+   phone; on a computer it runs under the ZIP and Country (dense: Country keeps its place beside the ZIP). Save address
+   waits with one calm line beside it, in the same plum. */
+.inv-ship-form { grid-auto-flow:row dense; }
+.inv-ship-form > .addr-zip-note { grid-column:1 / -1;margin:-4px 0 0; }
+.inv-ship-zip-held { margin:0;font-size:16px;line-height:1.4;color:#8e3f6f;font-weight:500; }
 @media (max-width:520px) { .inv-ship-form { grid-template-columns:1fr; } .inv-ship { padding:16px 14px; } }
 /* The shop's checkout (src/components/CheckoutModal.jsx), Andy's text sizes: nothing under 16px
    (these were 11-15px). Only inside the checkout: other modals share some of these classes.
@@ -1887,6 +1893,12 @@ html[data-motion="off"] .motion-switch-name, html[data-motion="off"] .motion-swi
 .checkout-back { display:inline-flex;align-items:center;min-height:44px;margin:-8px 0 4px;padding:0;background:none;border:0;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--quiet); }
 .checkout-back:hover { color:var(--ink); }
 .checkout-two { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px; }
+/* A US ZIP that is not five numbers (ZipNote, src/components/AddressBox.jsx): its calm line right under the ZIP box in one
+   column (a phone); in two, under the ZIP and Country (dense: Country keeps its place beside the ZIP). Continue waits with
+   one calm line under it, in the same plum. */
+.checkout-zip-row { grid-auto-flow:row dense; }
+.checkout-zip-row > .addr-zip-note { grid-column:1 / -1;margin:-10px 0 18px; }
+.checkout-zip-held { margin-top:8px;font-size:16px;line-height:1.4;color:#8e3f6f;font-weight:500;text-align:center; }
 /* The fields: a line to write on, not a box. */
 .checkout-gallery .fld { margin-bottom:18px; }
 .checkout-gallery .fld label { font-size:16px;letter-spacing:.1em;color:var(--quiet);margin-bottom:2px; }

@@ -14,7 +14,7 @@ import CopyButton from "../components/CopyButton";
 import Handle from "../components/Handle";
 import CardCheckout from "../components/CardCheckout";
 import PayRows from "../components/PayRows";
-import AddressBox from "../components/AddressBox";
+import AddressBox, { ZipNote, zipNote, ZIP_HELD } from "../components/AddressBox";
 import { invoiceNumber } from "../lib/invoiceNumber";
 import { stripeJsReady } from "../lib/stripeJs";
 import { CARD_FORM_DOWN } from "../lib/cartOrder";
@@ -79,6 +79,11 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
   const [shipMsg, setShipMsg] = useState(null);
   // Set the moment Save is tapped, so a double tap saves once.
   const shipBusy = useRef(false);
+  // A US ZIP that is not five numbers (zipNote, src/lib/addressMatch.js; the rule Admin's forms use): one calm line just
+  // under the ZIP box once the collector has left it (ZipNote, AddressBox.jsx), and Save address waits, with one calm line
+  // beside it, until the ZIP is right. Costa Rica's, the UK's and every other country's postal code is its own.
+  const [zipTyping, setZipTyping] = useState(false);
+  const [zipHeld, setZipHeld] = useState(false); // Save address was tapped with that ZIP
   // Phone: the order's strip at the top, opened to show the whole picture (a computer always shows it).
   const [artTap, setArtTap] = useState(null); // the art's strip on a phone, tapped open or shut
 
@@ -220,11 +225,15 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
   // Shipping address (Andy, 2026-11-17: "also make sure in the admin and for the user can add the
   // shipping address !"): the client adds or changes it here, before or after paying, until the
   // order has gone out. The server checks the link and every field (op "ship-address").
-  const openShip = () => { setShipDraft(shipForm(order)); setShipMsg(null); };
+  // The form's ZIP, with the country and state it is read by.
+  const shipZip = (f) => ({ zip: f?.ship_zip, country: f?.ship_country, state: f?.ship_state });
+  const openShip = () => { setShipDraft(shipForm(order)); setShipMsg(null); setZipHeld(false); };
   const saveShip = async () => {
     if (shopView || shipBusy.current || !shipDraft) return;
     const { fields, problem } = shipFields(shipDraft);
-    if (problem) { setShipMsg({ ok: false, text: problem }); return; }
+    if (problem) { setShipMsg({ ok: false, text: problem }); setZipHeld(false); return; }
+    if (zipNote(shipZip(fields))) { setShipMsg(null); setZipHeld(true); return; }
+    setZipHeld(false);
     shipBusy.current = true;
     setShipSaving(true);
     setShipMsg(null);
@@ -533,7 +542,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
           <p className="inv-ship-title">Shipping address</p>
           {shipDraft ? (<>
             <div className="inv-ship-form">
-              {SHIP_FIELDS.map(([column, label, max]) => column === "ship_address" ? (
+              {SHIP_FIELDS.flatMap(([column, label, max]) => [column === "ship_address" ? (
                 // The street: suggests real addresses as it is typed and checks the one filled in (AddressBox.jsx).
                 <div key={column} className={`inv-ship-field${SHIP_WIDE.has(column) ? " wide" : ""}`} role="group" aria-label={label}>
                   <span aria-hidden="true">{label}</span>
@@ -546,13 +555,17 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
                 <label key={column} className={`inv-ship-field${SHIP_WIDE.has(column) ? " wide" : ""}`}>
                   <span>{label}</span>
                   <input type={column === "ship_phone" ? "tel" : "text"} autoComplete={SHIP_AUTOFILL[column]} maxLength={max} value={shipDraft[column]}
+                    {...(column === "ship_zip" && { onFocus: () => setZipTyping(true), onBlur: () => setZipTyping(false) })}
                     onChange={e => { const v = e.target.value; setShipDraft(d => ({ ...d, [column]: v })); setShipMsg(null); }} />
                 </label>
-              ))}
+              ),
+              // Right under the ZIP box (on a computer, under the ZIP and Country: src/index.css).
+              column === "ship_zip" && <ZipNote key="zip-note" parts={shipZip(shipDraft)} typing={zipTyping} />])}
             </div>
             <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",marginTop:16}}>
               <button type="button" className="tap inv-ship-btn" onClick={saveShip} disabled={shipSaving}>{shipSaving ? "Saving…" : "Save address"}</button>
-              <button type="button" className="tap inv-ship-link" onClick={() => { setShipDraft(null); setShipMsg(null); }} disabled={shipSaving}>Cancel</button>
+              <button type="button" className="tap inv-ship-link" onClick={() => { setShipDraft(null); setShipMsg(null); setZipHeld(false); }} disabled={shipSaving}>Cancel</button>
+              {zipHeld && zipNote(shipZip(shipDraft)) && <p className="inv-ship-zip-held" role="status">{ZIP_HELD}</p>}
             </div>
           </>) : shipSaved ? (<>
             <div className="inv-ship-lines">{shipLines(order).map((line, i) => <div key={i}>{line}</div>)}</div>

@@ -17,7 +17,7 @@ import OwnArt from "./OwnArt";
 import Shine from "./Shine";
 import Handle from "./Handle";
 import CopyButton from "./CopyButton";
-import AddressBox from "./AddressBox";
+import AddressBox, { ZipNote, zipNote, ZIP_HELD } from "./AddressBox";
 import { payRows, stripeRows, isStripe, serverWays, shopName, cartWays } from "../lib/payWays";
 import { useDialog, focusHeading } from "../lib/a11y";
 import { sellPrice } from "../lib/salePrice";
@@ -172,6 +172,12 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   }, []);
 
   const cv = (k,v) => setCustomer(fm=>({...fm,[k]:v}));
+  // A US ZIP that is not five numbers (zipNote, src/lib/addressMatch.js; the rule Admin's forms use): one calm line just
+  // under the ZIP box once the buyer has left it (ZipNote, AddressBox.jsx), and Continue waits, with one calm line under
+  // it, until the ZIP is right. Costa Rica's, the UK's and every other country's postal code is its own. Never a dialog.
+  const [zipTyping, setZipTyping] = useState(false);
+  const [zipHeld, setZipHeld] = useState(false); // Continue was tapped with that ZIP
+  const zipSay = zipNote(customer);
   // A suggestion, or "Use this" under the street (AddressBox.jsx): every address box at once.
   const pickAddress = (p) => setCustomer(fm=>({...fm, address:p.street, city:p.city, state:p.state, zip:p.zip, country:p.country}));
   const fullName = `${customer.firstName} ${customer.lastName}`.trim();
@@ -203,7 +209,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const offInDollars = offWords.startsWith("$");
   // Step 1 (where to send it) is done with a name and an email; step 2 (how to pay) with a way to
   // pay, once the server has said what became of a saved order.
-  const detailsOk = fullName && customer.email.includes("@");
+  const detailsOk = fullName && customer.email.includes("@") && !zipSay;
   const canNext = method && checked && detailsOk;
   const money = (n) => `$${Number(n).toLocaleString()}`;
   const couponKept = !!saved?.coupon; // the saved order's own coupon: applied, and it stays
@@ -215,16 +221,20 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
   const backToDetails = () => { stopLooking(); setCheckoutError(""); setStep(1); };
   const detailsMissing = () => !fullName ? "Please enter your first and last name."
     : !customer.email.includes("@") ? "Please enter a valid email address." : "";
+  // The ZIP waits (zipSay, above): Continue stays on this step, and the calm line under it says where to look.
+  const zipWaits = () => { setZipHeld(!!zipSay); return !!zipSay; };
   const continueDetails = () => {
     const missing = detailsMissing();
     setCheckoutError(missing);
-    if (!missing) setStep(2);
+    if (missing) { setZipHeld(false); return; }
+    if (!zipWaits()) setStep(2);
   };
   const handleContinue = () => {
     if (saved && !checked) return; // a moment: the server is saying what became of the saved order
     if (!method) { setCheckoutError("Please select a payment method."); return; }
     const missing = detailsMissing();
     if (missing) { setCheckoutError(missing); setStep(1); return; }
+    if (zipWaits()) { setCheckoutError(""); setStep(1); return; }
     setCheckoutError(""); setRefused("");
     // Card, Klarna or a bank transfer: Stripe's form opens at once, with no page in between (Andy:
     // "jumps into another useless page ... instead of just going into the CC page"). The buyer sees
@@ -722,8 +732,10 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
                 <div className="fld"><label htmlFor="co-city">City</label><input id="co-city" autoComplete="address-level2" value={customer.city} onChange={e=>cv("city",e.target.value)} placeholder="Miami" /></div>
                 <div className="fld"><label htmlFor="co-state">State</label><input id="co-state" autoComplete="address-level1" value={customer.state} onChange={e=>cv("state",e.target.value)} placeholder="FL" /></div>
               </div>
-              <div className="checkout-two">
-                <div className="fld"><label htmlFor="co-zip">ZIP</label><input id="co-zip" autoComplete="postal-code" inputMode="numeric" value={customer.zip} onChange={e=>cv("zip",e.target.value)} placeholder="33101" /></div>
+              {/* The ZIP's note sits right under its box on a phone, and under the ZIP and Country on a computer (src/index.css). */}
+              <div className="checkout-two checkout-zip-row">
+                <div className="fld"><label htmlFor="co-zip">ZIP</label><input id="co-zip" autoComplete="postal-code" inputMode="numeric" value={customer.zip} onChange={e=>cv("zip",e.target.value)} onFocus={()=>setZipTyping(true)} onBlur={()=>setZipTyping(false)} placeholder="33101" /></div>
+                <ZipNote parts={customer} typing={zipTyping} />
                 <div className="fld"><label htmlFor="co-country">Country</label><input id="co-country" autoComplete="country-name" value={customer.country} onChange={e=>cv("country",e.target.value)} placeholder="USA" /></div>
               </div>
               <div className="checkout-coupon">
@@ -750,6 +762,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
               </div>
               <button className={`confirm-btn checkout-go${detailsOk ? "" : " is-not-ready"}`} onClick={continueDetails}>Continue →</button>
               {checkoutError && <p role="alert" style={{ fontSize:16, color:"#c0392b", marginTop:8, textAlign:"center" }}>{checkoutError}</p>}
+              {zipHeld && zipSay && !checkoutError && <p className="checkout-zip-held" role="status">{ZIP_HELD}</p>}
             </>
           )}
 

@@ -22,6 +22,8 @@
 //     number until they pay, or tap 'I've Sent the Payment' ... When they come back, the checkout
 //     looks normal, with their name and address already filled in"): no "saved" and no order
 //     number before then, the details filled in again, and still ONE order however it is retried.
+//  6. BUYER ZIP (2026-12-16): the checkout's address and the invoice page's shipping address check a
+//     US ZIP with Admin's own rule and note; the form waits, calmly, until it is right.
 // Nothing is saved, emailed or charged: the server (storeCall), Stripe.js and the browser
 // (storage, the address bar, window.open) are stand-ins that only record what they were asked.
 //
@@ -439,9 +441,9 @@ const Handle = handleLib.default;
 const icon = () => element("svg", { "aria-hidden": "true" });
 const CopyButton = await load("components/CopyButton.jsx", { react: React, "react/jsx-runtime": runtime, "lucide-react": { Copy: icon, Check: icon } });
 // The street box (src/components/AddressBox.jsx): the real one on this test's React, finding no address (it is tested in
-// tests/addressCheck.test.js).
-const AddressBox = (await part("src/components/AddressBox.jsx", { react: React, "react/jsx-runtime": runtime,
-  "../lib/addressMatch": await import("../src/lib/addressMatch.js"), "../lib/addressFind": { findAddresses: async () => ({ found: [], from: "" }) } })).default;
+// tests/addressCheck.test.js), with its US ZIP note and rule (ZipNote, zipNote, ZIP_HELD: tests/usZip.test.js).
+const addressBoxLib = await part("src/components/AddressBox.jsx", { react: React, "react/jsx-runtime": runtime,
+  "../lib/addressMatch": await import("../src/lib/addressMatch.js"), "../lib/addressFind": { findAddresses: async () => ({ found: [], from: "" }) } });
 const CheckoutModal = await load("components/CheckoutModal.jsx", {
   react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
   "../lib/shopEmail": shopEmail, "../lib/salesTerms": salesTerms,
@@ -451,7 +453,7 @@ const CheckoutModal = await load("components/CheckoutModal.jsx", {
   "./PayRows": { default: PayRows }, "../lib/payWays": payWays,
   "./WayBack": { default: WayBack }, "../lib/payTries": payTries, "../lib/backInside": backInside,
   "../lib/spokenFor": await import("../src/lib/spokenFor.js"), "./Handle": { default: Handle }, "./CopyButton": { default: CopyButton },
-  "./AddressBox": { default: AddressBox },
+  "./AddressBox": addressBoxLib,
 });
 const CartPage = await load("pages/CartPage.jsx", {
   react: React, "react/jsx-runtime": runtime, "../lib/a11y": a11y,
@@ -1806,7 +1808,7 @@ const InvoicePage = await load("pages/InvoicePage.jsx", {
   "../components/Pic": { default: Pic }, "../components/Shine": { default: Shine }, "../components/StarFall": { default: StarFall }, "../components/CopyButton": { default: function CopyButton() { return null; } }, "../components/Handle": { default: Handle },
   "../components/CardCheckout": { default: CardCheckout }, "../components/PayRows": { default: PayRows }, "../components/LoadAgain": { default: function LoadAgain() { return null; } },
   "../lib/stripeJs": stripeJs, "../lib/cartOrder": cartOrder, "../lib/payWays": payWays,
-  "../lib/payTries": payTries, "../lib/backInside": backInside, "../components/AddressBox": { default: AddressBox },
+  "../lib/payTries": payTries, "../lib/backInside": backInside, "../components/AddressBox": addressBoxLib,
 });
 globalThis.requestAnimationFrame ??= (fn) => { fn(0); return 0; };
 const INV_ORDER = { id: 30, invoice_token: "c-inv-token-30", client_name: "Jane Smith", client_email: "jane@example.com", item_title: "Test Print Z", amount: 1000,
@@ -2943,6 +2945,178 @@ test("NO MADE-UP NAME: back from Stripe's own page, the Cart's calm word names o
     const said = words ? `card again, or with ${words}.` : "card again.";
     assert.deepEqual(statuses(root), [`No payment was takenYour cart is just as you left it. Tap Checkout to pay by ${said}`], String(words));
   }
+});
+
+// ── 6. BUYER ZIP ────────────────────────────────────────────
+// Andy, 2026-12-16 14:41: "Addresses found or input should be rechecked and suggested a better match as the person
+// types, inputs etc anywhere". Admin's address forms check a US ZIP (tests/usZip.test.js); the buyer's own two do now,
+// with the very same rule (zipNote, src/lib/addressMatch.js) and note (ZipNote, src/components/AddressBox.jsx): the
+// checkout's "Where should we send it?" and the invoice page's "Where should Fonkiart send your order?". A US ZIP that is
+// not five numbers (or a ZIP+4) gets one calm line just under its box once the buyer has left it, never while typing;
+// the form's own button waits, with one calm line, until it is right. Any other country's postal code is its own; an
+// empty ZIP goes on as before. Each test but the controls fails on 30e68ef. Invented collectors only.
+const ZIP_NOTE = "A US ZIP has 5 digits, e.g. 33036";
+const ZIP_WAIT = "Please check the ZIP above.";
+const zipNotes = (root) => findAll(root.tree, n => n.props.className === "addr-zip-note").map(textOf);
+const zipWaits = (root) => findAll(root.tree, n => /zip-held/.test(String(n.props.className || ""))).map(n => [textOf(n), n.props.role]);
+async function checkoutDetails() {
+  freshWorld();
+  const { root } = openShop([PRINT]);
+  click(button(root, "Checkout →")); await settle();
+  await details(root);
+  return root;
+}
+// The invoice page, with the server taking a shipping address (op "ship-address") as api/_lib/storeOps.js does.
+function invoiceShipWorld() {
+  invoiceWorld();
+  const saved = [];
+  const answer = server.answer;
+  server.answer = async (op, payload) => {
+    if (op === "ship-address") { saved.push(payload.address); return { ok: true, address: payload.address }; }
+    return answer(op, payload);
+  };
+  return saved;
+}
+async function invoiceShipForm({ country = "USA", state = "FL" } = {}) {
+  const saved = invoiceShipWorld();
+  const root = openInvoice(); await settle();
+  click(button(root, "Add shipping address")); await settle();
+  typeIn(field(root, "street-address"), "12 Coral Way");
+  typeIn(field(root, "address-level2"), "IslaMorada");
+  typeIn(field(root, "address-level1"), state);
+  typeIn(field(root, "country-name"), country);
+  await settle();
+  return { root, saved };
+}
+
+test("BUYER ZIP, the checkout: a 4-digit US ZIP gets one calm line under its box once the buyer leaves it; Continue waits, with one calm line, until it is right", async () => {
+  const root = await checkoutDetails();
+  const zip = () => field(root, "postal-code");
+  zip().props.onFocus?.({});
+  typeIn(zip(), "3303"); await settle();
+  assert.deepEqual(zipNotes(root), [], "nothing while the buyer is still typing it");
+  zip().props.onBlur?.({}); await settle();
+  assert.deepEqual(zipNotes(root), [ZIP_NOTE], "the box left: one calm line just under it");
+  click(button(root, "Continue →")); await settle();
+  assert.match(screen(root), /Where should we send it\?/, "Continue waits on where to send it");
+  assert.deepEqual(payOptions(root), [], "no ways to pay yet");
+  assert.deepEqual(zipWaits(root), [[ZIP_WAIT, "status"]], "one calm line under Continue");
+  assert.deepEqual([alerts(root), popups], [[], []], "never an alarm, never a dialog");
+  assert.equal(zip().props.value, "3303", "what the buyer typed stays");
+  typeIn(zip(), "33036"); await settle();
+  assert.deepEqual([zipNotes(root), zipWaits(root)], [[], []], "five numbers: both lines go");
+  await choose(root, "Zelle");
+  click(button(root, "✓ I've Sent the Payment")); await settle();
+  assert.match(screen(root), /Thank you!/);
+  assert.equal(server.orders()[0].customer.zip, "33036", "the order keeps the ZIP made right");
+});
+
+test("BUYER ZIP, the checkout: a ZIP+4 goes straight on; a US state with no country written counts as the US; a saved order with a short ZIP waits too", async () => {
+  let root = await checkoutDetails();
+  typeIn(field(root, "postal-code"), "33036-1234"); await settle();
+  assert.deepEqual(zipNotes(root), [], "a ZIP+4");
+  click(button(root, "Continue →")); await settle();
+  assert.ok(payOptions(root).length > 0, "on to how to pay");
+
+  root = await checkoutDetails();
+  typeIn(field(root, "address-level1"), "Florida");
+  typeIn(field(root, "postal-code"), "330366"); await settle();
+  assert.deepEqual(zipNotes(root), [ZIP_NOTE], "no country written, a US state: a US ZIP");
+  click(button(root, "Continue →")); await settle();
+  assert.deepEqual([payOptions(root), zipWaits(root)], [[], [[ZIP_WAIT, "status"]]]);
+
+  // An earlier card attempt kept the details as typed then: the checkout opens filled in, and the short ZIP is named.
+  freshWorld();
+  savedEarlier([PRINT, PRINT2], { customer: { ...SAVED_DETAILS, zip: "3300" } });
+  ({ root } = openShop([PRINT, PRINT2]));
+  click(button(root, "Checkout →")); await settle();
+  assert.equal(field(root, "postal-code").props.value, "3300", "control: filled in from what was kept");
+  assert.deepEqual(zipNotes(root), [ZIP_NOTE], "named at once: the buyer is not typing in it");
+  click(button(root, "Continue →")); await settle();
+  assert.deepEqual([payOptions(root), zipWaits(root)], [[], [[ZIP_WAIT, "status"]]]);
+});
+
+test("control, BUYER ZIP: the checkout takes Costa Rica's and the UK's postal codes as they are, and an empty ZIP as before", async () => {
+  for (const [country, zip] of [["Costa Rica", "1010"], ["United Kingdom", "SW1A 1AA"], ["Canada", "M5V 3L9"], ["USA", ""], ["", ""]]) {
+    const root = await checkoutDetails();
+    typeIn(field(root, "country-name"), country);
+    typeIn(field(root, "postal-code"), zip); await settle();
+    assert.deepEqual([zipNotes(root), zipWaits(root)], [[], []], country);
+    await choose(root, "Zelle");
+    click(button(root, "✓ I've Sent the Payment")); await settle();
+    assert.match(screen(root), /Thank you!/, country);
+    const { customer } = server.orders()[0];
+    assert.deepEqual([customer.zip, customer.country], [zip, country], `${country}: saved as typed`);
+  }
+});
+
+test("BUYER ZIP, the invoice page: a short US ZIP gets one calm line under its box once the collector leaves it; Save address waits, with one calm line beside it; five numbers save", async () => {
+  const { root, saved } = await invoiceShipForm();
+  const zip = () => field(root, "postal-code");
+  zip().props.onFocus?.({});
+  typeIn(zip(), "0201"); await settle();
+  assert.deepEqual(zipNotes(root), [], "nothing while the collector is still typing it");
+  zip().props.onBlur?.({}); await settle();
+  assert.deepEqual(zipNotes(root), [ZIP_NOTE], "the box left: one calm line just under it");
+  click(button(root, "Save address")); await settle();
+  assert.deepEqual(saved, [], "nothing saved");
+  assert.deepEqual(zipWaits(root), [[ZIP_WAIT, "status"]], "one calm line beside Save address");
+  assert.deepEqual([alerts(root), popups], [[], []], "never an alarm, never a dialog");
+  assert.equal(zip().props.value, "0201", "the form stays open, as typed");
+  typeIn(zip(), "02010"); await settle();
+  assert.deepEqual([zipNotes(root), zipWaits(root)], [[], []], "five numbers: both lines go");
+  click(button(root, "Save address")); await settle();
+  assert.equal(saved.length, 1);
+  assert.deepEqual([saved[0].ship_zip, saved[0].ship_state, saved[0].ship_country], ["02010", "FL", "USA"]);
+  assert.match(screen(root), /✓ Saved\. Thank you!/);
+});
+
+test("BUYER ZIP, the invoice page: an address saved before with a short US ZIP is named the moment Change opens it; Cancel leaves nothing behind", async () => {
+  const saved = invoiceShipWorld();
+  Object.assign(server.world.order, { ship_name: "Jane Smith", ship_address: "12 Coral Way", ship_city: "IslaMorada", ship_state: "FL", ship_zip: "3303", ship_country: "USA" });
+  const root = openInvoice(); await settle();
+  click(button(root, "Change")); await settle();
+  assert.equal(field(root, "postal-code").props.value, "3303", "control: the saved address, filled in");
+  assert.deepEqual(zipNotes(root), [ZIP_NOTE], "named at once");
+  click(button(root, "Save address")); await settle();
+  assert.deepEqual([saved, zipWaits(root)], [[], [[ZIP_WAIT, "status"]]]);
+  click(button(root, "Cancel")); await settle();
+  assert.deepEqual([zipNotes(root), zipWaits(root)], [[], []], "closed: neither line stays");
+  click(button(root, "Change")); await settle();
+  assert.deepEqual(zipWaits(root), [], "opened again: only the note, until Save is tapped");
+});
+
+test("control, BUYER ZIP: the invoice page saves Costa Rica's and the UK's postal codes as they are, and an empty ZIP as before", async () => {
+  for (const [country, state, zip] of [["Costa Rica", "San José", "1010"], ["United Kingdom", "", "SW1A 1AA"], ["USA", "FL", ""]]) {
+    const { root, saved } = await invoiceShipForm({ country, state });
+    typeIn(field(root, "postal-code"), zip); await settle();
+    assert.deepEqual([zipNotes(root), zipWaits(root)], [[], []], country);
+    click(button(root, "Save address")); await settle();
+    assert.equal(saved.length, 1, country);
+    assert.deepEqual([saved[0].ship_zip, saved[0].ship_country], [zip || null, country], `${country}: saved as typed`);
+  }
+});
+
+test("BUYER ZIP: one rule for the whole shop, Admin's own, never a copy; its words calm, 16px, in the plum of its note", async () => {
+  for (const file of ["components/CheckoutModal.jsx", "pages/InvoicePage.jsx"]) {
+    const code = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    assert.match(code, /^import AddressBox, \{ ZipNote, zipNote, ZIP_HELD \} from "(\.\/|\.\.\/components\/)AddressBox";$/m, `${file}: the rule and the note from the street box`);
+    assert.doesNotMatch(code, /\\d\{5\}|\[0-9\]\{5\}|5 digits|check the ZIP/, `${file}: no second copy of the rule or its words`);
+    assert.match(code, /<ZipNote /, `${file}: the note drawn`);
+  }
+  assert.match("const US_ZIP = /^\\d{5}(?:[-\\s]?\\d{4})?$/;", /\\d\{5\}/, "control: the scan sees a copy of the rule when there is one");
+  assert.equal(addressBoxLib.ZIP_HELD, ZIP_WAIT, "the button's line is Admin's own");
+  assert.equal((await import("../src/lib/addressMatch.js")).ZIP_NOTE, ZIP_NOTE, "the note is Admin's own");
+  for (const words of [ZIP_NOTE, ZIP_WAIT]) assert.doesNotMatch(words, /error|invalid|wrong|⚠|\p{Extended_Pictographic}/iu, `gallery voice: ${words}`);
+  assert.match("⚠ Please check", /⚠|\p{Extended_Pictographic}/u, "control: the scan sees a warning sign");
+  const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
+  for (const sel of [".checkout-zip-held", ".inv-ship-zip-held"]) {
+    const rule = css.match(new RegExp(`^\\${sel} \\{([^}]*)\\}`, "m"))?.[1] || "";
+    assert.match(rule, /font-size:16px/, `${sel}: 16px`);
+    assert.match(rule, /color:#8e3f6f/, `${sel}: the plum of the note, never the red of an alarm`);
+  }
+  assert.match(css, /^\.checkout-zip-row > \.addr-zip-note \{ grid-column:1 \/ -1;/m, "the checkout's note: under the ZIP and Country in two columns");
+  assert.match(css, /^\.inv-ship-form > \.addr-zip-note \{ grid-column:1 \/ -1;/m, "the invoice's note: under the ZIP and Country in two columns");
 });
 
 test("NO JUMP: nothing in the checkout, the Cart page or the card form can send this tab anywhere", () => {
