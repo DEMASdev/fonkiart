@@ -9,6 +9,8 @@
 // answers.json holds what each says). Each was read in a real browser by the real reader, before and after;
 // reads.json keeps what it read, so the reading is checked here without tesseract. Before: 163 of 208 boxes right.
 // After: 200 (the eight left are the reader's own: an accent it never saw, a digit it never read).
+// Spanish first (2026-12-16: "¡Hola!" read "jHola!", "Solís" "Solis"): the reader asks Spanish first, then English, and
+// each picture was read again (reads.json, "spanishFirst"): 205 of 208, every accent kept, every email's @ still read.
 // Run: node --test tests/pictureSmarter.test.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -61,7 +63,7 @@ test("28 made-up pictures, each with what it says and what the reader read; smal
   for (const a of Object.values(ANSWERS)) if (a.phone && /^1?\d{10}$/.test(a.phone)) assert.match(a.phone, /^1?\d{3}555\d{4}$/, "US phones from the 555 range only");
 });
 
-test("what the reader read now: 200 of the 208 boxes right; the eight left are what the reader itself never saw", () => {
+test("English first, as the reader read until 2026-12-16: 200 of the 208 boxes right; the eight left are what it never saw", () => {
   const { got, all, missed } = score("after");
   assert.equal(all, 208);
   assert.ok(got >= 200, `${got} of ${all}`);
@@ -77,12 +79,67 @@ test("what the reader read now: 200 of the 208 boxes right; the eight left are w
   assert.doesNotMatch(READS["hand-five-lines.jpg"].after, /@/);
 });
 
+test("SPANISH FIRST (2026-12-16): 205 of the 208 boxes right; Solís, Ramírez and Jiménez keep their accents, ¡Hola! its ¡", () => {
+  const { got, all, missed } = score("spanishFirst");
+  assert.equal(all, 208);
+  assert.ok(got >= 205, `${got} of ${all}`);
+  assert.deepEqual(missed, { "hand-mixed-caps.jpg": ["street"], "hand-blue-tilted.jpg": ["street"], "hand-five-lines.jpg": ["email"] });
+  const cr = READS["wa-dark-cr-es.png"];
+  assert.match(cr.spanishFirst, /^¡Hola! Me encantó la pieza del$/m);
+  assert.match(cr.after, /^jHola! Me encant la pieza del$/m, "control: English first read it jHola!");
+  assert.match(cr.spanishFirst, /^Nombre: Valeria Solís Araya$/m);
+  assert.match(READS["note-typed-cr.png"].spanishFirst, /^Envío\n+José\n+Ramírez Quesada$/m);
+  assert.match(READS["hand-spanish-cr.jpg"].spanishFirst, /^Mariana Jiménez$/m);
+  assert.deepEqual([fromPicture(cr.spanishFirst).first, fromPicture(cr.spanishFirst).last], ["Valeria", "Solís Araya"]);
+  for (const [name, r] of Object.entries(READS)) {
+    if (/@/.test(r.after)) assert.match(r.spanishFirst, /@/, `${name}: the email's @ still read (English is still asked)`);
+    assert.equal(r.spanishFirst, r.spanishFirst.normalize("NFC"), `${name}: one letter for each accent`);
+  }
+  // The box shows what was read as it was read: "¡Hola!" stays "¡Hola!".
+  assert.equal(tidyText("¡Hola! Soy Marta Solís\n14 Calle Peña, Miami FL 33101"), "¡Hola! Soy Marta Solís\n14 Calle Peña, Miami FL 33101");
+});
+
+// The reader itself, started with a stand-in for tesseract.js: which languages it asks for, in what order, from where.
+test("SPANISH FIRST: the reader is started with Spanish, then English: the same two files it always kept, nothing more to download", async () => {
+  const asked = [];
+  const worker = { setParameters: async () => {}, recognize: async () => ({ data: { text: "¡Hola! Soy Marta Solís", confidence: 91 } }), terminate: async () => {} };
+  const Tesseract = { createWorker: async (...a) => { asked.push(a); return worker; }, OEM: { LSTM_ONLY: 1 }, PSM: { AUTO: "3" } };
+  const ctx = { drawImage() {}, putImageData() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }) };
+  const was = { window: globalThis.window, document: globalThis.document, createImageBitmap: globalThis.createImageBitmap, setTimeout: globalThis.setTimeout };
+  Object.assign(globalThis, {
+    window: { location: { origin: "https://fonkiart.example" } },
+    document: { createElement: () => ({ getContext: () => ctx }) },
+    createImageBitmap: async () => ({ width: 600, height: 200, close() {} }),
+    // The reader is put away a minute after a picture: not a minute this test waits for.
+    setTimeout: (f, ms) => { const t = was.setTimeout(f, ms); t.unref?.(); return t; },
+  });
+  try {
+    const { readPicture } = await part("src/lib/readPicture.js", { "tesseract.js/dist/tesseract.esm.min.js": { default: Tesseract }, "./picturePrep.js": prep });
+    assert.equal(await readPicture(new Blob(["made up"], { type: "image/png" })), "¡Hola! Soy Marta Solís", "control: the stand-in was read");
+    assert.equal(asked.length, 1);
+    const [langs, , opts] = asked[0];
+    assert.deepEqual(langs, ["spa", "eng"], "Spanish first, then English");
+    assert.equal(opts.langPath, "https://fonkiart.example/ocr/lang", "the site's own two files");
+    assert.equal(opts.cachePath, "fonkiart-ocr-1", "kept under the same name: a device that has them fetches nothing again");
+  } finally { for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
+  const kept = readdirSync(new URL("../public/ocr/lang/", import.meta.url)).filter((f) => f.endsWith(".traineddata.gz")).sort();
+  assert.deepEqual(kept, ["eng.traineddata.gz", "spa.traineddata.gz"], "the same two languages: nothing added");
+});
+
+test("a state's I read as a bar before its ZIP (\"Evanston, |L 60201\") is the I; a bar anywhere else is left as it is", () => {
+  assert.equal(tidyText("Evanston, |L 60201"), "Evanston, IL 60201");
+  assert.equal(tidyText("Boise,|D 83702"), "Boise,ID 83702");
+  for (const keep of ["Name | Phone", "a |A c", "Tel: | 305 555 0100"]) assert.equal(tidyText(keep), keep);
+  assert.match(READS["hand-blue-tilted.jpg"].spanishFirst, /\|L 60201/, "control: what the reader read");
+  assert.deepEqual([fromPicture(READS["hand-blue-tilted.jpg"].spanishFirst).state, fromPicture(READS["hand-blue-tilted.jpg"].spanishFirst).zip], ["IL", "60201"]);
+});
+
 test("even what the reader read before is placed better: 190 of 208, where it was 163", () => {
   assert.ok(score("before").got >= 190, `${score("before").got} of 208`);
 });
 
 test("read again, the kept text is the same: the mends never mend twice", () => {
-  for (const r of Object.values(READS)) for (const t of [r.before, r.after]) assert.equal(tidyText(tidyText(t)), tidyText(t));
+  for (const r of Object.values(READS)) for (const t of [r.before, r.after, r.spanishFirst]) assert.equal(tidyText(tidyText(t)), tidyText(t));
 });
 
 // ── What the reader gets wrong, mended ──

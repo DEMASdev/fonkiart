@@ -278,9 +278,20 @@ export function lineBits(parts) {
 // is: Costa Rica's five numbers, the UK's letters. An empty ZIP says nothing (it is not always known).
 export const ZIP_NOTE = "A US ZIP has 5 digits, e.g. 33036";
 const US_ZIP = /^\d{5}(?:[-\s]?\d{4})?$/;
-export function zipNote(parts) {
-  const zip = clean(parts?.zip), country = clean(parts?.country), state = clean(parts?.state);
-  if (!zip) return "";
-  const us = country ? isUsCountry(country) : !state || isUsState(state);
-  return us && !US_ZIP.test(zip) ? ZIP_NOTE : "";
+// Where an address is, as far as what is written says: true, the US (its country, or with no country its state); false,
+// elsewhere ("United Kingdom", "London", "San José"); null, nothing written yet to tell.
+export function usAddress(parts) {
+  const country = clean(parts?.country), state = clean(parts?.state);
+  if (country) return isUsCountry(country);
+  if (state) return isUsState(state);
+  return null;
 }
+export function zipNote(parts) {
+  const zip = clean(parts?.zip);
+  if (!zip) return "";
+  return usAddress(parts) !== false && !US_ZIP.test(zip) ? ZIP_NOTE : "";
+}
+// The keyboard a ZIP box asks a phone for (2026-12-16: a collector in London typing "SW1A 1AA" was given a number pad).
+// Numbers only for a US address. Anywhere else, and while nothing yet says where, the full keyboard: a postcode may have
+// letters, and in the shop's checkout the country comes after the ZIP.
+export const zipKeys = (parts) => (usAddress(parts) === true ? "numeric" : "text");

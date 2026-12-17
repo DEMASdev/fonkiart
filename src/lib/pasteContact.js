@@ -23,15 +23,19 @@ import { isUsCountry, stateCode } from "./usStates.js";
 
 const KEYS = ["first", "last", "email", "phone", "street", "city", "state", "zip", "country"];
 
-// Lines that carry nothing to keep: greetings, sign-offs, the phone's own footer.
+// Lines that carry nothing to keep: greetings, sign-offs, the phone's own footer. Spanish opens a greeting or a
+// thanks with ¡ ("¡Hola Aliana!", "¡Muchas gracias!"): the same line as without it (2026-12-16: "¡Hola Aliana!" was
+// left to check by hand while "Hola Aliana!" was set aside). A greeting that goes on to say who is writing ("¡Hola! Soy
+// Marta Solís") is kept: the name is in it (introduced, below).
+const OPEN = "[¡¿]?\\s*";
 const JUNK = [
-  /^(hi|hello|hey|hola|dear|good (morning|afternoon|evening))\b.{0,40}$/i,
-  /^(thanks?|thank you|thx|ty|cheers|best|all the best|best wishes|regards|kind regards|warm regards|warmly|sincerely|love|xoxo|xo|gracias|saludos|un abrazo|blessings|un saludo|atentamente|cordialmente|muchas gracias|mil gracias|abrazos|un beso|besos|bendiciones|quedo atent[oa])\b[\s\S]{0,30}$/i,
+  new RegExp(`^${OPEN}(hi|hello|hey|hola|dear|good (morning|afternoon|evening))\\b.{0,40}$`, "i"),
+  new RegExp(`^${OPEN}(thanks?|thank you|thx|ty|cheers|best|all the best|best wishes|regards|kind regards|warm regards|warmly|sincerely|love|xoxo|xo|gracias|saludos|un abrazo|blessings|un saludo|atentamente|cordialmente|muchas gracias|mil gracias|abrazos|un beso|besos|bendiciones|quedo atent[oa])\\b[\\s\\S]{0,30}$`, "i"),
   /^sent from my\b/i, /^(get|download) outlook for\b/i, /^enviado desde mi\b/i, /^sent via\b/i,
   /^(on .+ wrote:|-{2,}.*|_{2,}.*|={2,}.*|>+)$/i,
   /^(my|the|here('s| is| are)?( my)?|please (send|ship)( it)?( to)?|ship(ping)? (it )?to|send (it )?to|address|details|info|information)\s*(address|details|info|information)?\s*:?$/i,
 ];
-const isJunk = (line) => JUNK.some((re) => re.test(line));
+const isJunk = (line) => JUNK.some((re) => re.test(line)) && !introduced(line);
 
 // "Name: Jane Smith", "E-mail - jane@x.com", "Ship to: …": the label says where it goes.
 const LABELS = [
@@ -111,7 +115,7 @@ function looksLikeName(s) {
   // "see you at the show" is a sentence, not a name: small everyday words written in lower case never are. Nor is a
   // capitalised line whose other words are in lower case ("The coral reef triptych", an email's subject): a name keeps
   // one way of writing, all but the small linking words ("María de la Cruz").
-  if (words.some(everyday)) return false;
+  if (words.some(everyday) || INTRO.test(t)) return false; // "Soy de Costa Rica": "Soy" is "I am", never a first name
   if (/^\p{Lu}/u.test(words[0]) && words.slice(1).filter((w) => /^\p{Ll}/u.test(w) && !NAME_LINKS.has(w)).length >= 2) return false;
   return words.length >= 2 && words.length <= 5 && words.every((w) => NAME_WORD.test(w)) && !isStreet(t) && !UNIT.test(t);
 }
@@ -126,6 +130,37 @@ function splitName(s) {
   if (w.length === 1) return { first: w[0], last: "" };
   if (w.length >= 3 && /^[A-Za-z]\.?$/.test(w[1])) return { first: w.slice(0, 2).join(" "), last: w.slice(2).join(" ") };
   return { first: w[0], last: w.slice(1).join(" ") };
+}
+
+// "¡Hola! Soy Marta Solís, 14 Calle Peña, Miami FL 33101" · "Hi Aliana, I'm Marta Solís" · "Me llamo José Ramírez": the
+// name a person gives for themselves, after a greeting or on its own. -> { name, rest } (rest: what follows the name on
+// the line, read on as its own line), or null. "Soy" ("I am") was taken for a first name, and a greeting carrying the
+// name was set aside with it (2026-12-16). Two words or more, the first a capital, as a name is read everywhere else.
+const GREETING = /^[¡¿]?\s*(?:hi|hello|hey|hola|buenas tardes|buenas noches|buenas|buenos d[ií]as|good morning|good afternoon|good evening|dear)\b/i;
+const TO_WHOM = /^\s+\p{Lu}[\p{L}'’-]*(?=\s*[!¡.,:;])/u; // "Hola Aliana!": who it is written to
+const INTRO = /^(?:soy|me llamo|mi nombre es|i'?m|i am|my name is|this is)\s+/i;
+// "… and I live at 14 Calle Peña" · "Please ship to …" · "y vivo en …": the words before the address, not part of it.
+const LEAD_IN = /^(?:(?:and|y)\s+)?(?:i live (?:at|in)|my address is|(?:please\s+)?(?:ship|send|mail)(?: it)? to|vivo en|mi direcci[oó]n es|(?:por favor\s+)?env[ií](?:a|e|elo|alo) a)\s*:?\s*/i;
+function introduced(line) {
+  let t = String(line);
+  const hi = t.match(GREETING);
+  if (hi) {
+    t = t.slice(hi[0].length);
+    t = t.replace(TO_WHOM, "");
+    t = t.replace(/^\s*[!¡.,:;]*\s*/, "");
+  }
+  const m = t.match(INTRO);
+  if (!m) return null;
+  const after = t.slice(m[0].length);
+  const cut = after.search(/\s*[,;]\s*|\s*[.!?]\s+|\s*[.!?]$/);
+  const words = (cut < 0 ? after : after.slice(0, cut)).trim().split(/\s+/);
+  for (let n = Math.min(5, words.length); n >= 2; n--) {
+    const name = words.slice(0, n).join(" ");
+    if (!/^\p{Lu}/u.test(name) || !looksLikeName(name)) continue;
+    const rest = [words.slice(n).join(" "), cut < 0 ? "" : after.slice(cut).replace(/^\s*[,;.!?]+\s*/, "").trim()].filter(Boolean).join(", ");
+    return { name, rest: rest.replace(LEAD_IN, "") };
+  }
+  return null;
 }
 
 // "Jane Smith 123 Main St": a name, then the street, on one line.
@@ -259,10 +294,11 @@ const SCREEN = [
   /\bto me\b.*\d/i, /\bpara m[ií]\b.*\d/i,
 ];
 const isScreen = (l) => TIME_ONLY.test(l) || isStatusBar(l) || DATES.some((re) => re.test(l)) || SCREEN.some((re) => re.test(l));
-// A line as the reader gave it, tidied: the "|" it reads for an "l", a stray mark where an avatar or a tick was, an
-// email it broke ("grace @studio.com", "carlos. mendoza@…", ".corn"), the time at the end of a message.
+// A line as the reader gave it, tidied: the "|" it reads for an "l", or for the I of a state before its ZIP
+// ("Evanston, |L 60201": IA, ID, IL, IN), a stray mark where an avatar or a tick was, an email it broke
+// ("grace @studio.com", "carlos. mendoza@…", ".corn"), the time at the end of a message.
 function tidyRead(l) {
-  let t = l.replace(/(?<=(?:^|[.!?])\s*)\|(?=\s+\p{Ll})/gu, "I").replace(/(?<=[\p{L}\d])\|(?=[\p{L}\d._@-])/gu, "l").replace(/(?<=^|\s)\|(?=\p{Ll})/gu, "l").replace(/(?<=\p{Ll})\|(?=\s|$)/gu, "l");
+  let t = l.replace(/(?<=(?:^|[.!?])\s*)\|(?=\s+\p{Ll})/gu, "I").replace(/(?<=^|[\s,])\|(?=[ADLN],?\s+\d{5}\b)/g, "I").replace(/(?<=[\p{L}\d])\|(?=[\p{L}\d._@-])/gu, "l").replace(/(?<=^|\s)\|(?=\p{Ll})/gu, "l").replace(/(?<=\p{Ll})\|(?=\s|$)/gu, "l");
   t = t.replace(/^[©®°«»‹›<>~*|¢]+\s*/, "").replace(/^[^\d\s]\s{2,}/, "");
   t = t.replace(/([A-Za-z0-9._%+-])\s+@\s*(?=[A-Za-z0-9-]+\.)/g, "$1@").replace(/([A-Za-z0-9._%+-])@\s+(?=[A-Za-z0-9-]+\.)/g, "$1@")
     .replace(/([A-Za-z0-9._%+-])[©®](?=[A-Za-z0-9-]+\.[A-Za-z])/g, "$1@")
@@ -275,7 +311,9 @@ function tidyRead(l) {
 // 33145") is put back on one line.
 function linesOf(text) {
   const out = [];
-  for (const line of String(text || "").replace(/\r/g, "").replace(/\t/g, " ").split("\n")) {
+  // One way of writing each accent: "í" as one letter, not an "i" with its mark after it (a copy from some apps and PDFs),
+  // so "Solís" reads as a name whichever way it came.
+  for (const line of String(text || "").normalize("NFC").replace(/\r/g, "").replace(/\t/g, " ").split("\n")) {
     for (const col of line.split(/\s{3,}/)) {
       const as = col.replace(/^[\s>*•·-]+/, "").replace(/\s+/g, " ").trim();
       const l = tidyRead(as).replace(/\s+/g, " ").trim();
@@ -373,7 +411,7 @@ export function guessContact(text, { picture = false } = {}) {
   const left = [];
   const put = (k, v) => { const s = String(v ?? "").trim(); if (s && !fields[k]) fields[k] = s; };
   const streets = [], units = [];
-  let name = null;
+  let name = null, said = null; // said: the name a person gave for themselves ("Soy Marta Solís")
   // Each line, tidied: quote marks, bullets and outer spaces off; empty, junk and the screen's own lines dropped.
   const raw = picture ? linesOf(text).map(mendRead) : linesOf(text);
   // His five lines, when they are there: the first and last name, exactly as written.
@@ -382,6 +420,9 @@ export function guessContact(text, { picture = false } = {}) {
   const lines = [];
   for (const l of raw) {
     if (isJunk(l)) continue;
+    // "¡Hola! Soy Marta Solís, 14 Calle Peña, …": the name she gives, and the rest of the line read on.
+    const me = introduced(l);
+    if (me) { said ||= me.name; if (me.rest) lines.push(me.rest); continue; }
     // A label first: it says what the line is.
     const lab = l.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .\/#-]{0,24}?)\s*[:：]\s*(.*)$/);
     const key = lab && labelOf(lab[1]);
@@ -492,9 +533,17 @@ export function guessContact(text, { picture = false } = {}) {
     left.push(t);
   });
   if (streets.length || units.length) put("street", [...streets, ...units].join(", "));
+  // The name she gave for herself: the name, when no other was found. The start of the name found ("Valeria Solís" said,
+  // "Valeria Solis Araya" read as a label): each word as she wrote it, accents and all. The same name, or another, goes
+  // to the list below: the same is settled there (accents win), another is left to check.
+  const marks = (x) => (x.match(/[^\x00-\x7F]/g) || []).length;
+  if (said && !name) name = said;
+  else if (said && fold(name) !== fold(said) && `${fold(name)} `.startsWith(`${fold(said)} `)) {
+    const hers = said.split(/\s+/);
+    name = name.split(/\s+/).map((w, i) => (i < hers.length && marks(hers[i]) > marks(w) ? hers[i] : w)).join(" ");
+  } else if (said) left.push(said);
   // The same name twice (a chat's saved name, then the name in the message): the one written with its accents.
   if (name) {
-    const marks = (x) => (x.match(/[^\x00-\x7F]/g) || []).length;
     for (let i = left.length - 1; i >= 0; i--) {
       if (fold(left[i]) !== fold(name) || !looksLikeName(left[i])) continue;
       if (marks(left[i]) > marks(name)) name = left[i];

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CHECK_WAIT_MS, MIN_CHARS, TYPE_WAIT_MS, addressKey, checkable, fillFrom, lineBits, placeLine, verdictOf, zipNote } from "../lib/addressMatch";
+import { CHECK_WAIT_MS, MIN_CHARS, TYPE_WAIT_MS, addressKey, checkable, fillFrom, lineBits, placeLine, verdictOf, zipKeys, zipNote } from "../lib/addressMatch";
 import { findAddresses } from "../lib/addressFind";
 import "../addressBox.css";
 
@@ -196,6 +196,7 @@ export function ZipNote({ parts, typing = false }) {
   const say = typing ? "" : zipNote(parts);
   return say ? <p className="addr-zip-note" role="status">{say}</p> : null;
 }
-// The same rule, for the forms' Save, and what Save says beside it while it waits.
-export { zipNote };
+// The same rule, for the forms' Save, and what Save says beside it while it waits. zipKeys: the same US test, for the
+// keyboard a phone shows at every ZIP box (numbers for a US address, the full keyboard anywhere else).
+export { zipNote, zipKeys };
 export const ZIP_HELD = "Please check the ZIP above.";

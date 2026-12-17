@@ -3,7 +3,7 @@ import { SHIP_FIELDS, shipFields, withUsCountry } from "../lib/shipAddress";
 import { neededFields, orderRef } from "../lib/orderRow";
 import ArtThumb from "./ArtThumb";
 import StatePicker from "./StatePicker";
-import AddressBox, { ZipNote, zipNote, ZIP_HELD } from "../components/AddressBox";
+import AddressBox, { ZipNote, zipKeys, zipNote, ZIP_HELD } from "../components/AddressBox";
 
 // The shipping address pop-up of Admin -> Orders (Andy, 2026-11-18: "when click add shipping
 // address a pop up should come up with prefilled info of the shipping information .... customer
@@ -122,7 +122,7 @@ export default function ShipAddressDialog({ order, art, prefill, clientName, bus
                           onPick={p => { setForm(f => ({ ...f, ship_address: p.street, ship_city: p.city, ship_state: p.state, ship_zip: p.zip, ship_country: p.country })); setErr(""); }} />
                       : <input type={column === "ship_phone" ? "tel" : "text"} value={form[column]} autoComplete="off" spellCheck={false}
                           aria-required={required || undefined}
-                          {...(column === "ship_zip" && { onFocus: () => setZipTyping(true), onBlur: () => setZipTyping(false) })}
+                          {...(column === "ship_zip" && { inputMode: zipKeys(zipParts), onFocus: () => setZipTyping(true), onBlur: () => setZipTyping(false) })}
                           onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [column]: v })); setErr(""); }} />}
                   </Field>
                   {column === "ship_country" && <ZipNote parts={zipParts} typing={zipTyping} />}

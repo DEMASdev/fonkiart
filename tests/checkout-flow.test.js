@@ -3097,10 +3097,46 @@ test("control, BUYER ZIP: the invoice page saves Costa Rica's and the UK's posta
   }
 });
 
+// The keyboard a phone shows in the ZIP box (2026-12-16: a collector in London typing "SW1A 1AA" was given a number pad,
+// which has no letters). The number pad only for a US address, by the very US test of the note (zipKeys,
+// src/lib/addressMatch.js); anywhere else, and before anything says where, the full keyboard: in the checkout the
+// country is asked after the ZIP. Both tests fail on b6a8f30 (the checkout gave everyone the number pad, the invoice
+// page no one). Invented collectors only.
+const zipKeyboard = (root) => field(root, "postal-code").props.inputMode;
+test("BUYER ZIP, the keyboard: a collector in London or San José types the postcode on the full keyboard; a US address gets the number pad", async () => {
+  let root = await checkoutDetails();
+  assert.equal(zipKeyboard(root), "text", "nothing written yet says where: the full keyboard");
+  typeIn(field(root, "address-level1"), "London"); await settle();
+  assert.equal(zipKeyboard(root), "text", "a county, not a US state");
+  typeIn(field(root, "postal-code"), "SW1A 1AA");
+  typeIn(field(root, "country-name"), "United Kingdom"); await settle();
+  assert.equal(zipKeyboard(root), "text", "the UK");
+  assert.deepEqual([zipNotes(root), zipWaits(root)], [[], []], "control: the UK's postcode is its own");
+  await choose(root, "Zelle");
+  click(button(root, "✓ I've Sent the Payment")); await settle();
+  assert.match(screen(root), /Thank you!/);
+  assert.deepEqual([server.orders()[0].customer.zip, server.orders()[0].customer.country], ["SW1A 1AA", "United Kingdom"], "saved as typed");
+
+  for (const [state, country, keys] of [["San José", "", "text"], ["San José", "Costa Rica", "text"], ["", "Canada", "text"],
+    ["FL", "", "numeric"], ["Florida", "", "numeric"], ["", "USA", "numeric"], ["PR", "United States", "numeric"]]) {
+    root = await checkoutDetails();
+    typeIn(field(root, "address-level1"), state);
+    typeIn(field(root, "country-name"), country); await settle();
+    assert.equal(zipKeyboard(root), keys, `${state || "no state"}, ${country || "no country"}`);
+  }
+});
+
+test("BUYER ZIP, the keyboard, the invoice page: the number pad only for a US address", async () => {
+  for (const [state, country, keys] of [["", "United Kingdom", "text"], ["San José", "Costa Rica", "text"], ["FL", "USA", "numeric"], ["FL", "", "numeric"]]) {
+    const { root } = await invoiceShipForm({ country, state });
+    assert.equal(zipKeyboard(root), keys, `${state || "no state"}, ${country || "no country"}`);
+  }
+});
+
 test("BUYER ZIP: one rule for the whole shop, Admin's own, never a copy; its words calm, 16px, in the plum of its note", async () => {
   for (const file of ["components/CheckoutModal.jsx", "pages/InvoicePage.jsx"]) {
     const code = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
-    assert.match(code, /^import AddressBox, \{ ZipNote, zipNote, ZIP_HELD \} from "(\.\/|\.\.\/components\/)AddressBox";$/m, `${file}: the rule and the note from the street box`);
+    assert.match(code, /^import AddressBox, \{ ZipNote, zipKeys, zipNote, ZIP_HELD \} from "(\.\/|\.\.\/components\/)AddressBox";$/m, `${file}: the rule, its keyboard and the note from the street box`);
     assert.doesNotMatch(code, /\\d\{5\}|\[0-9\]\{5\}|5 digits|check the ZIP/, `${file}: no second copy of the rule or its words`);
     assert.match(code, /<ZipNote /, `${file}: the note drawn`);
   }

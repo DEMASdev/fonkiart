@@ -246,6 +246,73 @@ test("control: the pop-up saves a Costa Rica address's own postal code as it is"
   assert.equal(saved[0].ship_zip, "1010");
 });
 
+// ── the keyboard ──────────────────────────────────────────────────────────────────────────────────────────────────
+// The keyboard a phone shows in every ZIP box (2026-12-16: a collector in London typing "SW1A 1AA" was given a number
+// pad, which has no letters): the number pad only for a US address, by the same US test as the note (zipKeys); anywhere
+// else, and while nothing written says where, the full keyboard. Each test but the control fails on b6a8f30.
+const keyboard = (b) => b.props.inputMode;
+test("the keyboard, the rule: the number pad for a US address only; the full keyboard for the UK, Costa Rica and an address not yet placed", async () => {
+  const { zipKeys, usAddress, zipNote } = await load("src/lib/addressMatch.js");
+  for (const p of [{ country: "USA" }, { country: "United States" }, { country: "us" }, { state: "FL" }, { state: "Florida" }, { state: "PR" }, { country: "USA", state: "" }]) {
+    assert.deepEqual([zipKeys(p), usAddress(p)], ["numeric", true], JSON.stringify(p));
+  }
+  for (const p of [{ country: "United Kingdom" }, { country: "Costa Rica", state: "San José" }, { state: "London" }, { state: "San José" }, { country: "Canada", state: "ON" }]) {
+    assert.deepEqual([zipKeys(p), usAddress(p)], ["text", false], JSON.stringify(p));
+  }
+  for (const p of [{}, { zip: "SW1A 1AA" }, { country: " ", state: "" }, null, undefined]) {
+    assert.deepEqual([zipKeys(p), usAddress(p)], ["text", null], JSON.stringify(p));
+  }
+  assert.equal(zipNote({ zip: "0201" }), NOTE, "control: the note still reads an address not yet placed as the US (the shop is in the US)");
+});
+
+test("the keyboard, Admin's forms: New Order, a collector missing their ZIP, Send Invoice, Clients and the shipping address pop-up", async () => {
+  {
+    const { screen } = await newOrderWithNewClient();
+    const zip = () => box(screen, "e.g. 33101");
+    screen.type(box(screen, "e.g. USA"), "United Kingdom");
+    assert.equal(keyboard(zip()), "text", "New Order, the UK");
+    screen.type(box(screen, "e.g. USA"), "USA");
+    assert.equal(keyboard(zip()), "numeric", "New Order, the US");
+  }
+  {
+    const RIO = { id: 4, name: "Rio Vale", email: "rio@example.com", phone: "305 555 0100", address: "8 Bay Rd", city: "Miami", state: "FL", zip: "", country: "USA" };
+    const { screen } = kept(await ordersTab({ Orders: [], Clients: [RIO] }));
+    await press(screen, "+ Add Order");
+    pick(screen, "4"); await settle();
+    assert.equal(keyboard(box(screen, "e.g. 33101")), "numeric", "a US collector on file missing their ZIP");
+  }
+  {
+    const { screen } = kept(await ordersTab({ Orders: [], Clients: [] }));
+    await press(screen, "✉ Send Invoice");
+    pick(screen, "__new__"); await settle();
+    const [paste] = screen.find((n) => n.type === "textarea" && n.props.className === "paste-fill-box");
+    paste.props.onPaste({ clipboardData: { files: [], items: [], getData: () => "Ada Lowe\nada@example.com\n10 Downing Street\nLondon SW1A 2AA\nUnited Kingdom" }, preventDefault() {} });
+    await settle();
+    assert.equal(keyboard(box(screen, "e.g. 33101")), "text", "Send Invoice, a new client in the UK");
+  }
+  {
+    const { screen } = await clientsTab();
+    await press(screen, "+ Add Client");
+    assert.equal(keyboard(box(screen, "33101")), "text", "+ Add Client, nothing yet says where");
+    screen.type(box(screen, "USA"), "USA");
+    assert.equal(keyboard(box(screen, "33101")), "numeric", "+ Add Client, the US");
+  }
+  {
+    const LUZ = { id: 8, name: "Luz Mora", email: "luz@example.com", phone: null, address: "Calle 5", city: "San José", state: "San José", zip: "10101", country: "Costa Rica" };
+    const { screen } = await clientsTab([LUZ]);
+    await press(screen, "Edit");
+    assert.equal(keyboard(box(screen, "33101")), "text", "Edit, a Costa Rica card");
+  }
+  {
+    const { screen } = await addressStep({ ...ADDRESS, ship_zip: "33036" }, async () => null);
+    assert.equal(keyboard(zipBox(screen)), "numeric", "the pop-up, a US address");
+  }
+  {
+    const { screen } = await addressStep({ ...ADDRESS, ship_state: "", ship_country: "United Kingdom", ship_zip: "SW1A 1AA" }, async () => null);
+    assert.equal(keyboard(zipBox(screen)), "text", "the pop-up, the UK");
+  }
+});
+
 test("calm, never a dialog: the note is a quiet line (16px, the plum of Did you mean), and no alert(), confirm() or prompt()", () => {
   const css = read("src/addressBox.css");
   const rule = css.match(/\.addr-zip-note \{([^}]*)\}/);

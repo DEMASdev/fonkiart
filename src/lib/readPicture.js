@@ -12,6 +12,16 @@
 //   lang/eng.traineddata.gz, spa...gz    English and Spanish (collectors write from Costa Rica too), lang/SOURCE.txt
 // The two languages are kept by the browser after the first read (its own store), so the next picture reads at once.
 //
+// Spanish first (2026-12-16: "¡Hola!" was read "jHola!", "Solís" "Solis", "Peña" "Pefia"). The reader reads each word
+// in the language that read the last one, starting with the first one named, and asks the other only when it could
+// not make the word out. English first, it never could fail on "Solís": English has no í, ñ or ¡, so it read the
+// nearest English letters and was sure of them, and Spanish was never asked. Spanish has every English letter and
+// every accent; an English word it cannot make out (an email's @) still goes to English. The same two files, so
+// nothing more is downloaded. (After such a word the reader goes on in English until a word fails it, so a name just
+// after an email can still lose its accent; when the name is written twice, the sorter keeps the one with its accents:
+// src/lib/pasteContact.js.)
+const LANGS = ["spa", "eng"];
+//
 // Smarter (Andy, 2026-12-16: "the picture reading should be smarter!!"), each step kept only because it raised the
 // score on 28 made-up pictures (tests/fixtures/picture-reading/) without slowing a screenshot:
 //   a screenshot is read exactly as before (one pass, dark mode turned light);
@@ -33,7 +43,7 @@ let step = null;      // who hears "how far along" for the picture being read no
 function reader() {
   if (started) return started;
   const at = `${window.location.origin}/ocr`;
-  started = Tesseract.createWorker(["eng", "spa"], Tesseract.OEM.LSTM_ONLY, {
+  started = Tesseract.createWorker(LANGS, Tesseract.OEM.LSTM_ONLY, {
     workerPath: `${at}/worker.min.js`,
     corePath: `${at}/${hasSimd() ? "tesseract-core-simd-lstm.js" : "tesseract-core-lstm.js"}`,
     langPath: `${at}/lang`,

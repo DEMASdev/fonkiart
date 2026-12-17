@@ -14,7 +14,7 @@ import CopyButton from "../components/CopyButton";
 import Handle from "../components/Handle";
 import CardCheckout from "../components/CardCheckout";
 import PayRows from "../components/PayRows";
-import AddressBox, { ZipNote, zipNote, ZIP_HELD } from "../components/AddressBox";
+import AddressBox, { ZipNote, zipKeys, zipNote, ZIP_HELD } from "../components/AddressBox";
 import { invoiceNumber } from "../lib/invoiceNumber";
 import { stripeJsReady } from "../lib/stripeJs";
 import { CARD_FORM_DOWN } from "../lib/cartOrder";
@@ -555,7 +555,7 @@ export default function InvoicePage({ token, shopView = false, embedded = false,
                 <label key={column} className={`inv-ship-field${SHIP_WIDE.has(column) ? " wide" : ""}`}>
                   <span>{label}</span>
                   <input type={column === "ship_phone" ? "tel" : "text"} autoComplete={SHIP_AUTOFILL[column]} maxLength={max} value={shipDraft[column]}
-                    {...(column === "ship_zip" && { onFocus: () => setZipTyping(true), onBlur: () => setZipTyping(false) })}
+                    {...(column === "ship_zip" && { inputMode: zipKeys(shipZip(shipDraft)), onFocus: () => setZipTyping(true), onBlur: () => setZipTyping(false) })}
                     onChange={e => { const v = e.target.value; setShipDraft(d => ({ ...d, [column]: v })); setShipMsg(null); }} />
                 </label>
               ),

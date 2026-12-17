@@ -8,7 +8,7 @@ import { makePassword, collectorNote } from "../lib/newPassword";
 import AskRow from "./AskRow";
 import { useOnce } from "../lib/useOnce";
 import StatePicker from "./StatePicker";
-import AddressBox, { ZipNote, zipNote, ZIP_HELD } from "../components/AddressBox";
+import AddressBox, { ZipNote, zipKeys, zipNote, ZIP_HELD } from "../components/AddressBox";
 import PasteToFill from "./PasteToFill";
 import PictureIntake from "./PictureIntake";
 import TelegramDrafts from "./TelegramDrafts";
@@ -207,7 +207,7 @@ export default function ClientsTab() {
             <div className={gf("state")}><label>State</label><StatePicker value={form.state||""} country={form.country} onChange={v=>f("state",v)} placeholder="FL" /></div>
           </div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-            <div className={gf("zip")}><label>ZIP Code</label><input value={form.zip||""} onChange={e=>f("zip",e.target.value)} onFocus={()=>setZipTyping(true)} onBlur={()=>setZipTyping(false)} placeholder="33101" /></div>
+            <div className={gf("zip")}><label>ZIP Code</label><input inputMode={zipKeys(form)} value={form.zip||""} onChange={e=>f("zip",e.target.value)} onFocus={()=>setZipTyping(true)} onBlur={()=>setZipTyping(false)} placeholder="33101" /></div>
             <div className={gf("country")}><label>Country</label><input value={form.country||""} onChange={e=>f("country",e.target.value)} placeholder="USA" /></div>
           </div>
           <ZipNote parts={form} typing={zipTyping} />

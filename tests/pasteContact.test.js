@@ -163,3 +163,56 @@ test("paste to fill: a sentence is not a name, while a name written in lower cas
   assert.deepEqual(guessContact("jane smith\njane@example.com").fields, { first: "jane", last: "smith", email: "jane@example.com" });
   assert.deepEqual(guessContact("Mary Best\nmary@example.com").fields, { first: "Mary", last: "Best", email: "mary@example.com" }, "a capitalised surname that is also a word");
 });
+
+// ── Accents and a greeting (2026-12-16: "¡Hola! Soy Marta Solís" left no name, "Soy" was taken for a first name, and a
+// name written with its accent as two code points was refused). Each test fails on b6a8f30. Invented people only.
+const nameOf = (text, opts) => { const f = guessContact(text, opts).fields; return [f.first, f.last]; };
+test("accents: a name comes into the name boxes exactly as written, Solís, Muñoz, Peña, José, Ramírez, however it was typed", () => {
+  assert.deepEqual(nameOf("Marta Solís\n14 Calle Peña, Miami FL 33101"), ["Marta", "Solís"]);
+  assert.deepEqual(nameOf("Elena Muñoz Peña\n200 Calle Ocho\nMiami, FL 33135"), ["Elena", "Muñoz Peña"]);
+  assert.deepEqual(nameOf("José\nRamírez Quesada\n150 m sur del parque, Santa Ana, San José\n10901, Costa Rica"), ["José", "Ramírez Quesada"]);
+  // The same name with each accent written as a letter and its mark (some apps and PDFs copy it so): the same boxes.
+  const apart = "Marta Solís\n14 Calle Peña, Miami FL 33101";
+  assert.notEqual(apart, "Marta Solís\n14 Calle Peña, Miami FL 33101", "control: written apart, it is other characters");
+  const out = guessContact(apart).fields;
+  assert.deepEqual([out.first, out.last, out.street], ["Marta", "Solís", "14 Calle Peña"]);
+  assert.equal(out.last, "Solís", "one letter í, as the shop keeps it");
+});
+
+test("a greeting: \"¡Hola! Soy Marta Solís, 14 Calle Peña, Miami FL 33101\" fills Marta / Solís and the address, ¡Hola! and all", () => {
+  for (const [text, opts] of [["¡Hola! Soy Marta Solís, 14 Calle Peña, Miami FL 33101"], ["¡Hola! Soy Marta Solís\n14 Calle Peña, Miami FL 33101", { picture: true }]]) {
+    const out = guessContact(text, opts);
+    assert.deepEqual(out.fields, { first: "Marta", last: "Solís", street: "14 Calle Peña", city: "Miami", state: "FL", zip: "33101", country: "USA" }, text);
+    assert.deepEqual(out.left, [], `${text}: nothing left to check`);
+  }
+  for (const [text, name] of [["Hi Aliana, I'm Marta Solís. Please ship to 14 Calle Peña, Miami FL 33101", ["Marta", "Solís"]],
+    ["Me llamo José Ramírez Quesada\n150 m sur del parque, Santa Ana, San José\n10901, Costa Rica", ["José", "Ramírez Quesada"]],
+    ["My name is Marta Solís and I live at 14 Calle Peña, Miami FL 33101", ["Marta", "Solís"]],
+    ["This is Marta Solís\n14 Calle Peña, Miami FL 33101", ["Marta", "Solís"]]]) {
+    const out = guessContact(text).fields;
+    assert.deepEqual([out.first, out.last, out.street, out.zip], [...name, name[0] === "José" ? "150 m sur del parque" : "14 Calle Peña", name[0] === "José" ? "10901" : "33101"], text);
+  }
+  // A greeting written to Aliana, with its ¡ or without: set aside, as "Hi Aliana!" always was. A thanks the same.
+  for (const hi of ["¡Hola Aliana!", "Hola Aliana!", "¡Muchas gracias!"]) {
+    const out = guessContact(`${hi}\nMarta Solís\n14 Calle Peña, Miami FL 33101`);
+    assert.deepEqual([out.fields.first, out.fields.last, out.left], ["Marta", "Solís", []], hi);
+  }
+});
+
+test("a greeting: \"Soy\" (I am) is never a first name, and Aliana, the one written to, is never the collector", () => {
+  const out = guessContact("Soy de Costa Rica\nMarta Solís\n14 Calle Peña, Miami FL 33101");
+  assert.deepEqual([out.fields.first, out.fields.last, out.left], ["Marta", "Solís", ["Soy de Costa Rica"]]);
+  assert.deepEqual(nameOf("Hola Aliana! Soy Marta\n14 Calle Peña, Miami FL 33101"), [undefined, undefined], "one word is not a whole name");
+  assert.deepEqual(nameOf("Hola, soy yo otra vez\nMarta Solís\n14 Calle Peña, Miami FL 33101"), ["Marta", "Solís"]);
+  for (const line of ["I'm in Miami this week", "I am sending you my address", "this is for the gallery"]) {
+    const g2 = guessContact(`${line}\nMarta Solís\n14 Calle Peña, Miami FL 33101`);
+    assert.deepEqual([g2.fields.first, g2.fields.last, g2.left], ["Marta", "Solís", [line]], `${line}: kept in view, never a name`);
+  }
+});
+
+test("a chat: the name in her message, written with its accents, wins over the phone's saved name without them", () => {
+  const chat = "Marta Solis\nen linea\n¡Hola! Soy Marta Solís\n14 Calle Peña, Miami FL 33101";
+  assert.deepEqual(nameOf(chat, { picture: true }), ["Marta", "Solís"]);
+  const label = "Valeria Solis\nen linea\n¡Hola! Soy Valeria Solís\nNombre: Valeria Solis Araya\nSan José, 10101\nCosta Rica";
+  assert.deepEqual(nameOf(label, { picture: true }), ["Valeria", "Solís Araya"], "her own spelling, word by word, over a label's");
+});
