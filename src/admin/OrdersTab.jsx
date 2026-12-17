@@ -231,10 +231,11 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
   useEffect(() => { if (!adding) setPicGiven(null); }, [adding]);
   // "From Telegram" (TelegramDrafts.jsx; Andy, 2026-12-16): a draft the shop's bot took opens New Order as "From a
   // picture" does, with the piece and the price it named. Save Order deletes the draft; Cancel keeps it waiting; a
-  // picture or another draft opened instead lets go of it.
+  // picture or another draft opened instead lets go of it. A picture comes read as "From a picture" reads it: its
+  // doubts, and what the handwriting reader read or its calm line (src/lib/readDetails.js), all handed on.
   const tgDraft = useRef(null);
   const fromTelegram = (d) => {
-    fromPicture({ text: d.text, picture: d.picture, from: d.from });
+    fromPicture({ text: d.text, picture: d.picture, doubts: d.doubts, ai: d.ai, failed: d.failed, from: d.from });
     const it = d.piece ? catalog.find(i => String(i.title || "").trim().toLowerCase() === d.piece.trim().toLowerCase()) : null;
     if (d.piece) f("item_title", it ? it.title : d.piece);
     const price = d.price ?? (it ? sellPrice(it) : null);

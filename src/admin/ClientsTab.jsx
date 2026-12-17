@@ -86,9 +86,10 @@ export default function ClientsTab() {
   };
   useEffect(() => { if (!adding) { setPicGiven(null); setGuessed([]); setPastedFrom(null); } }, [adding]);
   // "From Telegram" (TelegramDrafts.jsx; Andy, 2026-12-16): a draft the shop's bot took opens New Client as "From a
-  // picture" does. Save Client deletes the draft; Cancel keeps it waiting.
+  // picture" does, a picture read the same way (its doubts, and what the handwriting reader read or its calm line, all
+  // handed on). Save Client deletes the draft; Cancel keeps it waiting.
   const tgDraft = useRef(null);
-  const fromTelegram = (d) => { fromPicture({ text: d.text, picture: d.picture, from: d.from }); tgDraft.current = d; };
+  const fromTelegram = (d) => { fromPicture({ text: d.text, picture: d.picture, doubts: d.doubts, ai: d.ai, failed: d.failed, from: d.from }); tgDraft.current = d; };
   useEffect(() => { if (!adding || editClient || picGiven?.from !== tgDraft.current?.from) tgDraft.current = null; }, [adding, editClient, picGiven]);
   const load = async () => {
     if (!supabase) { setLoading(false); return; }

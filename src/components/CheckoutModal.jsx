@@ -734,7 +734,7 @@ export default function CheckoutModal({ items, settings, onClose, onSuccess, onP
               </div>
               {/* The ZIP's note sits right under its box on a phone, and under the ZIP and Country on a computer (src/index.css). */}
               <div className="checkout-two checkout-zip-row">
-                <div className="fld"><label htmlFor="co-zip">ZIP</label><input id="co-zip" autoComplete="postal-code" inputMode={zipKeys(customer)} value={customer.zip} onChange={e=>cv("zip",e.target.value)} onFocus={()=>setZipTyping(true)} onBlur={()=>setZipTyping(false)} placeholder="33101" /></div>
+                <div className="fld"><label htmlFor="co-zip">ZIP / Postal code</label><input id="co-zip" autoComplete="postal-code" inputMode={zipKeys(customer)} value={customer.zip} onChange={e=>cv("zip",e.target.value)} onFocus={()=>setZipTyping(true)} onBlur={()=>setZipTyping(false)} placeholder="33101" /></div>
                 <ZipNote parts={customer} typing={zipTyping} />
                 <div className="fld"><label htmlFor="co-country">Country</label><input id="co-country" autoComplete="country-name" value={customer.country} onChange={e=>cv("country",e.target.value)} placeholder="USA" /></div>
               </div>

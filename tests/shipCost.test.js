@@ -820,7 +820,10 @@ test("From Costa Rica: hidden from collectors, like the rest: only Admin's files
   // ...and only Admin loads it (api/_lib/telegram.js: the shop's Telegram bot, which answers only Admin's paired chats).
   // src/lib/aiReader.js: Admin's handwriting reader (2026-12-16), itself loaded only by Admin's screens (checked here too).
   assert.ok(all.filter((f) => /from "[./\w]*\/pasteContact(\.js)?"/.test(read(f))).every((f) => f.startsWith("src/admin/") || f === "api/_lib/telegram.js" || f === "src/lib/aiReader.js"), "...and only Admin loads it");
-  assert.ok(all.filter((f) => /from "[./\w]*\/aiReader(\.js)?"/.test(read(f))).every((f) => f.startsWith("src/admin/") || f === "api/admin.js"), "...and only Admin loads the handwriting reader");
+  // src/lib/readDetails.js (2026-12-17): the one way Admin's picture doors read, itself loaded only by Admin's screens.
+  assert.ok(all.filter((f) => /from "[./\w]*\/aiReader(\.js)?"/.test(read(f))).every((f) => f.startsWith("src/admin/") || f === "api/admin.js" || f === "src/lib/readDetails.js"), "...and only Admin loads the handwriting reader");
+  const readers = all.filter((f) => /from "[./\w]*\/readDetails(\.js)?"/.test(read(f)));
+  assert.ok(readers.length >= 3 && readers.every((f) => f.startsWith("src/admin/")), `...and only Admin's screens load the way they read: ${readers}`);
   // Control: the scan sees the buyer's side.
   assert.ok(all.includes("api/catalog-feed.js") && all.includes("api/_lib/emails.js") && all.includes("src/pages/InvoicePage.jsx") && all.includes("src/pages/CartPage.jsx"));
   // A collector's invoice page and their signed-in orders, with a Costa Rica note kept for the order.

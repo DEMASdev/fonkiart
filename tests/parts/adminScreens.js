@@ -13,20 +13,24 @@ export const DATA = { items: [], settings: {}, categories: [] };
 // helpers, on a stand-in reader (no tesseract in the tests). readPicture(file) -> the text it "read"; by default nothing.
 export const pictureReader = async (readPicture = async () => "") => {
   const real = await load("src/lib/pictureText.js");
-  return { readPictureText: (file, onStep) => readPicture(file, onStep), pictureIn: real.pictureIn, textIn: real.textIn };
+  return { readPictureText: (file, onStep, opts) => readPicture(file, onStep, opts), pictureIn: real.pictureIn, textIn: real.textIn };
 };
 // The handwriting reader (src/lib/aiReader.js): off (no key on the server, nothing sent anywhere) unless a test gives
 // its own, e.g. the real one on a made-up server (tests/aiReader.test.js).
 export const AI_OFF = { aiReaderOn: async () => false, smarterRead: async () => null, costWords: () => "", aiFacts: () => [] };
+// The one way every door reads a picture (src/lib/readDetails.js): the real one, on the reader and the handwriting
+// reader given.
+export const readDetailsOn = (pictureText, ai = AI_OFF) => part("src/lib/readDetails.js", { "./pictureText": pictureText, "./aiReader": ai });
 // "From Telegram" (TelegramDrafts.jsx): quiet (nothing waiting) unless telegram, the server's answers for it, is given.
 export async function addressBits({ readPicture, telegram, ai = AI_OFF } = {}) {
   const usStates = await load("src/lib/usStates.js");
   const pictureText = await pictureReader(readPicture);
+  const readDetails = await readDetailsOn(pictureText, ai);
   return {
     "./StatePicker": await part("src/admin/StatePicker.jsx", { "../lib/usStates": usStates }),
-    "./PasteToFill": await part("src/admin/PasteToFill.jsx", { "../lib/pasteContact": await load("src/lib/pasteContact.js"), "../lib/pictureText": pictureText, "../lib/aiReader": ai, "./InfoTip": await part("src/admin/InfoTip.jsx") }),
-    "./PictureIntake": await part("src/admin/PictureIntake.jsx", { "../lib/pictureText": pictureText, "../lib/aiReader": ai }),
-    "./TelegramDrafts": telegram ? await part("src/admin/TelegramDrafts.jsx", { "../lib/adminDb": { adminAction: telegram }, "../lib/pictureText": pictureText, "../lib/pasteContact": await load("src/lib/pasteContact.js") }) : nothing,
+    "./PasteToFill": await part("src/admin/PasteToFill.jsx", { "../lib/pasteContact": await load("src/lib/pasteContact.js"), "../lib/pictureText": pictureText, "../lib/aiReader": ai, "../lib/readDetails": readDetails, "./InfoTip": await part("src/admin/InfoTip.jsx") }),
+    "./PictureIntake": await part("src/admin/PictureIntake.jsx", { "../lib/pictureText": pictureText, "../lib/aiReader": ai, "../lib/readDetails": readDetails }),
+    "./TelegramDrafts": telegram ? await part("src/admin/TelegramDrafts.jsx", { "../lib/adminDb": { adminAction: telegram }, "../lib/readDetails": readDetails, "../lib/aiReader": ai, "../lib/pasteContact": await load("src/lib/pasteContact.js") }) : nothing,
   };
 }
 const COUPONS = async () => ({ coupons: {}, choose: true, percent: 15 });

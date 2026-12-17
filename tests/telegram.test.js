@@ -470,11 +470,133 @@ test("Orders: a picture draft is fetched privately, read in this browser, and op
   } finally { globalThis.fetch = was; }
 });
 
-async function clientsTab(tg) {
+// ── A Telegram picture, read exactly as "From a picture" reads it (2026-12-17) ──
+// Andy, 2026-12-16: "the picture reading should be smarter!!" and "for example i msg x number with structure". "From a
+// picture" asks the free reader for the words it was least sure of and names the boxes they filled; a handwritten photo
+// it can't read goes on to Claude when DEMAS's key is set. A Telegram picture now takes the very same steps
+// (src/lib/readDetails.js). Each test fails on f78e9b9, where a Telegram picture was read without its doubts and never
+// reached Claude. Invented collectors and made-up answers only; Anthropic and Telegram are never called.
+const SLIPS = "PERRY ViNCENT\n58 Coral Reef Rd\nKey LARGO, EL 33O37\n3O5-555-O177\nperry.vincent@gmial.com";
+// The free reader as it is: the words alone, or, asked for its detail, the words, its doubts and whether it was a photo.
+const reader = (text, doubts, photo, asked = []) => async (f, step, opts) => { asked.push(opts); return opts?.detail ? { text, doubts, photo } : text; };
+const pictureDraft = (over = {}) => fakeAdminAction([{ id: "5550002-31", at: "2026-12-17T14:50:00Z", from: "Aliana", kind: "picture", text: "", piece: null, price: null, found: {}, ...over }]);
+async function withPicture(fn) {
+  const was = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, status: 200, blob: async () => new Blob([new Uint8Array([255, 216, 255])], { type: "image/jpeg" }) });
+  try { return await fn(); } finally { globalThis.fetch = was; }
+}
+// What the shop's own server answers for the handwriting reader (api/_lib/aiReader.js's shape), made up here: Admin's
+// browser side is the real src/lib/aiReader.js. hold: a promise the answer waits on, to see the row while Claude reads.
+const NOTE = { text: "Wren Calloway\n\n77 Junipr Ln\nAsheville, NC 2880l", doubts: ["Junipr", "2880l"] };
+const CLAUDE = { ok: true, fields: { first: "Wren", last: "Calloway", email: "", phone: "", street: "77 Juniper Ln", city: "Asheville", state: "NC", zip: "28801", country: "" },
+  unsure: ["street"], lines: ["Wren Calloway", "77 Juniper Ln", "Asheville, NC 28801"], tokens: { in: 2650, out: 180 }, cost: 0.000355 };
+async function handwriting({ on = true, answer = async () => CLAUDE } = {}) {
+  const kinds = [];
+  const adminAction = async (kind) => {
+    kinds.push(kind);
+    if (kind === "ai-status") return { on };
+    if (kind === "ai-read") return answer();
+    return { ok: true };
+  };
+  const ai = await part("src/lib/aiReader.js", {
+    "./adminDb": { adminAction }, "./pasteContact": await load("src/lib/pasteContact.js"), "./usStates": await load("src/lib/usStates.js"),
+    "./pictureText": { shrinkPicture: async () => ({ data: "bWFkZS11cA==", media: "image/jpeg", width: 900, height: 700, tokens: 840 }) },
+  });
+  return { ai, kinds };
+}
+
+test("Orders: a Telegram picture is read as 'From a picture' reads it: its doubts asked for, the boxes it was least sure of named, the slips mended for Privacy too", () => withPicture(async () => {
+  const tg = pictureDraft(), asked = [];
+  const { screen } = await ordersTab({ Orders: [], Clients: [] }, { telegram: tg.act, readPicture: reader(SLIPS, ["ViNCENT", "Coral"], false, asked) });
+  await screen.press("From Telegram (1)"); await settle();
+  OPEN_ROW(screen, 0).props.onClick(); await settle(); await settle();
+  assert.deepEqual(asked, [{ detail: true }], "the reader is asked for its doubts, as From a picture asks");
+  assert.deepEqual(["e.g. Jane", "e.g. Smith", "e.g. 123 Main St", "e.g. Miami", "e.g. 33101", "e.g. +1 305 000 0000", "e.g. jane@email.com"].map((p) => box(screen, p).props.value),
+    ["Perry", "Vincent", "58 Coral Reef Rd", "Key Largo", "33037", "305-555-0177", "perry.vincent@gmail.com"], "the reader's slips mended");
+  assert.match(screen.text(), /Read from the picture: [^.]+\. Marked in pink; check them against the picture, then save\. Hardest to read: last name and street\. Check those first\./);
+  const [, { found }] = tg.asked.find(([k]) => k === "intake-read");
+  assert.deepEqual([found.first, found.last, found.email], ["Perry", "Vincent", "perry.vincent@gmail.com"], "Privacy finds the draft by the email as the form has it");
+  assert.doesNotMatch(screen.text(), /Read by Claude/, "a screenshot stays on this device");
+  screen.close();
+}));
+
+test("Clients: a handwritten Telegram photo goes on to Claude: 'Reading the handwriting…' in its row, then New Client filled and marked, 'Read by Claude' with its cost; the words typed with it fill only what Claude left empty", () => withPicture(async () => {
+  let let_go;
+  const hold = new Promise((r) => { let_go = r; });
+  const { ai, kinds } = await handwriting({ answer: async () => { await hold; return CLAUDE; } });
+  const tg = pictureDraft({ text: "wren.calloway@example.com\n99 Wrong Way" });
+  const { db, screen } = await clientsTab(tg.act, { readPicture: reader(NOTE.text, NOTE.doubts, true), ai });
+  await screen.press("From Telegram (1)"); await settle();
+  assert.match(screen.text(dialog(screen)), /A handwritten photo this device can't read goes once to Claude, Anthropic's AI, to be read\./, "said before it goes, as From a picture says it");
+  OPEN_ROW(screen, 0).props.onClick(); await settle(); await settle();
+  assert.match(screen.text(dialog(screen)), /Reading the handwriting…/, "the row says so while Claude reads");
+  let_go(); await settle(); await settle();
+  assert.equal(dialog(screen), undefined, "then the window closes onto the form");
+  assert.deepEqual(kinds, ["ai-status", "ai-read"], "the photo went once");
+  assert.equal(box(screen, "Jane Smith").props.value, "Wren Calloway");
+  assert.equal(box(screen, "123 Main St").props.value, "77 Juniper Ln", "Claude's street, not the caption's");
+  assert.equal(box(screen, "Miami").props.value, "Asheville");
+  assert.equal(box(screen, "33101").props.value, "28801");
+  assert.equal(box(screen, "jane@email.com").props.value, "wren.calloway@example.com", "the email typed with the photo, where Claude found none");
+  assert.match(screen.text(), /Read by Claude, Anthropic's AI: about 1\/28 of a cent\./);
+  assert.match(screen.text(), /Hardest to read: street\. Check that first\./);
+  assert.ok(pinkCount(screen) >= 5, `the boxes filled are marked until touched (${pinkCount(screen)})`);
+  const [, { found }] = tg.asked.find(([k]) => k === "intake-read");
+  assert.deepEqual([found.first, found.last, found.email], ["Wren", "Calloway", "wren.calloway@example.com"]);
+  assert.equal(db.writes().length, 0, "nothing saved yet");
+  await screen.press("Save Client"); await settle();
+  assert.deepEqual([db.rows.Clients[0].name, db.rows.Clients[0].email, db.rows.Clients[0].address], ["Wren Calloway", "wren.calloway@example.com", "77 Juniper Ln"]);
+  assert.deepEqual(tg.asked.find(([k]) => k === "intake-drop"), ["intake-drop", { id: "5550002-31" }], "saved: the draft is deleted");
+  screen.close();
+}));
+
+test("Clients: a Telegram photo Claude couldn't help with keeps this device's reading, with the same calm line; with the reader off, nothing goes out and nothing says it does", () => withPicture(async () => {
+  const quiet = console.warn;
+  console.warn = () => {};
+  try {
+    const down = await handwriting({ answer: async () => ({ ok: false, why: "late" }) });
+    let t = await clientsTab(pictureDraft().act, { readPicture: reader(NOTE.text, NOTE.doubts, true), ai: down.ai });
+    await t.screen.press("From Telegram (1)"); await settle();
+    OPEN_ROW(t.screen, 0).props.onClick(); await settle(); await settle();
+    assert.deepEqual(down.kinds, ["ai-status", "ai-read"]);
+    assert.equal(box(t.screen, "123 Main St").props.value, "77 Junipr Ln", "this device's reading stands");
+    assert.match(t.screen.text(), /The handwriting reader couldn't help with this one just now, so the boxes hold what this device read\./);
+    assert.match(t.screen.text(), /Hardest to read: street and ZIP\. Check those first\./, "this device's doubts, named as From a picture names them");
+    assert.doesNotMatch(t.screen.text(), /Read by Claude/);
+    t.screen.close();
+
+    const off = await handwriting({ on: false });
+    t = await clientsTab(pictureDraft().act, { readPicture: reader(NOTE.text, NOTE.doubts, true), ai: off.ai });
+    await t.screen.press("From Telegram (1)"); await settle();
+    assert.doesNotMatch(t.screen.text(dialog(t.screen)), /Claude/, "off: no word of Claude");
+    OPEN_ROW(t.screen, 0).props.onClick(); await settle(); await settle();
+    assert.ok(!off.kinds.includes("ai-read"), "off: the photo goes nowhere");
+    assert.equal(box(t.screen, "Jane Smith").props.value, "Wren Calloway");
+    assert.doesNotMatch(t.screen.text(), /Read by Claude|couldn't help/);
+    t.screen.close();
+  } finally { console.warn = quiet; }
+}));
+
+test("one way to read a picture: From a picture, the Picture in the paste box and From Telegram all read through src/lib/readDetails.js, never a copy of its steps", () => {
+  const direct = /\b(readPictureText|smarterRead)\s*\(/;
+  for (const f of ["src/admin/PictureIntake.jsx", "src/admin/PasteToFill.jsx", "src/admin/TelegramDrafts.jsx"]) {
+    const code = read(f);
+    assert.match(code, /^import \{ readDetails \} from "\.\.\/lib\/readDetails";$/m, `${f}: the one way`);
+    assert.match(code, /\breadDetails\(/, `${f}: used`);
+    assert.doesNotMatch(code, direct, `${f}: no step of its own`);
+  }
+  assert.match("const got = await readPictureText(file, step);", direct, "control: the scan sees a step of its own");
+  const one = read("src/lib/readDetails.js");
+  assert.match(one, /readPictureText\(file, onStep, \{ detail: true \}\)/, "the free reader, asked for its doubts");
+  assert.match(one, /smarterRead\(file, /, "then the handwriting reader");
+  assert.doesNotMatch(read("src/admin/TelegramDrafts.jsx"), /api\.telegram\.org/, "Admin never calls Telegram");
+});
+
+async function clientsTab(tg, { readPicture, ai } = {}) {
   const db = fakeAdminDb({ Clients: [], Orders: [] });
   const useOnce = await part("src/lib/useOnce.js");
   const Tab = await component("src/admin/ClientsTab.jsx", {
-    ...(await addressBits({ telegram: tg })), "../lib/adminDb": { adminDb: db.adminDb, adminAction: async () => ({ ok: true }) },
+    ...(await addressBits({ telegram: tg, readPicture, ai })), "../lib/adminDb": { adminDb: db.adminDb, adminAction: async () => ({ ok: true }) },
     "../components/PasswordInput": nothing, "../components/PasswordRules": nothing, "../components/CopyButton": nothing,
     "../lib/pwRules": { pwRulesMet: () => true }, "../lib/newPassword": { makePassword: () => "", collectorNote: () => "" },
     "./AskRow": { default: (await part("src/admin/AskRow.jsx", { "../lib/useOnce": useOnce })).default }, "../lib/useOnce": useOnce,

@@ -16,7 +16,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import { component, draw, load, part, read, settle } from "./parts/screen.js";
-import { AI_OFF, ordersTab } from "./parts/adminScreens.js";
+import { AI_OFF, ordersTab, readDetailsOn } from "./parts/adminScreens.js";
 
 const DIR = "tests/fixtures/picture-reading/";
 const pc = await load("src/lib/pasteContact.js");
@@ -256,7 +256,8 @@ test("the window asks the reader for its doubts and hands them on; a reader that
   const pictureIn = (await load("src/lib/pictureText.js")).pictureIn, textIn = (await load("src/lib/pictureText.js")).textIn;
   for (const gives of [{ text: "Ana Demo", doubts: ["Demo"] }, "Ana Demo"]) {
     const asked = [], got = [];
-    const Intake = await component("src/admin/PictureIntake.jsx", { "../lib/pictureText": { readPictureText: async (f, step, opts) => { asked.push(opts); return gives; }, pictureIn, textIn }, "../lib/aiReader": AI_OFF });
+    const pictureText = { readPictureText: async (f, step, opts) => { asked.push(opts); return gives; }, pictureIn, textIn };
+    const Intake = await component("src/admin/PictureIntake.jsx", { "../lib/pictureText": pictureText, "../lib/aiReader": AI_OFF, "../lib/readDetails": await readDetailsOn(pictureText) });
     const screen = draw(Intake, { what: "order", onRead: (r) => got.push(r) });
     await settle();
     screen.find((n) => n.props["aria-label"] === "From a picture")[0].props.onClick(); await settle();

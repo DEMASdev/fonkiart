@@ -3133,6 +3133,36 @@ test("BUYER ZIP, the keyboard, the invoice page: the number pad only for a US ad
   }
 });
 
+// "ZIP / Postal code" (2026-12-17): the checkout's box said "ZIP", a US word, to a collector in London too. It now names
+// both, calmly; the US note keeps its own words exactly. The invoice page already read "ZIP / postal code", in the
+// sentence case of its neighbours ("State / province"), and Admin's own boxes stay "ZIP Code". Fails on f78e9b9.
+test("BUYER ZIP, the label: the checkout asks for a 'ZIP / Postal code', so a collector in London is asked for her postcode; the US note keeps its words", async () => {
+  const label = (root) => textOf(only(root, "label of the ZIP box", n => n.type === "label" && n.props.htmlFor === "co-zip")).trim();
+  let root = await checkoutDetails();
+  assert.equal(label(root), "ZIP / Postal code");
+  typeIn(field(root, "address-level2"), "London");
+  typeIn(field(root, "postal-code"), "SW1A 1AA");
+  typeIn(field(root, "country-name"), "United Kingdom"); await settle();
+  assert.deepEqual([zipNotes(root), zipWaits(root)], [[], []], "her postcode is her own");
+  await choose(root, "Zelle");
+  click(button(root, "✓ I've Sent the Payment")); await settle();
+  assert.deepEqual([server.orders()[0].customer.zip, server.orders()[0].customer.country], ["SW1A 1AA", "United Kingdom"]);
+
+  root = await checkoutDetails();
+  typeIn(field(root, "postal-code"), "3303"); await settle();
+  assert.deepEqual(zipNotes(root), ["A US ZIP has 5 digits, e.g. 33036"], "the US note, word for word");
+  assert.doesNotMatch(label(root), /error|invalid|\p{Extended_Pictographic}/iu, "gallery voice");
+
+  const { root: inv } = await invoiceShipForm({ country: "United Kingdom", state: "" });
+  const invLabel = only(inv, "label of the invoice's ZIP box", n => n.type === "label" && findAll(n, c => c.type === "input" && c.props.autoComplete === "postal-code").length === 1);
+  assert.equal(textOf(invLabel).trim(), "ZIP / postal code", "control: the invoice page already named both");
+  for (const file of ["admin/OrdersTab.jsx", "admin/ClientsTab.jsx"]) {
+    const code = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    assert.match(code, /<label>ZIP Code<\/label>/, `control: ${file} keeps its own label`);
+    assert.doesNotMatch(code, /Postal code/, `control: ${file} untouched`);
+  }
+});
+
 test("BUYER ZIP: one rule for the whole shop, Admin's own, never a copy; its words calm, 16px, in the plum of its note", async () => {
   for (const file of ["components/CheckoutModal.jsx", "pages/InvoicePage.jsx"]) {
     const code = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");

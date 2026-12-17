@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { readPictureText, pictureIn, textIn } from "../lib/pictureText";
-import { aiReaderOn, smarterRead } from "../lib/aiReader";
+import { pictureIn, textIn } from "../lib/pictureText";
+import { aiReaderOn } from "../lib/aiReader";
+import { readDetails } from "../lib/readDetails";
 import "./pictureIntake.css";
 
 // "From a picture" beside + Add Order (Orders) and + Add Client (Clients). Andy, 2026-12-16: "i need a hoover over add
@@ -59,11 +60,17 @@ export default function PictureIntake({ onRead, what = "order", startOpen = fals
     setErr(""); setReading({ url }); setProgress(0); setFirst(false); setHand(false);
     let got;
     try {
-      got = await readPictureText(file, (m) => {
-        if (mine !== ticket.current) return;
-        if (/loading|initiali/i.test(m?.status || "")) setFirst(true);
-        if (m?.status === "recognizing text") { setFirst(false); setProgress(Math.round((m.progress || 0) * 100)); }
-      }, { detail: true });
+      // The free reader with its doubts, then, for a handwritten photo it is unsure of, the handwriting reader
+      // (src/lib/readDetails.js, the one way every door reads a picture). Closed or replaced meanwhile: nothing more.
+      got = await readDetails(file, {
+        onStep: (m) => {
+          if (mine !== ticket.current) return;
+          if (/loading|initiali/i.test(m?.status || "")) setFirst(true);
+          if (m?.status === "recognizing text") { setFirst(false); setProgress(Math.round((m.progress || 0) * 100)); }
+        },
+        onSend: () => { if (mine === ticket.current) setHand(true); },
+        wanted: () => mine === ticket.current,
+      });
     } catch (e) {
       URL.revokeObjectURL?.(url);
       if (mine !== ticket.current) return;
@@ -71,15 +78,10 @@ export default function PictureIntake({ onRead, what = "order", startOpen = fals
       setErr(`The picture couldn't be read just now (${e?.message || "unknown error"}). Try it again, or close this and type the details in.`);
       return;
     }
-    const text = typeof got === "string" ? got : String(got?.text || "");
-    const doubts = typeof got === "string" ? [] : got?.doubts || [];
-    if (mine !== ticket.current) { URL.revokeObjectURL?.(url); return; }
-    // A handwritten photo the free reader is unsure of: on to the handwriting reader (never throws; null = not needed).
-    const more = await smarterRead(file, { text, doubts, photo: typeof got === "object" && got?.photo === true }, { onSend: () => { if (mine === ticket.current) setHand(true); } });
-    if (mine !== ticket.current) { URL.revokeObjectURL?.(url); return; }
+    if (!got || mine !== ticket.current) { URL.revokeObjectURL?.(url); return; }
     handed.current = true;
     setOpen(false); setReading(null); setProgress(0); setFirst(false); setHand(false);
-    onRead({ text, picture: { url, name: file.name || "" }, doubts, ...(more?.ai ? { ai: more.ai } : {}), ...(more?.failed ? { failed: more.failed } : {}) });
+    onRead({ ...got, picture: { url, name: file.name || "" } });
   };
   const fromText = (text) => { if (!text.trim()) return; handed.current = true; close(); onRead({ text, picture: null }); };
   // A paste anywhere while the window is open: a picture is read, text goes straight to the form.

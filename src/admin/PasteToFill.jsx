@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { guessContact, tidyText, doubtfulKeys } from "../lib/pasteContact";
-import { readPictureText, pictureIn } from "../lib/pictureText";
-import { smarterRead, costWords, aiFacts } from "../lib/aiReader";
+import { pictureIn } from "../lib/pictureText";
+import { costWords, aiFacts } from "../lib/aiReader";
+import { readDetails } from "../lib/readDetails";
 import InfoTip from "./InfoTip";
 import "./adminTight.css";
 import "./pictureIntake.css";
@@ -92,18 +93,17 @@ export default function PasteToFill({ onFill, onClear, only, given }) {
     showPic({ url: URL.createObjectURL(f), name: f.name || "" });
     setReading(true); setErr(""); setSaid(null); setCalm("");
     try {
-      const got = await readPictureText(f, undefined, { detail: true });
-      const raw = typeof got === "string" ? got : String(got?.text || "");
-      doubts.current = typeof got === "string" ? [] : got?.doubts || [];
-      // A handwritten photo the free reader is unsure of: on to the handwriting reader (never throws).
-      const more = await smarterRead(f, { text: raw, doubts: doubts.current, photo: typeof got === "object" && got?.photo === true }, { onSend: () => setReading("hand") });
-      const t = more?.ai ? String(more.ai.text || "") : tidyText(raw);
+      // The free reader with its doubts, then, for a handwritten photo it is unsure of, the handwriting reader
+      // (src/lib/readDetails.js, the one way every door reads a picture).
+      const got = await readDetails(f, { onSend: () => setReading("hand") });
+      doubts.current = got.doubts;
+      const t = got.ai ? String(got.ai.text || "") : tidyText(got.text);
       const was = typed.current;
       const next = !was.trim() || was === fromPic.current ? t : `${was}\n${t}`;
       fromPic.current = next === t ? t : null;
       setText(next);
-      if (more?.ai) fillAi(more.ai); else fill(next, true);
-      setCalm(more?.failed || "");
+      if (got.ai) fillAi(got.ai); else fill(next, true);
+      setCalm(got.failed || "");
     } catch (e) {
       setErr(`The picture couldn't be read just now (${e?.message || "unknown error"}). It stays here to type from, or try Picture again.`);
     } finally {
