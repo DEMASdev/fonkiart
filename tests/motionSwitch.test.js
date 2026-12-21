@@ -197,7 +197,7 @@ test("the Home window follows the switch: the shop hands Home the switch itself,
   assert.match(app, /^import \{ useMotion \} from "\.\/lib\/motion";$/m);
   assert.match(app, /^ {2}const motion = useMotion\(\);$/m, "read once, at the top of the shop");
   assert.match(app, /<HomePage setPage=\{goToPage\} data=\{mergedData\} onView=\{setDeepModal\} motion=\{motion\} \/>/, "and handed to Home");
-  assert.match(read("src/pages/HomePage.jsx"), /const turning = motion && show\.turns && !hover && !focus;/, "Home turns only while it is on (tests/heroShow.test.js: off hangs three still pieces)");
+  assert.match(read("src/pages/HomePage.jsx"), /const runway = useMemo\(\(\) => heroRunway\(show, motion\), \[show, motion\]\);/, "Home's runway glides only while it is on (tests/heroShow.test.js: off hangs three still pieces)");
   // The switch, live: a screen that reads it is drawn again the moment it flips.
   const sw = await motion();
   sw.setMotion(true);

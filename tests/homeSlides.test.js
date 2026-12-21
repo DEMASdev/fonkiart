@@ -6,6 +6,8 @@
 // the three are chosen from it and the art that has arrived (src/lib/heroSlides.js); while the art is on its way
 // the window holds three soft resting frames in the pieces' places. Screens drawn from the live files, fake
 // pieces, no browser. On the Home page before this change (e4f5df6) the first two tests fail.
+// 2026-12-21: with four or more for sale the window is a runway of the pieces (tests/heroRunway.test.js); the
+// still three hang when Animations is off. Both are checked here: the art fills the window the moment it arrives.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { React, component, draw, part, read, load } from "./parts/screen.js";
@@ -13,10 +15,12 @@ import { React, component, draw, part, read, load } from "./parts/screen.js";
 const PIECES = Array.from({ length: 6 }, (_, i) => ({ id: 101 + i, title: `Test Piece ${i + 1}`, category: "Ocean", image: `https://img.example.test/p${i + 1}.jpg`, price: 500 + i }));
 const NO_PICTURE = { id: 999, title: "Test No Picture", category: "Ocean", image: "", price: 100 };
 const Pic = ({ src, alt }) => ({ type: "img", props: { src, alt } });
+// The runway, standing in: its real line, one picture per piece (the runway itself: tests/heroRunway.test.js).
+const Runway = ({ pieces }) => ({ type: "div", props: { className: "hero-reel", children: pieces.map((x) => ({ type: "img", props: { src: x.image, alt: x.title } })) } });
 const home = async () => component("src/pages/HomePage.jsx", {
   react: React, "../components/CollectorsSection": { default: () => null }, "../utils/hover": { mouseHover: () => ({}) },
-  "../components/Pic": { default: Pic }, "../lib/a11y": await part("src/lib/a11y.js"), "../lib/img": await load("src/lib/img.js"),
-  "../lib/heroShow": await load("src/lib/heroShow.js"),
+  "../components/Pic": { default: Pic }, "../lib/a11y": await part("src/lib/a11y.js"),
+  "../lib/heroShow": await load("src/lib/heroShow.js"), "../components/HeroRunway": { default: Runway }, "../lib/heroRunway": await load("src/lib/heroRunway.js"),
 });
 const classes = (n) => String(n.props.className || "").split(" ");
 const windowOf = (p) => { const [w] = p.find((n) => classes(n).includes("hero-right")); assert.ok(w, "the window (.hero-right) is drawn"); return w; };
@@ -26,17 +30,19 @@ const resting = (p) => p.find((n) => classes(n).includes("hero-rest"), windowOf(
 const settingsOnly = { items: [], categories: ["Ocean"], settings: {} };
 const withArt = (items) => ({ ...settingsOnly, items });
 
-test("a first visit: Home opens before the art is in, and the three pieces fill the window the moment it arrives", async () => {
-  const p = draw(await home(), { data: settingsOnly, setPage() {} });
-  assert.deepEqual(shown(p), [], "no art yet, no pieces yet");
-  p.give({ data: withArt([NO_PICTURE, ...PIECES]) });
-  const three = shown(p);
-  assert.equal(three.length, 3, `three pieces in the window once the art is in (shown: ${three.length})`);
-  assert.equal(new Set(three).size, 3, "three different pieces");
-  for (const src of three) assert.ok(PIECES.some((x) => x.image === src), `${src} is one of the shop's pieces with a picture`);
-  assert.equal(resting(p).length, 0, "the resting frames give their places to the pieces");
-  assert.ok(p.buttons().includes("Shop the Collection →"), "the window's own way to the collection is still there");
-  p.close();
+test("a first visit: Home opens before the art is in, and the pieces fill the window the moment it arrives (the still three, or the runway)", async () => {
+  for (const [motion, want] of [[false, 3], [true, PIECES.length]]) {
+    const p = draw(await home(), { data: settingsOnly, setPage() {}, motion });
+    assert.deepEqual(shown(p), [], "no art yet, no pieces yet");
+    p.give({ data: withArt([NO_PICTURE, ...PIECES]) });
+    const now = shown(p);
+    assert.equal(now.length, want, `${want} pieces in the window once the art is in, Animations ${motion ? "on" : "off"} (shown: ${now.length})`);
+    assert.equal(new Set(now).size, want, "each a different piece");
+    for (const src of now) assert.ok(PIECES.some((x) => x.image === src), `${src} is one of the shop's pieces with a picture`);
+    assert.equal(resting(p).length, 0, "the resting frames give their places to the pieces");
+    assert.ok(p.buttons().includes("Shop the Collection →"), "the window's own way to the collection is still there");
+    p.close();
+  }
 });
 
 test("while the art is on its way: three soft resting frames in the pieces' own places, never an empty white box", async () => {
@@ -56,23 +62,26 @@ test("while the art is on its way: three soft resting frames in the pieces' own 
   p.close();
 });
 
-test("the three stay the same through every draw, the collection read again, a piece's price changed (they change only as the window turns, tests/heroShow.test.js)", async (t) => {
-  const Home = await home();
-  const random = t.mock.method(Math, "random", () => 0.4242);
-  const p = draw(Home, { data: settingsOnly, setPage() {} });
-  const drawnOnce = random.mock.callCount();
-  assert.equal(drawnOnce, 1, "one number drawn for the visit, at its first draw");
-  p.give({ data: withArt(PIECES) });
-  const three = shown(p);
-  assert.equal(three.length, 3);
-  p.give({ setPage() {} });
-  assert.deepEqual(shown(p), three, "drawn again: the same three, in the same order");
-  p.give({ data: withArt(PIECES.map((x) => ({ ...x }))) });
-  assert.deepEqual(shown(p), three, "the collection read again (new copies, the same pieces): the same three");
-  p.give({ data: withArt([...PIECES].reverse().map((x) => ({ ...x, price: x.price + 50 }))) });
-  assert.deepEqual(shown(p), three, "another order and new prices: the same three");
-  assert.equal(random.mock.callCount(), drawnOnce, "no new number after the first draw");
-  p.close();
+test("the pieces stay the same through every draw, the collection read again, a piece's price changed (the still three and the runway's line alike)", async (t) => {
+  for (const motion of [false, true]) {
+    const Home = await home();
+    const random = t.mock.method(Math, "random", () => 0.4242);
+    const p = draw(Home, { data: settingsOnly, setPage() {}, motion });
+    const drawnOnce = random.mock.callCount();
+    assert.equal(drawnOnce, 1, "one number drawn for the visit, at its first draw");
+    p.give({ data: withArt(PIECES) });
+    const three = shown(p);
+    assert.equal(three.length, motion ? PIECES.length : 3);
+    p.give({ setPage() {} });
+    assert.deepEqual(shown(p), three, "drawn again: the same three, in the same order");
+    p.give({ data: withArt(PIECES.map((x) => ({ ...x }))) });
+    assert.deepEqual(shown(p), three, "the collection read again (new copies, the same pieces): the same three");
+    p.give({ data: withArt([...PIECES].reverse().map((x) => ({ ...x, price: x.price + 50 }))) });
+    assert.deepEqual(shown(p), three, "another order and new prices: the same three");
+    assert.equal(random.mock.callCount(), drawnOnce, "no new number after the first draw");
+    p.close();
+    random.mock.restore();
+  }
 });
 
 test("each visit draws its own number, so a new visit can hang a different three; only pieces with a picture", async () => {

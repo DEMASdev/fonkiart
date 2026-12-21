@@ -80,6 +80,7 @@ test("the pictures shown at their own size (the checkout's wall, the invoice pag
 // (8cef3e0), where every one was cover in a box that cut it.
 const COLLAGES = [
   ["src/index.css", ".hero-panel", "the home page's hero"],
+  ["src/heroRunway.css", ".hero-card", "the home page's runway"],
   ["src/threads.css", ".rq-hero-tile", "the conversation page's header"],
   ["src/index.css", ".wg-item", "the welcome and sign-in windows' gallery"],
 ];

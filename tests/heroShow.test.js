@@ -6,9 +6,12 @@
 // (`motion`) stops it all. The choosing and the turning are pure (src/lib/heroShow.js); the page keeps the time
 // (src/pages/HomePage.jsx). Fake pieces, no browser. On the shop before (eead6d9) every test but the controls fails:
 // there is no src/lib/heroShow.js and the window never turns.
+// 2026-12-21: the page's turning gave way to the runway (Andy: "maybe the art sliding , something nice elegant fashion
+// styles"; tests/heroRunway.test.js). The choosing here is still the window's: the runway walks these same pieces, and
+// the still window (fewer than four for sale, nothing for sale, or Animations off) hangs the first three of them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { React, component, draw, part, read, load, settle } from "./parts/screen.js";
+import { React, component, draw, part, read, load } from "./parts/screen.js";
 
 const piece = (i, more = {}) => ({ id: 200 + i, title: `Test Piece ${i}`, category: "Ocean", image: `https://img.example.test/s${i}.jpg`, price: 400 + i, ...more });
 const FOR_SALE = Array.from({ length: 8 }, (_, i) => piece(i));
@@ -113,146 +116,79 @@ test("control: the stagger and the twice-on-the-wall checks catch a window that 
 
 // ── The page ──────────────────────────────────────────────────────────────────
 const Pic = (props) => ({ type: "img", props: { ...props } }); // every prop, as the real one passes them to its <img>
+// The runway, standing in: what Home hands it is what is checked here (the runway itself: tests/heroRunway.test.js).
+const Runway = ({ pieces, open }) => ({ type: "div", props: { className: "runway-stand-in", pieces, open } });
 const home = async () => component("src/pages/HomePage.jsx", {
   react: React, "../components/CollectorsSection": { default: () => null }, "../utils/hover": { mouseHover: () => ({}) },
-  "../components/Pic": { default: Pic }, "../lib/a11y": await part("src/lib/a11y.js"), "../lib/img": await load("src/lib/img.js"),
-  "../lib/heroShow": await show(),
+  "../components/Pic": { default: Pic }, "../lib/a11y": await part("src/lib/a11y.js"),
+  "../lib/heroShow": await show(), "../components/HeroRunway": { default: Runway }, "../lib/heroRunway": await load("src/lib/heroRunway.js"),
 });
 const classes = (n) => String(n.props.className || "").split(" ");
 const one = (p, cls) => { const [n] = p.find((x) => classes(x).includes(cls)); assert.ok(n, `.${cls} is drawn`); return n; };
 const panels = (p) => p.find((n) => classes(n).includes("hero-panel"), one(p, "hero-right"));
 const now = (p) => panels(p).map((f) => { const pics = p.find((n) => n.type === "img", f); return pics[pics.length - 1].props.src; });
+const runwayOf = (p) => p.find((n) => classes(n).includes("runway-stand-in"), one(p, "hero-right"));
 const art = (items) => ({ items, categories: ["Ocean"], settings: {} });
-const { HERO_STEP_MS } = await import("../src/lib/heroShow.js").catch(() => ({ HERO_STEP_MS: 3500 }));
-// One turn's worth of time, and the promise the page waits on (the next picture) let through.
-const pass = async (t, ms = HERO_STEP_MS) => { t.mock.timers.tick(ms); await settle(); };
 
-test("the page turns: after one step the left frame takes a new piece, the old one fading beneath it once the new has come in", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const p = draw(await home(), { data: art([...SOLD, ...FOR_SALE]), setPage() {}, onView() {} });
-  const first = now(p);
-  assert.equal(new Set(first).size, 3);
-  await pass(t, HERO_STEP_MS - 1);
-  assert.deepEqual(now(p), first, "not before its time");
-  await pass(t, 1);
-  const second = now(p);
-  assert.notEqual(second[0], first[0], "the left frame has a new piece");
-  assert.deepEqual(second.slice(1), first.slice(1), "the others keep theirs");
-  assert.ok(FOR_SALE.some((x) => x.image === second[0]), "a piece for sale");
-  const left = panels(p)[0];
-  const [was, came] = p.find((n) => n.type === "img", left);
-  assert.equal(was.props.src, first[0], "the piece before stays, beneath");
-  assert.equal(was.props.alt, "", "and a screen reader is not read it");
-  assert.equal(was.props["aria-hidden"], "true");
-  assert.deepEqual(classes(was), ["hero-was"], "whole until the new one has come in");
-  assert.deepEqual(classes(came), ["is-coming"], "the new one waits unseen until its picture is in");
-  came.props.onLoad({ currentTarget: {} });
-  const [was2, came2] = p.find((n) => n.type === "img", panels(p)[0]);
-  assert.deepEqual(classes(came2), ["is-in"], "in: it rises softly into place");
-  assert.deepEqual(classes(was2), ["hero-was", "is-going"], "and the old one fades away");
-  await pass(t);
-  const third = now(p);
-  assert.notEqual(third[2], second[2], "the right frame turns next");
-  assert.equal(p.find((n) => n.type === "img", panels(p)[0]).length, 1, "the left frame holds one picture again");
-  await pass(t);
-  assert.notEqual(now(p)[1], third[1], "then the middle");
+test("four or more for sale: the band hands the runway every piece for sale, in this visit's order, and the way to open each", async (t) => {
+  t.mock.method(Math, "random", () => 0.31337);
+  const opened = [];
+  const p = draw(await home(), { data: art([...SOLD, COLLECTORS, NO_PICTURE, ...FOR_SALE]), setPage() {}, onView: (x) => opened.push(x) });
+  const [r] = runwayOf(p);
+  assert.ok(r, "the runway is in the band");
+  const { heroShow } = await show();
+  assert.deepEqual(ids(r.props.pieces), ids(heroShow(FOR_SALE, Math.floor(0.31337 * 0x100000000)).pieces), "the window's own pieces, in its order for this visit");
+  assert.ok(classes(one(p, "hero-right")).includes("is-runway"));
+  assert.equal(panels(p).length, 0, "no still frame beside it");
+  r.props.open(FOR_SALE[3]);
+  assert.equal(opened[0], FOR_SALE[3], "a card opens its own piece's window");
+  assert.ok(p.buttons().includes("Shop the Collection →"), "the band's own way to the collection stays");
+  p.give({ data: art([...FOR_SALE].reverse().map((x) => ({ ...x, price: x.price + 1 }))) });
+  assert.deepEqual(ids(runwayOf(p)[0].props.pieces), ids(r.props.pieces), "the collection read again: the same line");
   p.close();
 });
 
-test("the next picture is fetched before its frame turns: a slow picture holds the turn, never a blank frame", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const asked = [];
-  globalThis.Image = class { constructor() { asked.push(this); } };
-  try {
-    const p = draw(await home(), { data: art(FOR_SALE), setPage() {}, onView() {} });
-    const first = now(p);
-    assert.equal(asked.length, 1, "the next piece's picture is asked for at once");
-    await pass(t, HERO_STEP_MS * 3);
-    assert.deepEqual(now(p), first, "its time has come but its picture is not in: the frame waits");
-    asked[0].onload();
-    await settle();
-    assert.notEqual(now(p)[0], first[0], "in: the frame turns");
-    assert.equal(asked[0].src, now(p)[0], "the picture fetched is the one that came in (the original, off Vercel)");
-    // A picture that cannot be had: tried once more as the original, then the window goes on.
-    asked[1].onerror(); asked[1].onerror();
-    await pass(t);
-    assert.notEqual(now(p)[2], first[2], "a picture that cannot be had does not stop the window");
-    p.close();
-  } finally { delete globalThis.Image; }
-});
-
-test("the mouse, a finger or the keyboard on the hero rests it; let go, it turns again after a full step", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const p = draw(await home(), { data: art(FOR_SALE), setPage() {} });
-  const first = now(p);
-  const hero = () => one(p, "hero");
-  hero().props.onPointerEnter();
-  await pass(t, HERO_STEP_MS * 4);
-  assert.deepEqual(now(p), first, "under the mouse or a finger: still");
-  hero().props.onPointerLeave();
-  await pass(t, HERO_STEP_MS - 1);
-  assert.deepEqual(now(p), first, "let go: a full step before the next turn");
-  await pass(t, 1);
-  const second = now(p);
-  assert.notDeepEqual(second, first, "then it turns");
-  hero().props.onFocus();
-  await pass(t, HERO_STEP_MS * 4);
-  assert.deepEqual(now(p), second, "the keyboard in the hero: still");
-  hero().props.onBlur({ currentTarget: { contains: () => true }, relatedTarget: {} });
-  await pass(t, HERO_STEP_MS * 2);
-  assert.deepEqual(now(p), second, "moving within the hero: still");
-  hero().props.onBlur({ currentTarget: { contains: () => false }, relatedTarget: null });
-  await pass(t);
-  assert.notDeepEqual(now(p), second, "out of the hero: it turns again");
-  p.close();
-});
-
-test("one switch: motion={false} hangs three still pieces (for a site-wide Animations off); Reduce Motion is not asked", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+test("one switch: Animations off hangs three still pieces, flipped live both ways; Reduce Motion is not asked", async () => {
   const p = draw(await home(), { data: art(FOR_SALE), setPage() {}, motion: false });
   const first = now(p);
-  assert.equal(new Set(first).size, 3, "three pieces for sale");
-  await pass(t, HERO_STEP_MS * 10);
-  assert.deepEqual(now(p), first, "still");
+  assert.equal(new Set(first).size, 3, "three pieces for sale, still");
+  assert.equal(runwayOf(p).length, 0, "no runway");
+  p.give({ motion: true });
+  assert.equal(runwayOf(p).length, 1, "on: the runway");
+  assert.equal(panels(p).length, 0);
+  p.give({ motion: false });
+  assert.deepEqual(now(p), first, "off again: the same three, still");
   p.close();
   const page = read("src/pages/HomePage.jsx");
   assert.match(page, /export default function HomePage\(\{ setPage, data, onView, motion = true \}\)/, "on unless the switch says off");
-  assert.match(page, /const turning = motion && show\.turns && !hover && !focus;/, "the one place it is read");
+  assert.match(page, /const runway = useMemo\(\(\) => heroRunway\(show, motion\), \[show, motion\]\);/, "the one place it is read");
   assert.doesNotMatch(page.replace(/^\s*\/\/.*$/gm, ""), /reduced-motion|matchMedia/, "the device's Reduce Motion is not asked (Andy, 12-10)");
-  const css = read("src/index.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  for (const block of css.split(/@media[^{]*prefers-reduced-motion[^{]*\{/).slice(1)) {
-    assert.doesNotMatch(block.slice(0, block.indexOf("}\n") + 1), /heroIn|heroOut|is-in|is-going|hero-was/, "no Reduce Motion rule stops it");
-  }
 });
 
-test("fewer than four for sale: no empty frame, composed as a pair or alone, and still; none for sale: the sold art, still", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+test("fewer than four for sale: no empty frame, composed as a pair or alone, and still; none for sale: the sold art, still", async () => {
   for (const [n, shape] of [[1, "is-one"], [2, "is-two"], [3, null]]) {
     const p = draw(await home(), { data: art([...SOLD, ...FOR_SALE.slice(0, n)]), setPage() {} });
     assert.equal(panels(p).length, n, `${n} for sale: ${n} frames`);
+    assert.equal(runwayOf(p).length, 0, "no runway: nothing to walk");
     assert.equal(p.find((n) => classes(n).includes("hero-rest")).length, 0, "no empty frame");
     if (shape) assert.ok(classes(one(p, "hero-right")).includes(shape), `hung as ${shape}`);
-    const first = now(p);
-    assert.ok(first.every((src) => FOR_SALE.some((x) => x.image === src)), "only the pieces for sale");
-    await pass(t, HERO_STEP_MS * 5);
-    assert.deepEqual(now(p), first, "nothing to turn to: still");
+    assert.ok(now(p).every((src) => FOR_SALE.some((x) => x.image === src)), "only the pieces for sale");
     p.close();
   }
   const p = draw(await home(), { data: art([...SOLD, COLLECTORS]), setPage() {} });
   const first = now(p);
   assert.equal(first.length, 3, "nothing for sale: three of the sold art");
   assert.ok(first.every((src) => SOLD.some((x) => x.image === src)), "the sold art, never the Collectors-only piece");
-  await pass(t, HERO_STEP_MS * 5);
-  assert.deepEqual(now(p), first, "still, as before");
+  assert.equal(runwayOf(p).length, 0, "still, as before");
   p.close();
   const css = read("src/index.css");
   assert.match(css, /\.hero-right\.is-one \.hero-panel:nth-child\(1\) \{ width:56%;height:84%;top:5%;left:22%;/, "one alone, in the middle");
   assert.match(css, /\.hero-right\.is-two \.hero-panel:nth-child\(2\) \{ width:48%;/, "a pair side by side");
 });
 
-test("a click or a tap on a piece opens its window; with the keyboard too; the window's Shop the Collection stays", async () => {
+test("the still window: a click or a tap on a piece opens its window; with the keyboard too; the window's Shop the Collection stays", async () => {
   const opened = [];
-  const p = draw(await home(), { data: art(FOR_SALE), setPage() {}, onView: (x) => opened.push(x) });
+  const p = draw(await home(), { data: art(FOR_SALE), setPage() {}, onView: (x) => opened.push(x), motion: false });
   const pics = p.find((n) => n.type === "img", one(p, "hero-right"));
   pics[1].props.onClick();
   assert.equal(opened[0]?.image, pics[1].props.src, "the piece clicked, its own window");
@@ -262,7 +198,7 @@ test("a click or a tap on a piece opens its window; with the keyboard too; the w
   assert.equal(opened[1]?.image, pics[2].props.src, "opened with Enter");
   assert.ok(p.buttons().includes("Shop the Collection →"));
   p.close();
-  const plain = draw(await home(), { data: art(FOR_SALE), setPage() {} });
+  const plain = draw(await home(), { data: art(FOR_SALE), setPage() {}, motion: false });
   assert.ok(plain.find((n) => n.type === "img").every((n) => n.props.role === undefined && !n.props.onClick), "no window to open: the pictures are pictures, as before");
   plain.close();
   assert.match(read("src/App.jsx"), /<HomePage setPage=\{goToPage\} data=\{mergedData\} onView=\{setDeepModal\} motion=\{motion\} \/>/, "the shop gives Home its own piece window");

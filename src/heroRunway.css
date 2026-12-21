@@ -1,0 +1,30 @@
+/* The Home page's runway (src/components/HeroRunway.jsx; Andy, 2026-12-21: "maybe the art sliding , something nice
+   elegant fashion styles"). The pieces glide across the band in one slow line, the way a fashion house shows its lookbook
+   reel. It sits inside the band (.hero-right), its gold frame and white ground as they were, and never sets the band's
+   height. Only the line's transform and a card's transform and opacity ever change. */
+.hero-reel { position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;overflow:clip;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;--hero-gap:44px; }
+/* Soft white edges, inside the frame: a print arrives out of the white and leaves into it. */
+.hero-reel::before, .hero-reel::after { content:"";position:absolute;top:0;bottom:0;width:clamp(28px,7%,96px);z-index:4;pointer-events:none; }
+.hero-reel::before { left:0;background:linear-gradient(90deg,#fff 0%,rgba(255,255,255,.86) 38%,rgba(255,255,255,0) 100%); }
+.hero-reel::after { right:0;background:linear-gradient(270deg,#fff 0%,rgba(255,255,255,.86) 38%,rgba(255,255,255,0) 100%); }
+.hero-track { position:absolute;top:0;bottom:0;left:0;display:flex;will-change:transform; }
+/* One copy of the line: its width is every card and every gap, the last gap included, so the copies meet exactly. */
+.hero-line { flex:none;display:flex;align-items:center;height:100%;gap:var(--hero-gap);padding-right:var(--hero-gap); }
+/* A card: the slot a print hangs in, tilted a little as the window's prints always were; the one passing the middle
+   stands a touch forward. The print is whole, at its own shape, on its own white mat in a gold hairline, its shadow its
+   own (no bars, nothing cut: tests/noCrop.test.js). */
+.hero-card { position:relative;flex:none;height:82%;aspect-ratio:9/10;--tilt:-1.4deg;transform:rotate(var(--tilt));transition:transform 1.6s cubic-bezier(.22,.61,.36,1); }
+.hero-card.t1 { --tilt:1.1deg; }
+.hero-card.t2 { --tilt:-.7deg; }
+.hero-card.t3 { --tilt:1.6deg; }
+.hero-card[data-centre] { transform:rotate(var(--tilt)) translateY(-1.5%) scale(1.045); }
+.hero-card img { position:absolute;top:0;right:0;bottom:0;left:0;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;display:block;box-sizing:border-box;padding:6px;background:#fff;border:1px solid #b8923f;box-shadow:0 12px 26px -8px rgba(28,26,24,.34),0 2px 6px rgba(28,26,24,.10);transition:opacity .9s ease; }
+.hero-card img:not([data-shape]) { opacity:0; }
+.hero-card img[role="button"] { cursor:pointer; }
+.hero-reel.is-dragging, .hero-reel.is-dragging img[role="button"] { cursor:grabbing; }
+html[data-motion="off"] .hero-card, html[data-motion="off"] .hero-card img { transition:none; }
+@media(max-width:900px){
+  .hero-reel { --hero-gap:26px; }
+  .hero-card { height:86%; }
+  .hero-card img { padding:4px; }
+}
