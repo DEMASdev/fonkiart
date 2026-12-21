@@ -16,7 +16,12 @@ import { useDialog } from "../lib/a11y";
 // and the small "Get 15% OFF" tab stays until an email is given; the x alone only closes it for this visit.
 // onClaimed: the email was given and its code is on its way; neither the window nor the tab shows again here
 // (src/lib/welcomeGift.js).
-export default function WelcomeModal({ onClose, onDecline, onClaimed, discount = 15, artworks = [], saving = false, onSignIn }) {
+// Behind it, the shop stays in view, frosted white, never a flat grey sheet (Andy, 2026-12-21: "the background should
+// be the site blurred white ... not a gray background , and should have automatically the festive"): the frost is a
+// layer of its own under the window's sheet, so the season's falling layer can drift between the two
+// (src/index.css, .welcome-frost). greeting: the season's own line ("Merry Christmas"), or none out of season
+// (src/lib/welcomeSeason.js, chosen in App.jsx, which also puts the season's own pieces first in artworks).
+export default function WelcomeModal({ onClose, onDecline, onClaimed, discount = 15, artworks = [], saving = false, onSignIn, greeting = null }) {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -44,7 +49,9 @@ export default function WelcomeModal({ onClose, onDecline, onClaimed, discount =
   const box = useDialog(onClose); // a window for the keyboard and a screen reader (src/lib/a11y.js)
 
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <>
+    <div className="welcome-frost" aria-hidden="true" />
+    <div className="modal-bg welcome-bg" onClick={onClose}>
       <div ref={box} className="welcome-modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title" tabIndex={-1} onClick={e => e.stopPropagation()}>
         <button className="welcome-close-x" aria-label="Close" onClick={onClose}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         <div className="welcome-gallery">
@@ -69,6 +76,7 @@ export default function WelcomeModal({ onClose, onDecline, onClaimed, discount =
             </div>
           </div>
           <div className="welcome-body">
+            {greeting && <p className="welcome-greeting"><span>{greeting}</span></p>}
             {!submitted ? (
               <>
                 <p>Enter your email and we'll send your unique coupon instantly.</p>
@@ -95,5 +103,6 @@ export default function WelcomeModal({ onClose, onDecline, onClaimed, discount =
         </div>
       </div>
     </div>
+    </>
   );
 }

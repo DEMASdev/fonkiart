@@ -33,6 +33,7 @@ import MobileBottomNav from "./components/MobileBottomNav";
 import WelcomeModal from "./components/WelcomeModal";
 import GiftTab from "./components/GiftTab";
 import { giftStatus, windowDue, invited, declined, claimed, onGift } from "./lib/welcomeGift";
+import { welcomeSeason, greetingFor, seasonFirst } from "./lib/welcomeSeason";
 import { rememberedEmail, onRemembered } from "./lib/cartMemory";
 import CartMemory from "./components/CartMemory";
 import CartRemembered from "./components/CartRemembered";
@@ -185,6 +186,10 @@ export default function App() {
     const stopGift = onGift(look), stopEmail = onRemembered(look);
     return () => { stopGift(); stopEmail(); };
   }, []);
+  // The season the welcome window wears (src/lib/welcomeSeason.js): its greeting, and the season's own pieces first.
+  // Known before the window opens (it waits 1.5s), so it never jumps in; the same one read as the falling layer's.
+  const [welcomeDress, setWelcomeDress] = useState(null);
+  useEffect(() => { let on = true; welcomeSeason().then((k) => { if (on) setWelcomeDress(k); }); return () => { on = false; }; }, []);
   const cartSaving = useCartSaving(); // is cart saving on (its SQL has run)? Only then does the site say a cart is saved
   const [cart, setCart] = useState(() => keptJson("fonkiart-cart", []));
   const [cartOpen, setCartOpen] = useState(false);
@@ -568,7 +573,7 @@ export default function App() {
         </div>
         )}
 
-        {showWelcome && <WelcomeModal onClose={() => { setShowWelcome(false); keepTab.set("fonkiart-welcome-seen","1"); }} onDecline={() => { setGift(declined()); setShowWelcome(false); keepTab.set("fonkiart-welcome-seen","1"); }} onClaimed={() => setGift(claimed())} discount={mergedData.settings.couponDiscount ?? 15} artworks={mergedData.items} saving={cartSaving} onSignIn={user ? undefined : signInAs} />}
+        {showWelcome && <WelcomeModal onClose={() => { setShowWelcome(false); keepTab.set("fonkiart-welcome-seen","1"); }} onDecline={() => { setGift(declined()); setShowWelcome(false); keepTab.set("fonkiart-welcome-seen","1"); }} onClaimed={() => setGift(claimed())} discount={mergedData.settings.couponDiscount ?? 15} artworks={seasonFirst(mergedData.items, welcomeDress)} greeting={greetingFor(welcomeDress)} saving={cartSaving} onSignIn={user ? undefined : signInAs} />}
         {authModal && <AuthModal user={user} onClose={() => setAuthModal(false)} artworks={mergedData.items} />}
         <CartMemory cart={cart} user={user} settings={mergedData.settings} quiet={LINK_PAGES.has(page)} saving={cartSaving} onSignIn={user ? undefined : signInAs} />
         {trackModal && <TrackOrderModal onClose={() => setTrackModal(false)} />}

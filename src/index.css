@@ -613,6 +613,21 @@ html[data-motion="off"] .modal-zoom-img.is-from-right, html[data-motion="off"] .
 }
 .welcome-decline:focus-visible { outline:2px solid #1c1a18;outline-offset:2px; }
 @media (hover:hover) { .welcome-decline:hover { color:#1c1a18; } }
+/* The Welcome Gift's frost (Andy, 2026-12-21: "the background should be the site blurred white ... not a gray
+   background"): the shop stays in view behind the window, softly blurred under a light white, on a phone too; never the
+   flat 94% sheet the other windows stand on. A layer of its own under the window's sheet, so the season's falling layer
+   (src/components/SeasonalLayer.jsx, inline z-index 90) drifts between them while it is open: over the frost, under the
+   card. With Animations off that layer is not drawn at all. A browser with no backdrop blur gets a plain white. */
+.welcome-frost { position:fixed;inset:0;z-index:700;background:rgba(255,255,255,.58);-webkit-backdrop-filter:blur(14px) saturate(1.1);backdrop-filter:blur(14px) saturate(1.1);pointer-events:none;animation:fi .25s ease; }
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) { .welcome-frost { background:rgba(255,255,255,.9); } }
+.modal-bg.welcome-bg { z-index:702;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none; }
+html:has(.welcome-frost) .season-sky { z-index:701 !important; }
+/* The season's greeting (src/lib/welcomeSeason.js), the window's eyebrow: capitals, spaced, between two fine gold
+   lines. The words are the shop's readable gold #8a6a20 (5.04:1 on white; the bright #b8923f reads 2.9:1, so it draws
+   the lines only). */
+.welcome-body .welcome-greeting { display:flex;align-items:center;gap:14px;margin:0 0 14px;font-size:16px;font-weight:500;line-height:1.35;letter-spacing:.18em;text-transform:uppercase;color:#8a6a20;text-align:center; }
+.welcome-greeting::before, .welcome-greeting::after { content:"";flex:1 1 18px;min-width:18px;height:1px;background:#b8923f; }
+.welcome-greeting span { margin-right:-.18em; } /* the spacing after the last letter, taken back: the words sit centred */
 
 /* ── MOBILE BOTTOM NAV ── */
 .mobile-bottom-nav { display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid var(--border);box-shadow:0 -2px 16px rgba(0,0,0,.07);z-index:400;height:60px;align-items:stretch;padding-bottom:env(safe-area-inset-bottom,0px); }

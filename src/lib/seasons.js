@@ -112,8 +112,8 @@ export function windowWords({ start, end }) {
   return `${from} to ${to}, ${end.y}`;
 }
 
-// ?season=<key> previews any season, for this visit only (Admin's "Preview" opens the shop with it): what falls,
-// nothing else. An unknown word is no preview.
+// ?season=<key> previews any season, for this visit only (Admin's "Preview" opens the shop with it): what falls, and
+// the welcome window's greeting (src/lib/welcomeSeason.js), nothing else. An unknown word is no preview.
 export function readPreview(search = "") {
   try {
     const want = (new URLSearchParams(search).get("season") || "").trim().toLowerCase();
@@ -122,11 +122,11 @@ export function readPreview(search = "") {
 }
 
 // What falls on this screen now, or null. page: the page shown · open: the windows open over it ("piece-window",
-// "cart-drawer") · calm: kept for callers, it no longer stops anything: the season falls for every buyer, Reduce Motion included
+// "cart-drawer") · calm: a caller may still pass it, it no longer stops anything: the season falls for every buyer, Reduce Motion included
 // (the owner, 2026-12-10: "bypass the reduce motion just leave it active" · "many many people are going to have the same issue just leave it on") ·
 // settings: Aliana's switches (null while unknown or unreadable: nothing falls, so an Off is never overridden) ·
 // preview: a season asked for by ?season=, shown whatever the date and the switches.
-export function whatFalls({ page, open = [], calm = false, settings = null, preview = null, date = new Date() } = {}) {
+export function whatFalls({ page, open = [], settings = null, preview = null, date = new Date() } = {}) {
   if (!SHOWN_ON.includes(page) || STAYS_HIDDEN.includes(page)) return null;
   if (open.some((w) => STAYS_HIDDEN.includes(w))) return null;
   if (preview && SEASON_KEYS.includes(preview)) return preview;
