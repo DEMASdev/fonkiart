@@ -7,6 +7,10 @@ import GiveawayForm from "../components/GiveawayForm";
 // The Giveaway's rules (the footer's quiet "Giveaway"), with the same entry form, so anyone who has seen all three
 // looks can vote. token: the link in the confirmation email (?giveaway=, src/lib/lookVote.js): the entry is confirmed
 // first, and the page says so at the top.
+// The owner, 2026-12-21: "in a computer or phone should be a back to top , also in a computer you need to rethink and
+// reorganize that page so there's no need to scroll ( both pages filling in form and when submitted )". So: on a
+// computer the rules sit on the left and the entry on the right, the whole page inside one screen; once sent, the view
+// goes back to the top, and on a phone the "check your email" note moves up there with it (src/giveaway.css).
 const SAID = {
   checking: "Confirming your entry…",
   bad: "This link has been used already, or a newer one is in your inbox. To change your vote, enter again below.",
@@ -16,6 +20,8 @@ const SAID = {
 
 export default function GiveawayPage({ token = null, current = lookNow() }) {
   const [confirm, setConfirm] = useState(token ? { state: "checking" } : null);
+  const [entered, setEntered] = useState(false);
+  const backToTop = () => { setEntered(true); window.scrollTo(0, 0); };
   useEffect(() => {
     if (!token) return undefined;
     let on = true;
@@ -27,7 +33,8 @@ export default function GiveawayPage({ token = null, current = lookNow() }) {
   }, [token]);
 
   return (
-    <div className="giveaway-page">
+    <div className={`giveaway-page${entered ? " is-entered" : ""}`}>
+      <div className="giveaway-about">
       <p className="giveaway-eyebrow">The Giveaway</p>
       <h1 className="giveaway-title">Three looks, one gallery.</h1>
       {confirm && (
@@ -45,10 +52,11 @@ export default function GiveawayPage({ token = null, current = lookNow() }) {
         <li>The winner is drawn at random from confirmed entries and contacted by email.</li>
         <li>The look with the most votes becomes the shop&apos;s look.</li>
       </ul>
+      </div>
       <section className="giveaway-enter" aria-labelledby="giveaway-enter-title">
         <h2 id="giveaway-enter-title" className="giveaway-h2">Choose your look</h2>
         <p className="giveaway-small">Tap the gold medallion at the top of the page to walk through V1, V2 and V3, then choose your favourite here.</p>
-        <GiveawayForm current={current} />
+        <GiveawayForm current={current} onEntered={backToTop} />
       </section>
     </div>
   );

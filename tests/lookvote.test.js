@@ -417,7 +417,7 @@ test("the buyer's word is \"Giveaway\": the other word is nowhere in the shop, i
   // A quiet "Giveaway" in the footer opens the rules page, which carries the same form.
   assert.match(read("src/components/Footer.jsx"), /\{onGiveaway && <button className="track-order-btn" onClick=\{onGiveaway\}>Giveaway<\/button>\}/);
   assert.match(read("src/App.jsx"), /onGiveaway=\{\(\) => goToPage\("giveaway"\)\}/);
-  assert.match(page, /<GiveawayForm current=\{current\} \/>/);
+  assert.match(page, /<GiveawayForm current=\{current\} onEntered=\{backToTop\} \/>/);
 });
 
 // ── 9. the result ───────────────────────────────────────────────
@@ -642,4 +642,19 @@ test("the panel: the look, how many will receive it, the winner's name to keep o
   again.close();
   const css = read("src/giveaway.css").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /\.look-result-name \{[^}]*font-size:18px/);
+});
+
+// ── 9. the rules page in one screen ─────────────────────────────
+// The owner, 2026-12-21: "in a computer or phone should be a back to top , also in a computer you need to rethink and
+// reorganize that page so there's no need to scroll ( both pages filling in form and when submitted )".
+test("the rules page: once sent, back to the top (its note leads on a phone); on a computer, rules left and entry right", () => {
+  const page = read("src/pages/GiveawayPage.jsx");
+  assert.match(page, /const backToTop = \(\) => \{ setEntered\(true\); window\.scrollTo\(0, 0\); \};/);
+  assert.match(page, /className=\{`giveaway-page\$\{entered \? " is-entered" : ""\}`\}/);
+  assert.match(page, /<div className="giveaway-about">[\s\S]*<\/ul>\s*<\/div>\s*<section className="giveaway-enter"/, "the rules in one column, the entry in the other");
+  const css = read("src/giveaway.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.giveaway-page\.is-entered \.giveaway-enter \{ order:-1;/, "a phone: the sent note leads the page");
+  assert.match(css, /@media \(min-width:900px\) \{\s*\.giveaway-page \{ display:grid;grid-template-columns:minmax\(0,1fr\) 440px;/, "a computer: two columns");
+  const invite = read("src/components/GiveawayInvite.jsx");
+  assert.match(invite, /onEntered=\{\(\) => \{ setEntered\(true\); box\.current\?\.closest\?\.\("\.modal-bg"\)\?\.scrollTo\?\.\(0, 0\); \}\}/, "the invitation's sheet back to its top too");
 });

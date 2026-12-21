@@ -28,7 +28,7 @@ export default function GiveawayInvite({ current = "v2", onClose, onRules }) {
           </>
         ) : (
           <>
-            <GiveawayForm current={current} onEntered={() => setEntered(true)} />
+            <GiveawayForm current={current} onEntered={() => { setEntered(true); box.current?.closest?.(".modal-bg")?.scrollTo?.(0, 0); }} />
             {entered && <div className="giveaway-actions"><button type="button" className="giveaway-no" onClick={close}>Keep exploring</button></div>}
           </>
         )}
