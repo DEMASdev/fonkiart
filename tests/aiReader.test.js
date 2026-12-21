@@ -328,5 +328,5 @@ test("Settings: one honest line, on or off waiting for DEMAS's key, and its four
     assert.match(screen.text(screen.find((n) => n.props.role === "note")[0]), /Up to how much: DEMAS sets a monthly spending limit/);
     screen.close();
   }
-  assert.match(read("src/admin/SettingsForm.jsx"), /\["aireader", "✍️ Handwriting reader"\]/);
+  assert.match(read("src/admin/SettingsForm.jsx"), /\["aireader", "Handwriting reader"\]/);
 });

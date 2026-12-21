@@ -20,7 +20,7 @@ async function panel(tab = "dashboard") {
     "../components/ErrorBoundary": { default: ({ children }) => children },
     "./DashboardTab": nothing, "./LeadsTab": nothing, "./ClientsTab": nothing, "./OrdersTab": nothing, "./RequestsTab": nothing,
     "./ItemForm": nothing, "./ItemList": nothing, "./ArtFlipper": nothing, "./PrivacyTab": nothing,
-    "./SettingsForm": { default: () => null, SETTINGS_SECTIONS: [["zelle", "Zelle"]] },
+    "./SettingsForm": { default: () => null, SETTINGS_GROUPS: [{ key: "payments", label: "Payments", sections: [["zelle", "Zelle"]] }] },
     "../utils/hover": { mouseHover: () => ({}), mouseOnly: (fn) => fn },
   });
   const screen = draw(Panel, { data: DATA, tab, setTab() {}, onBack: () => went.push("site"), onLogout: () => went.push("logout"), onViewRoom: () => went.push("room") });

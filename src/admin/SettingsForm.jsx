@@ -12,25 +12,31 @@ import InstagramShop from "./InstagramShop";
 import TelegramSettings from "./TelegramSettings";
 import AiReaderSettings from "./AiReaderSettings";
 import { SETTINGS_UNREAD } from "../lib/shopSettings";
+import "./adminTight.css";
 
-export const SETTINGS_SECTIONS = [
-  ["zelle",   "💜 Zelle"],
-  ["venmo",   "🔵 Venmo"],
-  ["cashapp", "💰 Cash App"],
-  ["paypal",  "💙 PayPal"],
-  ["coupon",  "🎟 Coupon Discount"],
-  ["stripe",  "💳 Stripe"],
-  ["ships",   "📦 Ships from"],
-  ["social",  "📱 Social Media"],
-  ["igshop",  "🛍 Instagram shop"],
-  ["cats",    "🗂 Categories"],
-  ["covers",  "🖼 Collection Covers"],
-  ["seasons", "✨ Seasons"],
-  ["vote",    "🗳 Vote & Giveaway"],
-  ["telegram", "✈️ Telegram"],
-  ["aireader", "✍️ Handwriting reader"],
-  ["nav",     "🔗 Navigation Links"],
+// Settings, by purpose (Andy, 2026-12-21: "the settings menu grew too big , separate by purpose in submenus ... remember
+// intuitive easy clean professional"). Sixteen sections in one long list became five groups. This is the ONE list: the
+// page's two rows below and the Settings fly-out in AdminPanel.jsx both read it. A section's key never changes: Pending
+// Tasks' "Go ->" and the Dashboard open a section by its key. Plain words, no emoji, in the menus; each box keeps its own
+// heading.
+/* eslint-disable react-refresh/only-export-components -- the list is shared with the fly-out and the tests; in development
+   a change to it reloads the page instead of hot-swapping it, nothing more. */
+export const SETTINGS_GROUPS = [
+  { key: "payments", label: "Payments", sections: [
+    ["zelle", "Zelle"], ["venmo", "Venmo"], ["cashapp", "Cash App"], ["paypal", "PayPal"], ["stripe", "Stripe"], ["coupon", "Coupon discount"],
+  ] },
+  { key: "shipping", label: "Shipping", sections: [["ships", "Ships from"]] },
+  { key: "storefront", label: "Storefront", sections: [
+    ["cats", "Categories"], ["covers", "Collection covers"], ["seasons", "Seasons"], ["nav", "Navigation links"],
+  ] },
+  { key: "marketing", label: "Marketing", sections: [["social", "Social media"], ["igshop", "Instagram shop"], ["vote", "Vote & Giveaway"]] },
+  { key: "assistants", label: "Assistants", sections: [["telegram", "Telegram"], ["aireader", "Handwriting reader"]] },
 ];
+// Every section, [key, label], in the groups' order.
+export const SETTINGS_SECTIONS = SETTINGS_GROUPS.flatMap(g => g.sections);
+/* eslint-enable react-refresh/only-export-components */
+// The group a section sits in.
+const groupOf = (section) => SETTINGS_GROUPS.find(g => g.sections.some(([k]) => k === section)) || SETTINGS_GROUPS[0];
 
 export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }) {
   const [s, setS] = useState({ ...data.settings });
@@ -40,9 +46,12 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
   const [err, setErr] = useState("");
   const [navVis, setNavVis] = useState({ ...(data.settings.navVisible || {}) });
   const [section, setSection] = useState(SETTINGS_SECTIONS[0][0]);
+  const group = groupOf(section);
 
   useEffect(() => {
     if (jumpTo) {
+      // A jump (Pending Tasks' Go ->, the Settings fly-out) is an event from Admin's frame: taken once, then handed back.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSection(jumpTo);
       onJumpHandled?.();
     }
@@ -70,13 +79,28 @@ export default function SettingsForm({ data, updateData, jumpTo, onJumpHandled }
       <h2>Settings</h2>
       {ok && <div className="ok-msg">✓ Settings saved.</div>}
 
-      <div className="fld" style={{ maxWidth: 320, marginBottom: 18 }}>
-        <label>Section</label>
-        <select value={section} onChange={e => setSection(e.target.value)}
-          style={{ border:"1px solid var(--border)", padding:"10px 12px", letterSpacing:".04em", background:"#fff", color:"var(--ink)", cursor:"pointer", width:"100%" }}>
-          {SETTINGS_SECTIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
-      </div>
+      {/* Where she is, in two rows: the five groups, then the chosen group's sections (a group of one, Shipping, opens
+          its section at once and needs no second row). The chosen section's box shows below, as before. */}
+      <nav className="set-nav" aria-label="Settings">
+        <div className="set-groups" role="group" aria-label="Settings groups">
+          {SETTINGS_GROUPS.map(g => (
+            <button key={g.key} type="button" className={`set-group${g === group ? " is-on" : ""}`} aria-current={g === group ? "true" : undefined}
+              onClick={() => { if (g !== group) setSection(g.sections[0][0]); }}>
+              {g.label}
+            </button>
+          ))}
+        </div>
+        {group.sections.length > 1 && (
+          <div className="set-secs" role="group" aria-label={`${group.label} sections`}>
+            {group.sections.map(([k, label]) => (
+              <button key={k} type="button" className={`set-sec${k === section ? " is-on" : ""}`} aria-current={k === section ? "true" : undefined}
+                onClick={() => setSection(k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </nav>
 
       {section === "zelle" && (
         <div className="settings-box">

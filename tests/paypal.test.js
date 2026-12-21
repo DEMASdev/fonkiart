@@ -206,7 +206,7 @@ test("Admin: nothing saved, the PayPal section says what to add; saving it reach
   assert.equal(switches.at(-1).detail, "@TestShop");
   s.close();
   const form = read("src/admin/SettingsForm.jsx");
-  assert.match(form, /\["paypal", +"💙 PayPal"\]/, "its own section");
+  assert.match(form, /\["paypal", "PayPal"\]/, "its own section");
   assert.match(form, /section !== "paypal" && section !== "telegram" && section !== "aireader" && <button className="btn-p"[^>]*>Save All Settings/, "its own Save: Save All Settings is not shown there");
 });
 

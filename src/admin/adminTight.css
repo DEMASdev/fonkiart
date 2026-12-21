@@ -183,3 +183,33 @@
 @media (pointer:coarse), (max-width:700px) { .ship-size-box input { min-height:44px;box-sizing:border-box; } }
 /* More opens a window now, not a list under the button: no down-arrow on it. */
 .orders-tab .o-more-btn::after { content:none; }
+
+/* ── Settings, by purpose (Andy, 2026-12-21: "the settings menu grew too big , separate by purpose in submenus ...
+   remember intuitive easy clean professional"). On the page (SettingsForm.jsx): the five groups as pills, the chosen
+   one in the shop's pink; under it the chosen group's sections on a soft pink tray, the chosen one a white chip ringed
+   in pink; then its box, as before. Both rows wrap on a phone (never a sideways scroll) and every button is a full 44px
+   to tap. Text 16px and up; pink #df88b7, gold #b8923f, white. ── */
+.set-nav { display:flex;flex-direction:column;gap:var(--a-2, 8px);margin:0 0 var(--a-4, 16px); }
+.set-groups { display:flex;flex-wrap:wrap;gap:var(--a-2, 8px); }
+.set-group { flex:1 1 auto;min-height:var(--a-field-h, 44px);padding:0 18px;font-family:inherit;font-size:16px;font-weight:500;letter-spacing:.02em;line-height:1.2;color:var(--ink);background:#fff;border:1px solid var(--border);border-radius:999px;cursor:pointer;transition:background .15s,border-color .15s; }
+.set-group:hover { border-color:var(--gold); }
+.set-group.is-on { font-weight:600;background:#df88b7;border-color:#df88b7; }
+.set-secs { display:flex;flex-wrap:wrap;gap:var(--a-1, 4px);padding:var(--a-1, 4px);background:rgba(223,136,183,.09);border-radius:14px; }
+.set-sec { flex:0 1 auto;min-height:var(--a-field-h, 44px);padding:0 16px;font-family:inherit;font-size:16px;line-height:1.2;color:#5b4a5c;background:transparent;border:1px solid transparent;border-radius:10px;cursor:pointer;transition:background .15s,color .15s; }
+.set-sec:hover { color:var(--ink);background:rgba(255,255,255,.7); }
+.set-sec.is-on { font-weight:600;color:var(--ink);background:#fff;border-color:#df88b7;box-shadow:0 1px 4px rgba(28,26,24,.08); }
+.set-group:focus-visible, .set-sec:focus-visible { outline:2px solid var(--gold);outline-offset:2px; }
+
+/* The Settings fly-out under its tab (AdminPanel.jsx), with a mouse on a computer: the five groups and Pending Tasks.
+   A click opens a group's sections under it (a gold arrow says which have more); a phone hides the fly-out (src/index.css,
+   the 900px rule) and reaches the same two rows on the Settings page itself. */
+.set-fly { position:absolute;top:100%;left:0;z-index:600;width:240px;margin-top:1px;padding:6px 0;background:#fff;border:1px solid var(--border);border-radius:0 0 12px 12px;box-shadow:0 12px 32px rgba(28,26,24,.14); }
+.set-fly.is-leftward { right:0;left:auto; } /* the screen ends within its width: it opens leftward from its tab */
+.set-fly-head, .set-fly-sec, .set-fly-tasks { display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:0 18px;font-family:inherit;font-size:16px;line-height:1.2;letter-spacing:.02em;text-align:left;color:var(--ink);background:none;border:0;cursor:pointer; }
+.set-fly-group.is-open > .set-fly-head { font-weight:600; }
+.set-fly-chev { flex:none;width:8px;height:8px;margin:-4px 2px 0 0;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(45deg);transition:transform .15s; }
+.set-fly-group.is-open .set-fly-chev { margin-top:4px;transform:rotate(-135deg); }
+.set-fly-secs { display:flex;flex-direction:column;margin:0 0 4px;padding:2px 0;background:rgba(223,136,183,.07);border-left:3px solid #df88b7; }
+.set-fly-sec { min-height:40px;padding-left:29px;color:#5b4a5c; }
+.set-fly-tasks { margin-top:6px;border-top:1px solid var(--border);color:#5b4a5c; }
+.set-fly-head:hover, .set-fly-sec:hover, .set-fly-tasks:hover, .set-fly-head:focus-visible, .set-fly-sec:focus-visible, .set-fly-tasks:focus-visible { color:var(--ink);background:rgba(223,136,183,.14);outline:none; }

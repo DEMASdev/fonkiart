@@ -181,5 +181,5 @@ test("Admin -> Settings -> Instagram shop: the link with a Copy button, the coun
   const empty = draw(Card, { items: [PIECES[2]] });
   assert.match(empty.text(), /No piece is in the catalog yet/);
   empty.close();
-  assert.match(read("src/admin/SettingsForm.jsx"), /\["igshop",\s+"🛍 Instagram shop"\]/, "it has its own place in Settings");
+  assert.match(read("src/admin/SettingsForm.jsx"), /\["igshop", "Instagram shop"\]/, "it has its own place in Settings");
 });

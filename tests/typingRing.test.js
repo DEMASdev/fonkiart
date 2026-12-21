@@ -38,7 +38,6 @@ const BOXES = [
   ["src/admin/privacy.css", ".pv-find-row input {", "privacy search"],
   ["src/admin/ItemList.jsx", 'padding:"7px 11px"', "admin item search"],
   ["src/admin/ItemForm.jsx", 'padding:"8px 12px"', "admin item box"],
-  ["src/admin/SettingsForm.jsx", 'padding:"10px 12px", letterSpacing', "admin settings list"],
   ["src/admin/SettingsForm.jsx", 'padding:"8px 12px"', "admin settings box"],
   ["src/pages/CollectorsRoomPage.jsx", 'padding:"12px 16px", fontFamily:"\'DM Sans\',sans-serif", fontSize:16, minHeight:120', "Collectors Room message"],
   ["src/pages/CollectorsRoomPage.jsx", 'padding:"12px 16px", fontFamily:"\'DM Sans\',sans-serif", fontSize:16, boxSizing', "Collectors Room box"],

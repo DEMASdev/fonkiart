@@ -276,7 +276,7 @@ test("Admin: a save that fails says why in the picker and changes nothing; a rea
 
 test("Admin: Collection Covers is a Settings section, with no Save All button of its own (each cover saves itself)", async () => {
   const form = read("src/admin/SettingsForm.jsx");
-  assert.match(form, /\["covers", +"🖼 Collection Covers"\]/);
+  assert.match(form, /\["covers", "Collection covers"\]/);
   assert.match(form, /\{section === "covers" && <CollectionCovers data=\{data\} \/>\}/);
   assert.match(form, /\{section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && section !== "igshop" && section !== "paypal" && section !== "telegram" && section !== "aireader" && <button className="btn-p" style=\{\{ width:"100%" \}\} onClick=\{save\}>Save All Settings<\/button>\}/);
 });

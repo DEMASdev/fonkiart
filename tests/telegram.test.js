@@ -702,6 +702,6 @@ test("the look: 16px and up, Admin's colours (no sand, cream or green), no brows
     assert.doesNotMatch(code, /window\.(alert|confirm|prompt)|\balert\(|\bconfirm\(|\bprompt\(/, `${f}: no browser pop-ups`);
     assert.doesNotMatch(code, /fontSize:\s*"?(1[0-5]|\d)\b/, `${f}: nothing under 16px`);
   }
-  assert.match(read("src/admin/SettingsForm.jsx"), /\["telegram", "✈️ Telegram"\]/);
+  assert.match(read("src/admin/SettingsForm.jsx"), /\["telegram", "Telegram"\]/);
   assert.match(read("src/admin/SettingsForm.jsx"), /\{section === "telegram" && <TelegramSettings \/>\}/);
 });

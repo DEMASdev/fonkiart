@@ -274,7 +274,7 @@ async function panel(data = DATA) {
     "../components/ErrorBoundary": { default: ({ children }) => children },
     "./DashboardTab": nothing, "./LeadsTab": nothing, "./ClientsTab": nothing, "./OrdersTab": nothing, "./RequestsTab": nothing, "./ArtFlipper": nothing,
     "./ItemForm": { default: (p) => { seen.form = p; return null; } }, "./ItemList": { default: (p) => { seen.list = p; return null; } },
-    "./SettingsForm": { default: () => null, SETTINGS_SECTIONS: [["zelle", "Zelle"]] },
+    "./SettingsForm": { default: () => null, SETTINGS_GROUPS: [{ key: "payments", label: "Payments", sections: [["zelle", "Zelle"]] }] },
     "./PrivacyTab": nothing, // Admin -> Privacy (tests/erasePerson.test.js draws it)
     "../utils/hover": { mouseHover: () => ({}), mouseOnly: (fn) => fn },
   });

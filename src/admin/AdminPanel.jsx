@@ -10,9 +10,10 @@ import ClientsTab from "./ClientsTab";
 import PrivacyTab from "./PrivacyTab";
 import ItemForm from "./ItemForm";
 import ItemList from "./ItemList";
-import SettingsForm, { SETTINGS_SECTIONS as SETTINGS_FORM_SECTIONS } from "./SettingsForm";
+import SettingsForm, { SETTINGS_GROUPS } from "./SettingsForm";
 import ArtFlipper from "./ArtFlipper";
 import { mouseHover, mouseOnly } from "../utils/hover";
+import "./adminTight.css";
 
 const Badge = ({ n }) => n > 0
   ? <span style={{ display:"inline-block", minWidth:24, background:"#c0392b", color:"#fff", borderRadius:12, fontSize:16, lineHeight:1.35, letterSpacing:0, textAlign:"center", padding:"0 7px", marginLeft:8, fontWeight:600, fontVariantNumeric:"lining-nums" }}>{n}</span>
@@ -38,10 +39,23 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
   const [badges, setBadges] = useState({ orders:0, requests:0 });
   const [settingsHover, setSettingsHover] = useState(false);
   const [settingsJumpTo, setSettingsJumpTo] = useState(null);
+  // The Settings fly-out (Andy, 2026-12-21: "the settings menu grew too big"): the five groups and Pending Tasks, not 17
+  // lines. A click (or a tap) on a group opens its sections under it, never a hover alone; a group of one goes straight
+  // to its section. flyGroup: the group open in it. Closing the fly-out folds it back to the five.
+  const [flyGroup, setFlyGroup] = useState(null);
+  // It opens toward the room there is: leftward from its tab when the screen ends within its width (a narrow computer,
+  // e.g. 1024px wide, where it ran 50px past the edge).
+  const [flyLeftward, setFlyLeftward] = useState(false);
+  const openFly = (e) => {
+    const r = e?.currentTarget?.getBoundingClientRect?.();
+    setFlyLeftward(!!r && typeof window !== "undefined" && r.left + 248 > window.innerWidth);
+    setSettingsHover(true);
+  };
+  const closeFly = () => { setSettingsHover(false); setFlyGroup(null); };
+  const openSettings = (section) => { closeFly(); leave("settings", () => { setTab("settings"); setSettingsJumpTo(section); }); };
   const [ordersHover, setOrdersHover] = useState(false);
   const [ordersAction, setOrdersAction] = useState(null);
   const isCRM = ["dashboard","leads","orders","requests","clients","privacy"].includes(tab);
-  const SETTINGS_SECTIONS = [...SETTINGS_FORM_SECTIONS, ["tasks","☑️ Pending Tasks"]];
 
   // The red numbers: the Pending orders the Orders list shows (pendingCount: a card checkout that never
   // finished paying stays Pending for good but is not in that list, so it is not counted; Andy,
@@ -156,17 +170,29 @@ export default function AdminPanel({ data, updateData, addArtwork, editArtwork, 
             {id==="requests" && <Badge n={badges.requests} />}
           </button>
         ))}
-        <div style={{ position:"relative" }} onPointerEnter={mouseOnly(() => setSettingsHover(true))} onPointerLeave={mouseOnly(() => setSettingsHover(false))}>
+        <div style={{ position:"relative" }} onPointerEnter={mouseOnly(openFly)} onPointerLeave={mouseOnly(closeFly)}>
           <button className={`admin-tab${tab==="settings"?" active":""}`} onClick={() => setTabAndSave("settings")}>Settings</button>
           {settingsHover && (
-            <div className="admin-tab-drop" style={{ position:"absolute", top:"100%", left:0, background:"#fff", border:"1px solid var(--border)", minWidth:200, zIndex:600, boxShadow:"0 4px 16px rgba(0,0,0,.1)", marginTop:1 }}>
-              {SETTINGS_SECTIONS.map(([k, label]) => (
-                <button key={k} onClick={() => { setSettingsHover(false); if(k==="tasks") setTabAndSave("dashboard"); else leave("settings", () => { setTab("settings"); setSettingsJumpTo(k); }); }}
-                  style={{ display:"block", width:"100%", padding:"10px 16px", background:"none", border:"none", borderBottom:"1px solid var(--border)", cursor:"pointer", textAlign:"left", color:"var(--ink)", letterSpacing:".04em" }}
-                  {...mouseHover({ background:"var(--cream)" }, { background:"none" })}>
-                  {label}
-                </button>
-              ))}
+            <div className={`admin-tab-drop set-fly${flyLeftward ? " is-leftward" : ""}`}>
+              {SETTINGS_GROUPS.map(g => {
+                const one = g.sections.length === 1, open = flyGroup === g.key;
+                return (
+                  <div key={g.key} className={`set-fly-group${open ? " is-open" : ""}`}>
+                    <button type="button" className="set-fly-head" aria-expanded={one ? undefined : open}
+                      onClick={() => one ? openSettings(g.sections[0][0]) : setFlyGroup(open ? null : g.key)}>
+                      {g.label}{!one && <span className="set-fly-chev" aria-hidden="true" />}
+                    </button>
+                    {open && (
+                      <div className="set-fly-secs" role="group" aria-label={`${g.label} sections`}>
+                        {g.sections.map(([k, label]) => (
+                          <button key={k} type="button" className="set-fly-sec" onClick={() => openSettings(k)}>{label}</button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <button type="button" className="set-fly-tasks" onClick={() => { closeFly(); setTabAndSave("dashboard"); }}>Pending tasks</button>
             </div>
           )}
         </div>

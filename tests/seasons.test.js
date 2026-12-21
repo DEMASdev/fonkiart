@@ -426,7 +426,7 @@ test("Admin: a save that fails says why and changes nothing; a read that fails o
 
 test("Admin: Seasons is a Settings section, with no Save All button of its own (each switch saves itself)", () => {
   const form = read("src/admin/SettingsForm.jsx");
-  assert.match(form, /\["seasons", +"✨ Seasons"\]/);
+  assert.match(form, /\["seasons", "Seasons"\]/);
   assert.match(form, /\{section === "seasons" && <SeasonsSettings \/>\}/);
   assert.match(form, /\{section !== "covers" && section !== "seasons" && section !== "vote" && section !== "ships" && section !== "igshop" && section !== "paypal" && section !== "telegram" && section !== "aireader" && <button className="btn-p"/);
 });

@@ -24,7 +24,7 @@ async function panel(tables, tab = "dashboard", opts) {
     "./DashboardTab": nothing, "./LeadsTab": nothing, "./ClientsTab": nothing,
     "./ItemForm": nothing, "./ItemList": nothing, "./ArtFlipper": nothing,
     "./OrdersTab": keepProps("orders"), "./RequestsTab": keepProps("requests"),
-    "./SettingsForm": { default: () => null, SETTINGS_SECTIONS: [["zelle", "Zelle"]] },
+    "./SettingsForm": { default: () => null, SETTINGS_GROUPS: [{ key: "payments", label: "Payments", sections: [["zelle", "Zelle"]] }] },
     "./PrivacyTab": nothing, // Admin -> Privacy (tests/erasePerson.test.js draws it)
     "../utils/hover": { mouseHover: () => ({}), mouseOnly: (fn) => fn },
   });
