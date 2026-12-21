@@ -20,11 +20,17 @@
 .hero-card[data-centre] { transform:rotate(var(--tilt)) translateY(-1.5%) scale(1.045); }
 .hero-card img { position:absolute;top:0;right:0;bottom:0;left:0;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;display:block;box-sizing:border-box;padding:6px;background:#fff;border:1px solid #b8923f;box-shadow:0 12px 26px -8px rgba(28,26,24,.34),0 2px 6px rgba(28,26,24,.10);transition:opacity .9s ease; }
 .hero-card img:not([data-shape]) { opacity:0; }
-.hero-card img[role="button"] { cursor:pointer; }
-.hero-reel.is-dragging, .hero-reel.is-dragging img[role="button"] { cursor:grabbing; }
+.hero-card img[data-opens] { cursor:pointer; }
+.hero-reel.is-dragging, .hero-reel.is-dragging img[data-opens] { cursor:grabbing; }
 html[data-motion="off"] .hero-card, html[data-motion="off"] .hero-card img { transition:none; }
 @media(max-width:900px){
   .hero-reel { --hero-gap:26px; }
   .hero-card { height:86%; }
   .hero-card img { padding:4px; }
+}
+/* A phone: one print at a time with air around it, the next just arriving (about one and a half in view), as a
+   lookbook turns on a small screen; never three small ones in a row. */
+@media(max-width:480px){
+  .hero-reel { --hero-gap:90px; }
+  .hero-card { height:90%; }
 }

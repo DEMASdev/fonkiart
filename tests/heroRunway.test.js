@@ -222,6 +222,31 @@ test("the keyboard on a card: it glides that card to the middle, the short way, 
   assert.ok(back.at(-1) >= 0 && back.at(-1) < b.L, "back to its own loop");
 });
 
+test("only the keyboard holds it: the focus a click or a tap leaves on a print neither glides that print away nor stops the line", async () => {
+  const b = bench();
+  (await loop())(b.box, b.line, { n: 6, side: 2 }, b.env);
+  b.run(4000);
+  // A press lands on a print away from the middle; the browser focuses it as the button goes down.
+  const at = b.at();
+  b.fire("pointerdown", { pointerId: 2, clientX: 300, clientY: 200 });
+  b.fire("focusin", { target: b.realCards[4] });
+  b.run(200);
+  assert.ok(Math.abs(b.at() - at) < 12, `the print stays under the press, so the click lands on it (moved ${(b.at() - at).toFixed(1)} px)`);
+  b.fire("pointerup", { pointerId: 2, clientX: 300, clientY: 200 });
+  // The piece's window opens and closes; it hands the focus back to the print, not by the keyboard.
+  const mouseFocus = { ...b.realCards[4], matches: (sel) => (sel === ":focus-visible" ? false : true) };
+  b.fire("focusin", { target: mouseFocus });
+  b.fire("pointerleave");
+  const after = b.run(3000);
+  assert.ok(b.running() && after.at(-1) !== after[0], "the window closed, the mouse gone: it glides on");
+  // The keyboard: the same focus, seen by the browser as the keyboard's (:focus-visible), holds it.
+  const keyFocus = { ...b.realCards[4], matches: (sel) => sel === ":focus-visible" };
+  b.fire("focusin", { target: keyFocus });
+  b.run(3000);
+  assert.equal(b.running(), false, "the keyboard on a print: it comes to the middle and holds");
+  assert.ok(Math.abs(4 * 396 + 176 - b.at() - 540) < 0.5, "in the band's middle");
+});
+
 test("a drag: the line follows the finger, a throw carries on and settles to its own pace; the click after it opens nothing, a tap does", async () => {
   const b = bench();
   (await loop())(b.box, b.line, { n: 6, side: 2 }, b.env);
@@ -284,7 +309,7 @@ const runway = async () => component("src/components/HeroRunway.jsx", {
 });
 const classes = (n) => String(n.props.className || "").split(" ");
 
-test("one region named for a screen reader; the line drawn for real once, its copies hidden from the keyboard and a screen reader", async () => {
+test("one region named for a screen reader; the line drawn for real once, its copies hidden from the keyboard and a screen reader, yet open to a click", async () => {
   const pieces = FOR_SALE(7);
   const opened = [];
   const p = draw(await runway(), { pieces, open: (x) => opened.push(x) });
@@ -298,11 +323,18 @@ test("one region named for a screen reader; the line drawn for real once, its co
   assert.equal(lines.indexOf(real[0]), 2, "in the middle of its copies");
   for (const copy of lines.filter((n) => n !== real[0])) {
     assert.equal(copy.props["aria-hidden"], "true", "a copy is not read");
-    assert.equal(copy.props.inert, true, "nor reached with Tab");
-    for (const img of p.find((n) => n.type === "img", copy)) {
+    // Measured 12-21 in Chrome: with the copies inert, a click on a print of the copy (on the screen whenever the
+    // line's end is) opened nothing.
+    assert.equal(copy.props.inert, undefined, "not inert: the mouse and a finger reach its prints");
+    p.find((n) => n.type === "img", copy).forEach((img, i) => {
       assert.equal(img.props.alt, "");
-      assert.ok(img.props.role === undefined && !img.props.onClick && img.props.tabIndex === undefined, "a copy's picture is only a picture");
-    }
+      assert.ok(img.props.role === undefined && img.props.tabIndex === undefined && !img.props.onKeyDown, "never reached with Tab");
+      assert.equal(img.props["data-opens"], "", "it shows it opens");
+      const had = opened.length;
+      img.props.onClick();
+      assert.equal(opened[had], pieces[i], "a click on a copy's print opens that piece");
+      opened.pop();
+    });
   }
   const pics = p.find((n) => n.type === "img", real[0]);
   assert.deepEqual(pics.map((n) => n.props.alt), pieces.map((x) => x.title), "each real card is named by its piece's title");
@@ -321,7 +353,7 @@ test("one region named for a screen reader; the line drawn for real once, its co
   assert.equal(opened[1], pieces[5], "and Enter does too");
   p.close();
   const plain = draw(await runway(), { pieces });
-  assert.ok(plain.find((n) => n.type === "img").every((n) => n.props.role === undefined && !n.props.onClick), "no window to open: the pictures are pictures");
+  assert.ok(plain.find((n) => n.type === "img").every((n) => n.props.role === undefined && !n.props.onClick && n.props["data-opens"] === undefined), "no window to open: the pictures are pictures");
   plain.close();
 });
 
@@ -353,6 +385,26 @@ test("the look: a white mat in a gold hairline, soft white edges inside the fram
   const colours = [...css.matchAll(/#[0-9a-fA-F]{3,6}\b/g)].map((m) => m[0].toLowerCase());
   assert.ok(colours.every((c) => ["#fff", "#b8923f"].includes(c)), `white and the shop's gold only (${[...new Set(colours)]})`);
   assert.doesNotMatch(css, /font-size/, "no words of its own");
+});
+
+test("on a phone about one and a half prints are in view, with air around them; on a computer about three", () => {
+  const css = strip(read("src/heroRunway.css"));
+  const site = strip(read("src/index.css"));
+  // The band keeps its height (the runway never sets it): 200px on a phone of 400px or under, 3px gold frame each side.
+  assert.match(site.slice(site.indexOf("@media(max-width:400px){")), /^@media\(max-width:400px\)\{\n {2}\.hero-right \{ height:200px; \}/);
+  const block = (at) => css.slice(css.indexOf(at), css.indexOf("\n}", css.indexOf(at)));
+  const phone = block("@media(max-width:480px){");
+  const gap = Number(/\.hero-reel \{ --hero-gap:(\d+)px; \}/.exec(phone)?.[1]);
+  const tall = Number(/\.hero-card \{ height:(\d+)%; \}/.exec(phone)?.[1]) / 100;
+  assert.match(css, /\.hero-card \{[^}]*aspect-ratio:9\/10;/, "each slot 9 wide by 10 tall");
+  const inView = (bandW, bandH, h, g) => bandW / (bandH * h * 0.9 + g);
+  const onPhone = inView(390 - 6, 200 - 6, tall, gap);
+  assert.ok(onPhone >= 1.3 && onPhone <= 1.8, `a 390px phone: ${onPhone.toFixed(2)} prints in view (measured before this rule: 2.18, three small ones in a row)`);
+  const top = css.slice(0, css.indexOf("@media"));
+  const dGap = Number(/\.hero-reel \{[^}]*--hero-gap:(\d+)px;/.exec(top)?.[1]);
+  const dTall = Number(/\.hero-card \{[^}]*height:(\d+)%;/.exec(top)?.[1]) / 100;
+  const desk = inView(1080 - 6, 477.2 - 6, dTall, dGap);   // the band measured 1080 x 477.2 at 1440, before and after
+  assert.ok(desk >= 2.4 && desk <= 3.2, `a 1440px computer: ${desk.toFixed(2)} in view`);
 });
 
 test("the device's Reduce Motion is not asked anywhere in the runway (Andy, 12-10); the shop's switch is", () => {

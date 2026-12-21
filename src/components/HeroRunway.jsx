@@ -33,13 +33,18 @@ export default function HeroRunway({ pieces, open }) {
   }, [names, n, after]);
 
   // One copy of the line. The real one (copy 0) is the only one a screen reader or the keyboard meets; its first
-  // screen of pictures comes at once, the rest as the line brings them near.
+  // screen of pictures comes at once, the rest as the line brings them near. A copy is on the screen whenever the
+  // line's end is (a quarter of the time on a computer), so its prints open their piece to the mouse and a finger
+  // too; they are never reached with Tab, and never read.
+  const opens = (item, copy) => (!open ? {} : copy === 0
+    ? { "data-opens": "", onClick: () => open(item), ...keyPress(() => open(item)) }
+    : { "data-opens": "", onClick: () => open(item) });
   const lineOf = (copy) => (
-    <div key={copy} className="hero-line" {...(copy === 0 ? { "data-real": "" } : { "aria-hidden": "true", inert: true })}>
+    <div key={copy} className="hero-line" {...(copy === 0 ? { "data-real": "" } : { "aria-hidden": "true" })}>
       {pieces.map((item, i) => (
         <div key={item.id ?? i} className={`hero-card t${i % 4}`} data-i={i}>
           <Pic src={item.image} w={640} alt={copy === 0 ? item.title : ""} draggable={false} loading={copy === 0 && i < 4 ? "eager" : "lazy"}
-            {...(copy === 0 && open ? { onClick: () => open(item), ...keyPress(() => open(item)) } : {})} />
+            {...opens(item, copy)} />
         </div>
       ))}
     </div>

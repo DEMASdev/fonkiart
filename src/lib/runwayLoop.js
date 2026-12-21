@@ -2,7 +2,8 @@
 // Given the band (box) and the line of copies (line), it moves the line by its transform once a frame, and nothing else:
 // no React draw, no layout read while it runs (the line is measured once, and again only when the band changes size).
 //   - Its pace eases softly to rest under the mouse, a finger, or the keyboard on a card, and back up when let go.
-//   - The keyboard on a card glides that card to the band's middle (the short way round) and holds it there.
+//   - The keyboard on a card glides that card to the band's middle (the short way round) and holds it there. Only the
+//     keyboard: the focus a click or a tap leaves on a print does neither.
 //   - A finger or the mouse can drag the line, and throw it; it settles back to its own pace. A drag opens nothing.
 //   - It runs only while the band is on the screen and the tab is in front.
 // env: the browser's own (requestAnimationFrame, the observers, document); a test hands in its own.
@@ -74,7 +75,12 @@ export function runwayLoop(box, line, { n, side = 2, onCopies } = {}, env = glob
 
   const onEnter = (e) => { if (e.pointerType === "mouse") { s.hover = true; kick(); } };
   const onLeave = (e) => { if (e.pointerType === "mouse") { s.hover = false; kick(); } };
+  // Only the keyboard holds the line. A press focuses the print it lands on, and a piece's window, closing, hands
+  // the focus back to its print: from the mouse or a finger, that must neither glide the print away from under
+  // the press (the click would land on its neighbour) nor hold the line still once the window is closed.
+  const byKeyboard = (el) => { try { return typeof el?.matches !== "function" || el.matches(":focus-visible"); } catch { return true; } };
   const onFocusIn = (e) => {
+    if (s.press || !byKeyboard(e.target)) return;
     const i = Number(e.target?.closest?.(".hero-card")?.dataset.i);
     if (!(i >= 0) || !(s.L > 0)) return;
     s.focus = i;
