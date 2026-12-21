@@ -36,7 +36,10 @@ const SHOP = [
   piece(13, "The Ladies", "Flamingo Party", { isSold: true }),
 ];
 const TODAY = ["The Ladies", "Eat me not", "Minis", "Nature", "Fun flock", "Ocean life"];
-const PURE_A = ["Eat me not", "Minis", "The Ladies", "Nature", "Fun flock", "Ocean life"];
+// Since 2026-12-21 (the owner: "seasonal or last created collections should be 2nd 3rd etc", right after All): inside
+// the for-sale group and inside the sold-out group, the season's own collection first, then the last created first.
+// The shop's list grows at its end, so Minis (made after Eat me not) now leads the for-sale group.
+const PURE_A = ["Minis", "Eat me not", "The Ladies", "Nature", "Fun flock", "Ocean life"];
 
 const lib = () => load("src/lib/byCollection.js");
 // The walls' names, in order, for these pieces (the names as the pieces spell them).
@@ -54,10 +57,10 @@ test("A, nothing pinned: the collections with a piece for sale lead, the fully s
   assert.deepEqual(byCollection(SHOP, LIST, SHOP, { forSaleFirst: true }).filter((p) => p.category === "Eat me not").map((p) => p.id), [1, 4, 7]);
   // a collection not in the list keeps its place by its newest piece, inside its own group
   const more = [piece(20, "Garden", "New garden"), ...SHOP, piece(21, "Old flock", "Old bird", { isSold: true })];
-  assert.deepEqual(order(byCollection(more, LIST, more, { forSaleFirst: true })), ["Eat me not", "Minis", "Garden", "The Ladies", "Nature", "Fun flock", "Ocean life", "Old flock"]);
-  // one in the list with a piece for sale: its place in the list, among those for sale
+  assert.deepEqual(order(byCollection(more, LIST, more, { forSaleFirst: true })), ["Minis", "Eat me not", "Garden", "The Ladies", "Nature", "Fun flock", "Ocean life", "Old flock"]);
+  // one in the list with a piece for sale: among those for sale, the last created first (Windows was made before both)
   const win = [piece(22, "Windows", "New window"), ...SHOP];
-  assert.deepEqual(order(byCollection(win, LIST, win, { forSaleFirst: true })), ["Windows", "Eat me not", "Minis", "The Ladies", "Nature", "Fun flock", "Ocean life"]);
+  assert.deepEqual(order(byCollection(win, LIST, win, { forSaleFirst: true })), ["Minis", "Eat me not", "Windows", "The Ladies", "Nature", "Fun flock", "Ocean life"]);
   // a piece kept for the Collectors Room is not for sale in the shop; a piece with no collection stays last
   const room = [piece(30, "Nature", "Private palm", { isCollectorsOnly: true }), piece(31, "", "No collection"), ...SHOP];
   assert.deepEqual(order(byCollection(room, LIST, room, { forSaleFirst: true })), [...PURE_A, ""]);
@@ -73,7 +76,7 @@ test("A holds in the buyer's price order: the walls keep the shop's order, the p
 
 test("B, one pin: it leads, even sold out; the rest hang by A", async () => {
   const { byCollection } = await lib();
-  assert.deepEqual(order(byCollection(SHOP, LIST, SHOP, { pins: ["The Ladies"], forSaleFirst: true })), ["The Ladies", "Eat me not", "Minis", "Nature", "Fun flock", "Ocean life"], "a sold-out collection pinned to the top");
+  assert.deepEqual(order(byCollection(SHOP, LIST, SHOP, { pins: ["The Ladies"], forSaleFirst: true })), ["The Ladies", "Minis", "Eat me not", "Nature", "Fun flock", "Ocean life"], "a sold-out collection pinned to the top");
   assert.deepEqual(order(byCollection(SHOP, LIST, SHOP, { pins: ["Minis"], forSaleFirst: true })), ["Minis", "Eat me not", "The Ladies", "Nature", "Fun flock", "Ocean life"]);
   assert.deepEqual(order(byCollection(SHOP, LIST, SHOP, { pins: ["  ocean   LIFE "], forSaleFirst: true })), ["Ocean life", ...PURE_A.filter((c) => c !== "Ocean life")], "however the name is typed");
 });
@@ -99,20 +102,20 @@ test("a pin naming a collection that no longer exists, or one with no piece in t
   }
   assert.deepEqual(order(byCollection(SHOP, LIST, SHOP, { pins: ["Gone", "Fun flock"], forSaleFirst: true }))[0], "Fun flock", "the gone one skipped, the next one leads");
   // one that is not in the shop's list but has pieces in the shop (as Nature on the live shop) is a wall: it can lead
-  assert.deepEqual(order(byCollection(SHOP, LIST, SHOP, { pins: ["Nature"], forSaleFirst: true })), ["Nature", "Eat me not", "Minis", "The Ladies", "Fun flock", "Ocean life"]);
+  assert.deepEqual(order(byCollection(SHOP, LIST, SHOP, { pins: ["Nature"], forSaleFirst: true })), ["Nature", "Minis", "Eat me not", "The Ladies", "Fun flock", "Ocean life"]);
 });
 
 test("Past Works keeps its plain order: its page asks for no lead", async () => {
   assert.match(read("src/pages/SoldPage.jsx"), /byCollection\(data\.items\.filter\(i => i\.isSold\), data\.categories, data\.items\);/);
-  assert.match(read("src/pages/CatalogPage.jsx"), /byCollection\(sorted, data\.categories, data\.items, \{ pins: pins \|\| \[\], forSaleFirst: true \}\);/);
+  assert.match(read("src/pages/CatalogPage.jsx"), /byCollection\(sorted, data\.categories, data\.items, \{ pins: pins \|\| \[\], forSaleFirst: true, season \}\);/);
 });
 
 test("Admin's view of the order is the shop's own: the same rule, with each collection's pieces counted", async () => {
   const { shopOrder, byCollection } = await lib();
   const rows = shopOrder(LIST, [piece(40, "nature ", "Private palm", { isCollectorsOnly: true }), piece(41, "Room only", "Kept", { isCollectorsOnly: true }), ...SHOP], ["Ocean life", "Gone"]);
   assert.deepEqual(rows.map((r) => [r.name, r.pinned, r.forSale, r.shown]), [
-    ["Ocean life", true, 0, 1], ["Eat me not", false, 2, 3], ["Minis", false, 2, 2], ["The Ladies", false, 0, 4],
-    ["Nature", false, 0, 1], ["Fun flock", false, 0, 1], ["Ocean", false, 0, 0], ["Mountain", false, 0, 0], ["Windows", false, 0, 0],
+    ["Ocean life", true, 0, 1], ["Minis", false, 2, 2], ["Eat me not", false, 2, 3], ["The Ladies", false, 0, 4],
+    ["Nature", false, 0, 1], ["Fun flock", false, 0, 1], ["Windows", false, 0, 0], ["Mountain", false, 0, 0], ["Ocean", false, 0, 0],
   ], "the list, then every other collection with a piece in the shop (a Collectors Room piece is not in the shop)");
   assert.deepEqual(rows.filter((r) => r.shown).map((r) => r.name), order(byCollection(SHOP, LIST, SHOP, { pins: ["Ocean life"], forSaleFirst: true })), "the same order the shop hangs");
 });
@@ -136,7 +139,7 @@ test("the shop: pure A while the pins are unknown or none; pinned ones lead once
   d.give({ pins: [] });
   assert.deepEqual(titles(d), PURE_A, "none pinned: A");
   d.give({ pins: ["The Ladies", "Fun flock"] });
-  assert.deepEqual(titles(d), ["The Ladies", "Fun flock", "Eat me not", "Minis", "Nature", "Ocean life"]);
+  assert.deepEqual(titles(d), ["The Ladies", "Fun flock", "Minis", "Eat me not", "Nature", "Ocean life"]);
   d.give({ pins: ["A collection she deleted"] });
   assert.deepEqual(titles(d), PURE_A);
   d.close();
@@ -153,7 +156,7 @@ test("the shop: one collection chosen, a search, and the page split all still ho
   // 14 pieces, 12 a page: the wall that runs past page 1 opens page 2 with its title again
   const big = [...SHOP, piece(14, "Fun flock", "Second flock", { isSold: true }), piece(15, "Fun flock", "Third flock", { isSold: true })];
   const p = await shop({ data: { items: big, settings: {}, categories: LIST }, pins: [] });
-  assert.deepEqual(titles(p), ["Eat me not", "Minis", "The Ladies", "Nature", "Fun flock"]);
+  assert.deepEqual(titles(p), ["Minis", "Eat me not", "The Ladies", "Nature", "Fun flock"]);
   assert.equal(paging.totalPages, 2);
   paging.onChange(2);
   assert.deepEqual(titles(p), ["Fun flock", "Ocean life"], "page 2 opens with the Fun flock title again");
@@ -275,7 +278,7 @@ async function pinsScreen({ pins = [], fail = null, categories = LIST } = {}) {
   const kept = [];
   const Screen = await component("src/admin/CollectionPins.jsx", {
     react: React, "lucide-react": { ArrowUp: Stub, ArrowDown: Stub }, "../lib/adminDb": { adminAction },
-    "../lib/collectionPins": { keepPins: (p) => kept.push(p) },
+    "../lib/collectionPins": { keepPins: (p) => kept.push(p) }, "../lib/seasons": { seasonFor: () => null },
   });
   const s = draw(Screen, { data: { items: SHOP, categories } });
   await settle();
@@ -290,12 +293,12 @@ const tap = async (s, label) => { byLabel(s, label).props.onClick(); await settl
 test("Admin: the collections in the shop's order, each with what it has for sale, and Pin to top", async () => {
   const { s } = await pinsScreen();
   assert.deepEqual(rows(s), [
-    "1 Eat me not 2 pieces for sale Pin to top", "2 Minis 2 pieces for sale Pin to top", "3 The Ladies Sold out Pin to top",
+    "1 Minis 2 pieces for sale Pin to top", "2 Eat me not 2 pieces for sale Pin to top", "3 The Ladies Sold out Pin to top",
     "4 Nature Sold out Pin to top", "5 Fun flock Sold out Pin to top", "6 Ocean life Sold out Pin to top",
-    "– Ocean No pieces in the shop yet Pin to top", "– Mountain No pieces in the shop yet Pin to top", "– Windows No pieces in the shop yet Pin to top",
+    "– Windows No art yet: hidden from the shop until its first piece Pin to top", "– Mountain No art yet: hidden from the shop until its first piece Pin to top", "– Ocean No art yet: hidden from the shop until its first piece Pin to top",
   ]);
-  assert.deepEqual(s.find((n) => n.type === "button").map((b) => [b.props["aria-label"], !!b.props.disabled]).slice(0, 2), [["Pin Eat me not to the top", false], ["Pin Minis to the top", false]]);
-  assert.match(s.text(), /On its own, the shop shows the collections with pieces for sale first and the sold-out ones last\./);
+  assert.deepEqual(s.find((n) => n.type === "button").map((b) => [b.props["aria-label"], !!b.props.disabled]).slice(0, 2), [["Pin Minis to the top", false], ["Pin Eat me not to the top", false]]);
+  assert.match(s.text(), /On its own, the shop shows the collections with pieces for sale first and the sold-out ones last; among them, the season's own collection leads, then the newest\. A collection with no art yet stays out of the shop/);
   s.close();
 });
 
@@ -305,14 +308,14 @@ test("Admin: Pin to top saves at once, the collection leads, and the shop in thi
   assert.deepEqual(asked.at(-1), ["pins-set", { pins: ["The Ladies"] }]);
   assert.deepEqual(kept.at(-1), ["The Ladies"]);
   assert.equal(rows(s)[0], "1 The Ladies Pinned to the top Sold out Unpin ✓ Saved. The Ladies is pinned to the very top of the shop.");
-  assert.deepEqual(names(s), ["The Ladies", "Eat me not", "Minis", "Nature", "Fun flock", "Ocean life", "Ocean", "Mountain", "Windows"]);
+  assert.deepEqual(names(s), ["The Ladies", "Minis", "Eat me not", "Nature", "Fun flock", "Ocean life", "Windows", "Mountain", "Ocean"]);
   assert.equal(byLabel(s, "Move The Ladies up").props.disabled, true, "already first");
   assert.equal(byLabel(s, "Move The Ladies down").props.disabled, true, "the only one pinned");
   // a second pin goes to the very top too, then the arrows set her order
   await tap(s, "Pin Ocean life to the top");
   assert.deepEqual(asked.at(-1), ["pins-set", { pins: ["Ocean life", "The Ladies"] }]);
   assert.deepEqual(pinnedNames(s), ["Ocean life", "The Ladies"]);
-  assert.deepEqual(names(s).slice(0, 3), ["Ocean life", "The Ladies", "Eat me not"]);
+  assert.deepEqual(names(s).slice(0, 3), ["Ocean life", "The Ladies", "Minis"]);
   await tap(s, "Move The Ladies up");
   assert.deepEqual(asked.at(-1), ["pins-set", { pins: ["The Ladies", "Ocean life"] }]);
   assert.deepEqual(kept.at(-1), ["The Ladies", "Ocean life"]);
@@ -329,7 +332,7 @@ test("Admin: Pin to top saves at once, the collection leads, and the shop in thi
 test("Admin: Unpin gives the collection back its own place; the last unpin is pure A again", async () => {
   const { s, asked, kept } = await pinsScreen({ pins: ["Ocean life", "Minis"] });
   assert.deepEqual(pinnedNames(s), ["Ocean life", "Minis"]);
-  assert.deepEqual(names(s), ["Ocean life", "Minis", "Eat me not", "The Ladies", "Nature", "Fun flock", "Ocean", "Mountain", "Windows"]);
+  assert.deepEqual(names(s), ["Ocean life", "Minis", "Eat me not", "The Ladies", "Nature", "Fun flock", "Windows", "Mountain", "Ocean"]);
   assert.match(rows(s)[0], /^1 Ocean life Pinned to the top Sold out Unpin$/, "pinned, even sold out");
   await tap(s, "Unpin Ocean life");
   assert.deepEqual(asked.at(-1), ["pins-set", { pins: ["Minis"] }]);
@@ -337,7 +340,7 @@ test("Admin: Unpin gives the collection back its own place; the last unpin is pu
   await tap(s, "Unpin Minis");
   assert.deepEqual(asked.at(-1), ["pins-set", { pins: [] }]);
   assert.deepEqual(kept.at(-1), []);
-  assert.deepEqual(names(s), [...PURE_A, "Ocean", "Mountain", "Windows"]);
+  assert.deepEqual(names(s), [...PURE_A, "Windows", "Mountain", "Ocean"]); // none in the shop yet: the last created first too
   assert.equal(s.find((n) => n.props.className === "pins-tag").length, 0, "nothing pinned");
   s.close();
 });
@@ -386,4 +389,58 @@ test("the look: nothing under 16px, only the site's own colours, real buttons of
   assert.match(css, /\.pins-arrow \{[^}]*width:44px;height:44px/);
   assert.match(css, /\.pins-btn \{[^}]*min-height:44px/);
   assert.match(css, /\.pins-unpin \{[^}]*min-height:44px/);
+});
+
+// ── 2026-12-21, the owner: "if a collection doesn't have art , turn it off plz" and "seasonal or last created
+// collections should be 2nd 3rd etc" (right after All). FAKE data only. ─────────────────────────────
+
+const XMAS = ["Christmas ornaments", ...LIST]; // the season's collection, made FIRST (the oldest in her list)
+const STAR = piece(50, "Christmas ornaments", "Gold star");
+
+test("an empty collection is off: no tab and no card until its first piece; a Collectors Room piece does not count", async () => {
+  const { shopCollections } = await lib();
+  assert.ok(["Ocean", "Mountain", "Windows"].every((c) => LIST.includes(c)), "control: she listed them");
+  assert.deepEqual(shopCollections(LIST, SHOP), ["Minis", "Eat me not", "The Ladies"], "Ocean, Mountain and Windows have no art: off");
+  assert.deepEqual(shopCollections(LIST, [piece(22, "Windows", "New window"), ...SHOP]), ["Minis", "Eat me not", "Windows", "The Ladies"], "its first piece turns it on, in its own place");
+  assert.deepEqual(shopCollections(LIST, [piece(23, "Ocean", "Kept", { isCollectorsOnly: true }), ...SHOP]), ["Minis", "Eat me not", "The Ladies"], "a piece kept for the Collectors Room: still off in the shop");
+  assert.deepEqual(shopCollections(LIST, [piece(24, "Mountain", "Snow peak", { isSold: true }), ...SHOP]), ["Minis", "Eat me not", "Mountain", "The Ladies"], "a sold piece is art a buyer can see: on, with the sold-out ones (made after The Ladies, so first of them)");
+  assert.deepEqual(shopCollections(["EAT ME NOT", "Minis"], [piece(1, " eat me not ", "x"), piece(2, "minis", "y")]), ["Minis", "EAT ME NOT"], "names spelled as in her list");
+  assert.deepEqual(shopCollections([], SHOP), [], "no list: no tabs, never a crash");
+});
+
+test("in season, its collection leads its group; then the last created; pins still lead; Past Works keeps its plain order", async () => {
+  const { shopCollections, byCollection, inSeason } = await lib();
+  const items = [STAR, ...SHOP];
+  assert.deepEqual(shopCollections(XMAS, items), ["Minis", "Eat me not", "Christmas ornaments", "The Ladies"], "control, no season: the oldest for sale comes last of them");
+  assert.deepEqual(shopCollections(XMAS, items, { season: "valentines" }), ["Minis", "Eat me not", "Christmas ornaments", "The Ladies"], "another season changes nothing");
+  assert.deepEqual(shopCollections(XMAS, items, { season: "christmas" }), ["Christmas ornaments", "Minis", "Eat me not", "The Ladies"], "Christmas: 2nd, right after All");
+  const soldStar = [{ ...STAR, isSold: true }, ...SHOP];
+  assert.deepEqual(shopCollections(XMAS, soldStar, { season: "christmas" }), ["Minis", "Eat me not", "Christmas ornaments", "The Ladies"], "sold out in season: first of the sold-out ones, never ahead of art for sale");
+  assert.deepEqual(shopCollections(XMAS, soldStar), ["Minis", "Eat me not", "The Ladies", "Christmas ornaments"], "control: out of season it is the oldest sold-out one");
+  assert.deepEqual(shopCollections(XMAS, items, { season: "christmas", pins: ["The Ladies"] }), ["The Ladies", "Christmas ornaments", "Minis", "Eat me not"], "her pin still comes first");
+  assert.deepEqual(order(byCollection(items, XMAS, items, { forSaleFirst: true, season: "christmas" })).slice(0, 3), ["Christmas ornaments", "Minis", "Eat me not"], "the walls hang in the same order as the tabs");
+  assert.deepEqual(order(byCollection(items, XMAS)), ["Christmas ornaments", "The Ladies", "Eat me not", "Minis", "Nature", "Fun flock", "Ocean life"], "Past Works (no lead asked): her list's plain order, as before");
+  for (const [name, season, yes] of [["Xmas minis", "christmas", true], ["Holiday gifts", "christmas", true], ["Mountain", "christmas", false], ["Christmas ornaments", null, false], ["Valentine hearts", "valentines", true], ["Christmas ornaments", "nope", false]]) {
+    assert.equal(inSeason(name, season), yes, `${name} in ${season}`);
+  }
+});
+
+test("the shop and the Collections page show the same list: no empty collection, the season's 2nd after All", async () => {
+  const d = await shop({ data: { items: [STAR, ...SHOP], settings: {}, categories: XMAS }, pins: [], season: "christmas" });
+  const tabs = d.find((n) => n.type === "button" && /cat-tab/.test(n.props.className || "")).map((n) => d.text(n));
+  assert.deepEqual(tabs, ["All", "Christmas ornaments", "Minis", "Eat me not", "The Ladies"]);
+  assert.deepEqual(titles(d).slice(0, 3), ["Christmas ornaments", "Minis", "Eat me not"], "the walls follow the tabs");
+  d.close();
+  const Page = await component("src/pages/CollectionsPage.jsx", {
+    react: React, "../components/Pic": { default: Pic }, "../components/EmptyShelf": { default: Stub },
+    "../lib/collectionCovers": { coverFor: () => ({ src: "" }), knownCovers: () => ({}), loadCovers: async () => ({}) },
+    "../lib/byCollection": await part("src/lib/byCollection.js"),
+  });
+  const c = draw(Page, { data: { items: [STAR, ...SHOP], categories: XMAS }, pins: [], season: "christmas", goToCategory() {}, setPage() {} });
+  await settle();
+  const cards = c.find((n) => n.props.className === "card").map((n) => c.text(n));
+  assert.equal(cards.length, 4, `four cards, none for Ocean, Mountain or Windows (${cards.join(" | ")})`);
+  assert.match(cards[0], /Christmas ornaments/);
+  assert.ok(!cards.some((t) => /Ocean$|Mountain|Windows/.test(t)), "no card for an empty collection");
+  c.close();
 });

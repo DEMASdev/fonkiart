@@ -33,12 +33,17 @@ test("Art Prints, empty: fine art prints on request, and one button to Contact, 
   assert.deepEqual(went, ["contact"]);
 });
 
-test("the same from the Art Prints tab of the Catalog, and from the menu's page (App.jsx gives both the way to Contact)", async () => {
+test("the Catalog hides the empty Art Prints tab; the menu's Art Prints page keeps the note (App.jsx gives both the way to Contact)", async () => {
+  // Since 2026-12-21 (the owner: "if a collection doesn't have art , turn it off plz"): an empty collection has no tab
+  // in the Catalog. The menu's Art Prints page and the home page's Fine Art Prints still open the on-request note.
   const went = [];
   const p = await catalog({ onContact: () => went.push("contact") });
-  p.press("Art Prints");
-  assert.match(p.text(empty(p)[0]), /^Fine art prints, on request /);
-  p.press("Request a print");
+  const tabs = p.find((n) => n.type === "button" && /cat-tab/.test(n.props.className || "")).map((n) => p.text(n));
+  assert.ok(tabs.includes("All") && tabs.includes("Ocean"), `control: the tabs are read (${tabs.join(" | ")})`);
+  assert.ok(!tabs.includes("Art Prints") && !tabs.includes("Paintings"), "no tab for a collection with no art");
+  const menu = await catalog({ initialCategory: "Art Prints", onContact: () => went.push("contact") });
+  assert.match(menu.text(empty(menu)[0]), /^Fine art prints, on request /);
+  menu.press("Request a print");
   assert.deepEqual(went, ["contact"]);
   const app = read("src/App.jsx");
   assert.match(app, /<CatalogPage [^\n]*initialCategory=\{pendingCategory\}[^\n]* onContact=\{\(\) => goToPage\("contact"\)\} \/>\}/, "the Catalog");
@@ -92,7 +97,7 @@ test("New Collections, Specials, Past Works and Collections, empty: a gallery li
   assert.deepEqual(went, ["catalog"]);
   const app = read("src/App.jsx");
   for (const page of ["NewCollectionsPage", "SpecialsPage", "SoldPage"]) assert.match(app, new RegExp(`<${page} [^\\n]*onShop=\\{\\(\\) => goToPage\\("catalog"\\)\\} \\/>\\}`), page);
-  assert.match(app, /<CollectionsPage data=\{mergedData\} setPage=\{goToPage\}/);
+  assert.match(app, /<CollectionsPage data=\{mergedData\} [^\n]*setPage=\{goToPage\}/);
 });
 
 test("no page a buyer sees tells them to use the Admin panel", () => {

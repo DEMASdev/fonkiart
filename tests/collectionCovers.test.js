@@ -142,6 +142,8 @@ test("doors: the shop reads covers by GET /api/store?op=covers (no sign-in); Adm
 // ── the Collections page ────────────────────────────────────────────
 
 const Pic = (p) => ({ type: "img", props: p });
+// Both collections have a piece for sale; since 2026-12-21 the last created leads ("seasonal or last created
+// collections should be 2nd 3rd etc"), and Ocean comes after EAT ME NOT in her list, so Ocean is first.
 async function collections({ known = null } = {}) {
   const real = await lib();
   let answer;
@@ -159,7 +161,7 @@ test("Collections page: the chosen cover shows; a collection with none chosen sh
   assert.deepEqual(pics(), [], "until the covers are known: the quiet frame, never one picture and then another");
   answer({ "EAT ME NOT": PIES });
   await settle();
-  assert.deepEqual(pics(), [["EAT ME NOT", PIES], ["Ocean", SEA]]);
+  assert.deepEqual(pics(), [["Ocean", SEA], ["EAT ME NOT", PIES]]);
   p.close();
 });
 
@@ -167,10 +169,10 @@ test("Collections page: none chosen, or the covers can't be read: exactly the pi
   const { p, answer, pics } = await collections();
   answer({});
   await settle();
-  assert.deepEqual(pics(), [["EAT ME NOT", DONUT], ["Ocean", SEA]]);
+  assert.deepEqual(pics(), [["Ocean", SEA], ["EAT ME NOT", DONUT]]);
   p.close();
   const again = await collections({ known: { "EAT ME NOT": PIES } });
-  assert.deepEqual(again.pics(), [["EAT ME NOT", PIES], ["Ocean", SEA]], "already known this visit: shown at once");
+  assert.deepEqual(again.pics(), [["Ocean", SEA], ["EAT ME NOT", PIES]], "already known this visit: shown at once");
   again.p.close();
 });
 

@@ -9,7 +9,7 @@ import { keyPress } from "../lib/a11y";
 import { motionOn } from "../lib/motion";
 import EmptyShelf from "../components/EmptyShelf";
 import { sellPrice, saleOf } from "../lib/salePrice";
-import { byCollection, collectionWalls } from "../lib/byCollection";
+import { byCollection, collectionWalls, shopCollections } from "../lib/byCollection";
 import FrontRoom, { FrontShelf } from "../components/FrontRoom";
 import { ALL, catOf, landed, opening, pick } from "../lib/shopBack";
 import "../shopGrid.css";
@@ -73,7 +73,7 @@ function returnTo(root, at) {
 // again by a link to it (the menu's "Shop" from inside a collection), never Back or a reload onto one of its entries.
 const openNow = {};
 
-export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, initialCategory, pageName: here, onContact }) {
+export default function CatalogPage({ data, pins, season = null, addToCart, cart, onCheckout, initialCategory, pageName: here, onContact }) {
   // The entry the browser is on as the shop opens: Back or a reload onto one of the shop's own shows its collection.
   const [again] = useState(() => !!here && (openNow[here] || 0) > 0);
   const [start] = useState(() => (typeof window !== "undefined" && !again ? window.history?.state ?? null : null));
@@ -85,7 +85,9 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
   const [priceInquiry, setPriceInquiry] = useState(null);
   const PER_PAGE = 12;
 
-  const tabs = ["All", ...data.categories];
+  // All, then the collections that hold art, in the shop's order: the season's own first, then the last created
+  // (the owner, 2026-12-21). A collection with no art has no tab.
+  const tabs = ["All", ...shopCollections(data.categories, data.items, { pins: pins || [], season })];
   const base = (cat === "All" ? data.items : data.items.filter(i => i.category === cat))
     .filter(i => !i.isCollectorsOnly)
     .filter(i => !search.trim() ||
@@ -100,7 +102,7 @@ export default function CatalogPage({ data, pins, addToCart, cart, onCheckout, i
     : base;
   // Hung by collection: each collection once, under its own title (src/lib/byCollection.js). The shop leads with
   // the collections Aliana pinned, in her order, then those with a piece for sale; the fully sold ones hang last.
-  const filtered = byCollection(sorted, data.categories, data.items, { pins: pins || [], forSaleFirst: true });
+  const filtered = byCollection(sorted, data.categories, data.items, { pins: pins || [], forSaleFirst: true, season });
 
   const totalPages = Math.ceil(filtered.length / PER_PAGE);
   const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);

@@ -108,7 +108,7 @@ test("on a phone, All: each collection's name once, then its first four, in the 
     });
   }
   await shop({ props: { pins: ["Minis"] } }, (d) => {
-    assert.deepEqual(walls(d).map((w) => d.text(d.find((n) => n.type === "h2", w)[0])), ["Minis", "The Ladies", "Ocean", "Eat me not"], "pinned Minis leads; sold-out last");
+    assert.deepEqual(walls(d).map((w) => d.text(d.find((n) => n.type === "h2", w)[0])), ["Minis", "Ocean", "The Ladies", "Eat me not"], "pinned Minis leads; then the newest for sale (Ocean was made after The Ladies); sold-out last");
     assert.deepEqual(shows(d, walls(d)[0]), ["Mini 1", "Mini 2", "Mini 3", "Mini 4"]);
     assert.deepEqual(shows(d, wallNamed(d, "Ocean")), ["Frida the manatee"], "one piece: just the one");
   });

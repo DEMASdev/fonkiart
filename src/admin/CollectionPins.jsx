@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { adminAction } from "../lib/adminDb";
 import { shopOrder } from "../lib/byCollection";
+import { seasonFor } from "../lib/seasons";
 import { keepPins } from "../lib/collectionPins";
 import "../pins.css";
 
@@ -15,7 +16,7 @@ const SIGNED_OUT = "Not saved: your Admin sign-in has ended. Sign in again in th
 const NOT_SAVED = "The order wasn't saved just now, so nothing changed. Please try again.";
 const UNREAD = "The shop's order couldn't be read just now, so nothing can be changed yet.";
 const pieces = (n) => `${n} ${n === 1 ? "piece" : "pieces"}`;
-const stock = (c) => (c.forSale ? `${pieces(c.forSale)} for sale` : c.shown ? "Sold out" : "No pieces in the shop yet");
+const stock = (c) => (c.forSale ? `${pieces(c.forSale)} for sale${c.inSeason ? " · in season, so it leads" : ""}` : c.shown ? "Sold out" : "No art yet: hidden from the shop until its first piece");
 
 export default function CollectionPins({ data }) {
   const [pins, setPins] = useState(null); // her pinned collections, in order, once read
@@ -33,7 +34,7 @@ export default function CollectionPins({ data }) {
     return () => { on = false; };
   }, [asks]);
 
-  const order = shopOrder(data.categories || [], data.items || [], pins || []);
+  const order = shopOrder(data.categories || [], data.items || [], pins || [], seasonFor(new Date()));
   const pinned = order.filter((c) => c.pinned).map((c) => c.name);
   // The place each collection hangs in the shop (one with no pieces in the shop has no wall, so no number).
   let n = 0;
@@ -71,7 +72,7 @@ export default function CollectionPins({ data }) {
   return (
     <div className="settings-box pins-box">
       <h3>📌 The Shop's Order</h3>
-      <p className="pins-intro">The collections in the order buyers see them in the shop. On its own, the shop shows the collections with pieces for sale first and the sold-out ones last. Pin a collection to place it at the very top, even when it is sold out. Each change is saved the moment you tap.</p>
+      <p className="pins-intro">The collections in the order buyers see them in the shop. On its own, the shop shows the collections with pieces for sale first and the sold-out ones last; among them, the season's own collection leads, then the newest. A collection with no art yet stays out of the shop until its first piece is added. Pin a collection to place it at the very top, even when it is sold out. Each change is saved the moment you tap.</p>
       {readErr && (
         <div className="pins-note">
           <p className="pins-err" role="alert">{UNREAD}</p>
