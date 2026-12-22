@@ -33,7 +33,7 @@ export default function HomePage({ setPage, data, onView, motion = true }) {
   );
 
   return (
-    <div>
+    <div className="home-page">
       <div className="hero">
         <div className="hero-left">
           <p className="hero-eyebrow">Original Art & Fine Art Prints</p>

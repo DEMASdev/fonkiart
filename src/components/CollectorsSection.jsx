@@ -32,7 +32,7 @@ export default function CollectorsSection() {
     <div className="collectors-section">
       <div>
         <div className="collectors-badge">Collectors Club</div>
-        <h2 className="collectors-title">Join the mailing list.<br />Get the key to the collection.</h2>
+        <h2 className="collectors-title">Join the mailing list.<br /> Get the key to the collection.</h2>
         <p className="collectors-sub">Become a Fonkiart Collector — get first access to new works, private sales, and exclusive buying access. No spam, ever.</p>
       </div>
       <div className="collectors-form">
