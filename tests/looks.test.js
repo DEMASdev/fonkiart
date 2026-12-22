@@ -256,15 +256,15 @@ test("V2's header: the shop's own menu button, cart and account; the main rooms 
   const src = read("src/constants.js");
   const NAV_ITEMS = [...src.slice(src.indexOf("export const NAV_ITEMS"), src.indexOf("];", src.indexOf("export const NAV_ITEMS"))).matchAll(/id: "(\w+)",\s+label: "([^"]+)"/g)].map(([, id, label]) => ({ id, label }));
   assert.ok(NAV_ITEMS.length >= 8, "the shop's rooms are read");
-  const Header = (await part("src/looks/HeaderV2.jsx", { "../constants": { NAV_ITEMS } })).default;
+  const Header = (await part("src/looks/HeaderV2.jsx", { "../constants": { NAV_ITEMS }, "../components/ShopTitle": await part("src/components/ShopTitle.jsx") })).default;
   const went = [];
   const menuButton = { type: "button", props: { className: "hamburger", children: "Menu" } };
   const icons = { type: "button", props: { className: "topbar-cart", children: "Cart" } };
   const h = draw(Header, { page: "catalog", navVisible: { specials: false }, go: (x) => went.push(x), menuButton, icons, onShop() {} });
-  assert.deepEqual(h.buttons(), ["Menu", "Fonkiart", "Original Art", "Collections", "Art Prints", "New Collections", "Past Works", "Partners", "Cart"], "Specials hidden by Admin stays hidden");
+  assert.deepEqual(h.buttons(), ["Menu", "FonkiartIslaMorada · Florida Keys", "Original Art", "Collections", "Art Prints", "New Collections", "Past Works", "Partners", "Cart"], "Specials hidden by Admin stays hidden");
   assert.equal(h.button("Original Art").props["aria-current"], "page");
   assert.equal(h.button("Collections").props["aria-current"], undefined);
-  h.press("Fonkiart"); h.press("Past Works");
+  h.press("FonkiartIslaMorada · Florida Keys"); h.press("Past Works");
   assert.deepEqual(went, ["home", "archive"]);
   h.close();
   const home = draw(Header, { page: "home", navVisible: {}, go() {}, menuButton, icons, onShop() {} });
@@ -360,7 +360,7 @@ test("V3's Home: IslaMorada, no Collectors-only piece, the shop's prices, and a 
 test("V3's header: the shop's own menu button (every width), cart and account; the name in its gold box goes Home; the rooms, the page you are on marked", async () => {
   const src = read("src/constants.js");
   const NAV_ITEMS = [...src.slice(src.indexOf("export const NAV_ITEMS"), src.indexOf("];", src.indexOf("export const NAV_ITEMS"))).matchAll(/id: "(\w+)",\s+label: "([^"]+)"/g)].map(([, id, label]) => ({ id, label }));
-  const Header = (await part("src/looks/HeaderV3.jsx", { "../constants": { NAV_ITEMS } })).default;
+  const Header = (await part("src/looks/HeaderV3.jsx", { "../constants": { NAV_ITEMS }, "../components/ShopTitle": await part("src/components/ShopTitle.jsx") })).default;
   const went = [];
   const menuButton = { type: "button", props: { className: "hamburger", children: "Menu" } };
   const icons = { type: "button", props: { className: "topbar-cart", children: "Cart" } };
@@ -368,7 +368,7 @@ test("V3's header: the shop's own menu button (every width), cart and account; t
   const all = h.buttons();
   assert.equal(all[0], "Menu", "the shop's own menu button first");
   assert.deepEqual(all.slice(2), ["Cart", "Home", "Original Art", "Collections", "Art Prints", "New Collections", "Contact Us"], "Specials hidden by Admin stays hidden");
-  const [logo] = h.find((n) => n.props.className === "v3-logo");
+  const [logo] = h.find((n) => /\bv3-logo\b/.test(n.props.className || "") && n.type === "button");
   assert.equal(logo.props["aria-label"], "Fonkiart, Home");
   assert.match(h.text(logo), /^Fonkiart\s*IslaMorada · Florida Keys$/);
   assert.equal(h.button("Original Art").props["aria-current"], "page");

@@ -114,6 +114,24 @@ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[ty
 }
 .topbar-title svg { color:var(--gold); }
 .topbar-right { display:flex;align-items:center;gap:20px; }
+/* The shop's name on every look and every page (src/components/ShopTitle.jsx): Aliana's mark, then the name in V3's
+   double gold box. On a computer the bar is 76px tall so the box sits inside it; on a phone the box keeps the name only. */
+.shop-title { display:flex;align-items:center;gap:12px;background:#fff;cursor:pointer;flex-shrink:0;
+  border:1px solid var(--gold);outline:1px solid var(--gold);outline-offset:3px;padding:7px 22px 6px 14px;color:var(--ink); }
+.shop-title:focus-visible { outline:2px solid var(--ink); }
+.shop-title-mark { display:block;height:44px;width:auto;flex-shrink:0; }
+.shop-title-words { display:flex;flex-direction:column;align-items:center;gap:4px; }
+.shop-title-name { font-family:'Cormorant Garamond',serif;font-size:25px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;line-height:1;margin-right:-.22em;white-space:nowrap; }
+.shop-title-sub { font-family:'Cormorant Garamond',serif;font-style:italic;font-size:17px;letter-spacing:.04em;color:#8a6a20;line-height:1;white-space:nowrap; }
+/* V1: the box dead centre on every page; the page's own name beside the menu only where there is room for both. */
+.topbar > .topbar-logo { position:absolute;left:50%;transform:translateX(-50%); }
+@media (min-width:901px) { :root { --topbar:76px; } }
+@media (max-width:1199px) { .topbar-title { display:none; } }
+@media (max-width:900px) {
+  .shop-title { padding:6px 12px 5px;gap:8px;outline-offset:2px; }
+  .shop-title-name { font-size:19px;letter-spacing:.18em;margin-right:-.18em; }
+  .shop-title-sub, .shop-title-mark { display:none; }
+}
 .social-icons { display:flex;align-items:center;gap:8px;padding-left:14px;border-left:1px solid var(--border); }
 .social-icon {
   display:flex;align-items:center;justify-content:center;

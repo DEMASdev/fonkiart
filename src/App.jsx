@@ -31,6 +31,7 @@ import SeasonalLayer from "./components/SeasonalLayer";
 import { seasonFor } from "./lib/seasons";
 import MobileBottomNav from "./components/MobileBottomNav";
 import WelcomeModal from "./components/WelcomeModal";
+import ShopTitle from "./components/ShopTitle";
 import GiftTab from "./components/GiftTab";
 import { giftStatus, windowDue, invited, declined, claimed, onGift } from "./lib/welcomeGift";
 import { welcomeSeason, greetingFor, seasonFirst } from "./lib/welcomeSeason";
@@ -560,11 +561,7 @@ export default function App() {
               <div className="topbar-title"><currentNav.Icon size={19} style={{ flexShrink:0 }} /><span className="topbar-title-text">{currentNav.label}</span></div>
             )}
           </div>
-          {page === "home" && (
-            <div className="topbar-logo" style={{ position:"absolute", left:"50%", transform:"translateX(-50%)", fontFamily:"'Cormorant Garamond',serif", fontSize:20, fontWeight:600, letterSpacing:".14em", textTransform:"uppercase", color:"var(--ink)", display:"flex", alignItems:"center", gap:8, pointerEvents:"none" }}>
-              <div style={{ width:5, height:5, borderRadius:"50%", background:"var(--gold)", flexShrink:0 }} />Fonkiart
-            </div>
-          )}
+          <ShopTitle go={goToPage} className="topbar-logo" />
           <div className="topbar-right">
             {topIcons}
             {page !== "home" && <button className="topbar-home-btn" onClick={() => setPage("home")} style={{ background:"none", border:"none", cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:16, letterSpacing:".1em", color:"#8a6a20", display:"flex", alignItems:"center", gap:5, padding:0 }}>← Home</button>}

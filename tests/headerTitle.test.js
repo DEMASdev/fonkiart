@@ -10,6 +10,9 @@
 // 300, .06em apart, at 18px; at another size, in proportion). The same was measured on the page itself, in V1, V2 and
 // V3, at all three widths (the job's picture, 444au). V2 and V3 show the shop's name there, never cut (134px and 122px
 // at 360 wide).
+// Since 2026-12-21 the shop's boxed name sits in the middle of every page's header (src/components/ShopTitle.jsx,
+// tests/shopTitle.test.js), and the page's name shows beside the menu only from 1200px wide; the room counted here is
+// the room that box has on a phone.
 // Control: on 65150d2, before this change, the three tests by width fail (at 390, "Original Art" had 79px of room for
 // its 102px; at 360, 49px; at 430, "New Collections" had 119px for its 133px). Those numbers are what Chrome measured.
 import { test } from "node:test";

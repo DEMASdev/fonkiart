@@ -10,25 +10,22 @@
    - the shop itself keeps today's cards, the phone's front room and the tiles inside a collection exactly as they
      are: V2 only gives the shop's cards a fine grey line and more air on a computer (901px and wider). */
 
-html[data-look="v2"] { --v2-line:#e4e4e4;--v2-soft:#fbf7fa;--topbar:66px; }
+html[data-look="v2"] { --v2-line:#e4e4e4;--v2-soft:#fbf7fa;--topbar:76px; }
+@media (max-width:900px) { html[data-look="v2"] { --topbar:66px; } }
 
 /* Header: the menu button, the name on the left, the main rooms as plain words */
 html[data-look="v2"] .topbar { height:var(--topbar);background:#fff;backdrop-filter:none;border-bottom:1px solid var(--v2-line);
   padding:0 max(32px, env(safe-area-inset-right, 0px)) 0 max(32px, env(safe-area-inset-left, 0px)); }
-html[data-look="v2"] .v2-logo { background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:9px;padding:0;
-  font-family:'Cormorant Garamond',serif;font-size:23px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--ink); }
-html[data-look="v2"] .v2-logo-dot { width:6px;height:6px;border-radius:50%;background:var(--gold);flex-shrink:0; }
 html[data-look="v2"] .v2-nav { display:flex;align-items:center;gap:22px;position:absolute;left:50%;transform:translateX(-50%); }
 html[data-look="v2"] .v2-nav-link { background:none;border:none;cursor:pointer;padding:6px 0;border-bottom:2px solid transparent;
   font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);white-space:nowrap;transition:color .2s,border-color .2s; }
 html[data-look="v2"] .v2-nav-link:hover { color:#8a6a20; }
 html[data-look="v2"] .v2-nav-link.active { color:#8a6a20;border-bottom-color:#b8923f; }
 /* At 16px the six words need about 790px, centred, clear of the name and the icons (measured on Home, the widest
-   case: cart, account and Shop Now), so they show from 1360px wide; narrower screens use the menu button. */
-@media (max-width:1359px) { html[data-look="v2"] .v2-nav { display:none; } }
+   case: cart, account and Shop Now), so they show from 1360px wide; narrower screens use the menu button. Since the boxed name (2026-12-21), from 1520px. */
+@media (max-width:1519px) { html[data-look="v2"] .v2-nav { display:none; } }
 @media (max-width:900px) {
   html[data-look="v2"] .topbar { padding:0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
-  html[data-look="v2"] .v2-logo { font-size:19px; }
 }
 
 /* Buttons: one gold action, square corners, ink words */

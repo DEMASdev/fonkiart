@@ -31,11 +31,7 @@ html[data-look="v3"] .topbar { display:grid;grid-template-columns:minmax(0,1fr) 
   height:var(--topbar);padding:0 max(32px, env(safe-area-inset-right, 0px)) 0 max(32px, env(safe-area-inset-left, 0px));background:#fff;backdrop-filter:none;border-bottom:1px solid var(--gold); }
 html[data-look="v3"] .v3-bar-side { display:flex;align-items:center;min-width:0; }
 html[data-look="v3"] .topbar-right { justify-self:end; }
-html[data-look="v3"] .v3-logo { justify-self:center;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;
-  border:1px solid var(--gold);outline:1px solid var(--gold);outline-offset:3px;padding:8px 22px 7px;color:var(--ink); }
-html[data-look="v3"] .v3-logo:focus-visible { outline:2px solid var(--ink); }
-html[data-look="v3"] .v3-logo-name { font-family:'Cormorant Garamond',serif;font-size:25px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;line-height:1;margin-right:-.22em; }
-html[data-look="v3"] .v3-logo-sub { font-family:'Cormorant Garamond',serif;font-style:italic;font-size:17px;letter-spacing:.04em;color:#8a6a20;line-height:1; }
+html[data-look="v3"] .v3-logo { justify-self:center; }
 html[data-look="v3"] .v3-nav { grid-column:1 / -1;align-self:stretch;display:flex;align-items:center;justify-content:center;gap:28px;border-top:1px solid var(--v3-line); }
 html[data-look="v3"] .v3-nav-link { background:none;border:none;cursor:pointer;padding:6px 0;border-bottom:1px solid transparent;
   font-family:'DM Sans',sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);white-space:nowrap;transition:color .2s,border-color .2s; }
@@ -164,9 +160,6 @@ html[data-look="v3"] .footer-logo { letter-spacing:.22em; }
 /* Phones and small tablets: one column, the picture on top */
 @media (max-width:900px) {
   html[data-look="v3"] .topbar { padding:0 max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px)); }
-  html[data-look="v3"] .v3-logo { padding:6px 12px 5px;outline-offset:2px; }
-  html[data-look="v3"] .v3-logo-name { font-size:19px;letter-spacing:.18em;margin-right:-.18em; }
-  html[data-look="v3"] .v3-logo-sub { display:none; }
   html[data-look="v3"] .v3-hero { grid-template-columns:1fr 1fr;gap:16px;padding:28px 16px 40px; }
   html[data-look="v3"] .v3-hero-box { grid-column:1 / -1;order:-1;padding:32px 20px; }
   html[data-look="v3"] .v3-hero .v3-frame { max-width:none; }
