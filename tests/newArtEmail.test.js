@@ -292,7 +292,7 @@ test("nothing is automatic: only Admin's Send, behind the admin login, ever send
   for (const kind of ["newart-status", "newart-preview", "newart-test", "newart-send"]) assert.ok(login > 0 && door.indexOf(`body.kind === "${kind}"`) > login, `${kind}: behind the admin login`);
   // The one timer added since, the daily look at carrier scans (2026-12-21, "303A"), only reads tracking and sends the
   // shipped/delivered email; it never reaches this one.
-  assert.deepEqual(JSON.parse(read("vercel.json")).crons.map((c) => c.path), ["/api/cron/reminders", "/api/ship-track"], "no new timer");
+  assert.deepEqual(JSON.parse(read("vercel.json")).crons.map((c) => c.path), ["/api/cron/reminders", "/api/ship-track", "/api/ship-track", "/api/ship-track"], "no new timer");
   assert.doesNotMatch(read("api/ship-track.js") + read("api/_lib/shipTrack.js"), /newart/i, "the carrier look never sends it");
   assert.doesNotMatch(read("src/admin/ItemForm.jsx") + read("src/App.jsx") + read("api/_lib/reminders.js"), /newart/i, "saving a piece, or the daily job, never sends it");
   const box = read("src/admin/TellCollectors.jsx");

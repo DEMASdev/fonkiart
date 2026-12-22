@@ -366,7 +366,7 @@ test("nothing is automatic: only Andy's tap in Admin -> Orders ever calls it", (
   assert.match(asks, /<button className="tap o-btn o-btn-ink" onClick=\{\(\) => onSend\(choice\)\} disabled=\{[^}]+\}>Send<\/button>/, "...its Send button");
   // The one timer added since, the daily look at carrier scans (2026-12-21, "303A"), only reads tracking and sends the
   // shipped/delivered email; it never reaches this one.
-  assert.deepEqual(JSON.parse(read("vercel.json")).crons.map(c => c.path), ["/api/cron/reminders", "/api/ship-track"], "no new timer");
+  assert.deepEqual(JSON.parse(read("vercel.json")).crons.map(c => c.path), ["/api/cron/reminders", "/api/ship-track", "/api/ship-track", "/api/ship-track"], "no new timer");
   assert.doesNotMatch(read("api/ship-track.js") + read("api/_lib/shipTrack.js"), /coupon|unfinished|follow-?up/i, "the carrier look never sends it");
 });
 

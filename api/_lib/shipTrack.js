@@ -9,7 +9,7 @@
 //    again from Shippo with the shop's key (shippo.js track). The webhook's caller is told nothing back.
 //  - Only labels bought here are followed: Shippo follows those for free, and charges to follow a number typed by hand
 //    (those stay Admin's, as before).
-// Three ways in: Shippo's track_updated webhook (POST /api/ship-track: within minutes of the scan), the daily look (GET
+// Three ways in: Shippo's track_updated webhook (POST /api/ship-track: within minutes of the scan), the look three times a day (GET
 // /api/ship-track, vercel.json crons) and Admin opening Orders (admin kind ship-track). The last two look at most once
 // every SWEEP_GAP_MS.
 import crypto from "crypto";
@@ -93,7 +93,7 @@ async function lookAt(db, orders, { shippo, mail }) {
   return moved;
 }
 
-// Every label bought here whose order is still Paid or Shipped, looked at once (the daily job, and Admin -> Orders).
+// Every label bought here whose order is still Paid or Shipped, looked at once (the three daily looks, and Admin -> Orders).
 // Answers { looked, moved: [{ id, status, emailed }] }, or why nothing was looked at.
 export async function trackSweep(db, { shippo, mail, now = Date.now() } = {}) {
   if (!shippo?.connected?.()) return { looked: 0, moved: [], reason: "not connected" };

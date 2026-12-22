@@ -174,7 +174,10 @@ test("the ways in: Shippo's own door (webhook + the daily look, never the buyer'
   assert.match(door, /if \(req\.method === "POST"\) return res\.status\(200\)\.json\(await opShippoTrack\(db, req\.body \|\| \{\}, mail, \{ shippo \}\)\)/);
   assert.deepEqual([sameSecret("a-made-up-secret", "a-made-up-secret"), sameSecret("a-made-up-secreT", "a-made-up-secret"), sameSecret("", "x")], [true, false, false]);
   assert.doesNotMatch(read("api/_lib/storeOps.js") + read("api/store.js"), /shipTrack|ship-track|shippo/i, "the buyer's door carries none of it");
-  assert.deepEqual(JSON.parse(read("vercel.json")).crons.map((c) => c.path), ["/api/cron/reminders", "/api/ship-track"]);
+  // Three looks a day (Andy, 2026-12-21: "check better 3 times a day and that's it"); Vercel's Hobby plan allows each
+  // timer once a day, so it is three timers on the same door: about 9 am, 2 pm and 7 pm in Florida.
+  assert.deepEqual(JSON.parse(read("vercel.json")).crons.filter((c) => c.path === "/api/ship-track").map((c) => c.schedule), ["0 14 * * *", "0 19 * * *", "0 0 * * *"]);
+  assert.deepEqual(JSON.parse(read("vercel.json")).crons.map((c) => c.path), ["/api/cron/reminders", "/api/ship-track", "/api/ship-track", "/api/ship-track"]);
   const admin = read("api/admin.js");
   assert.ok(admin.indexOf('body.kind === "ship-track"') > admin.indexOf("Admin login required"), "Admin's look is after the sign-in");
   assert.match(read("src/admin/OrdersTab.jsx"), /adminAction\("ship-track"\)\n\s*\.then\(r => \{ if \(live && Array\.isArray\(r\?\.moved\) && r\.moved\.length\) load\(\); \}\)/);

@@ -3,7 +3,7 @@
 // shipping"). Function budget: the 9th file in api/ (Hobby cap is 12).
 //   POST /api/ship-track  -> Shippo's track_updated webhook (Shippo -> Settings -> API -> Webhooks). It only names a
 //                            label; its status is read again from Shippo with the shop's key. Always { ok: true }.
-//   GET  /api/ship-track  -> the daily look (vercel.json crons, 14:00 UTC), with Vercel's CRON_SECRET when it is set.
+//   GET  /api/ship-track  -> the look three times a day (vercel.json crons: 14:00, 19:00, 00:00 UTC), with Vercel's CRON_SECRET when it is set.
 import { getServiceClient } from "./_lib/supabaseAdmin.js";
 import { sendBrevo } from "./_lib/brevo.js";
 import { withArt } from "./_lib/emailArt.js";

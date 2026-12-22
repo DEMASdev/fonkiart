@@ -69,8 +69,9 @@ test("every other line of vercel.json is as it was", () => {
   assert.equal(old.length, 8, "the eight for the old copies, and nothing more");
   assert.ok(old.every((r) => /^\/new\/[Vv][23](\/\(\.\*\))?$/.test(r.source)), "every new line is one of the old copies'");
   assert.deepEqual(cfg.rewrites, [{ source: "/api/cron/reminders", destination: "/api/store?op=reminders" }, { source: "/feeds/meta-catalog.csv", destination: "/api/catalog-feed" }]);
-  // Since 2026-12-21 ("303A"), the daily look at carrier scans (api/ship-track.js), an hour after the reminders.
-  assert.deepEqual(cfg.crons, [{ path: "/api/cron/reminders", schedule: "0 13 * * *" }, { path: "/api/ship-track", schedule: "0 14 * * *" }]);
+  // Since 2026-12-21 ("303A"), the look at carrier scans (api/ship-track.js), three times a day (Andy: "check better 3
+  // times a day and that's it"): 14:00, 19:00 and 00:00 UTC, about 9 am, 2 pm and 7 pm in Florida.
+  assert.deepEqual(cfg.crons, [{ path: "/api/cron/reminders", schedule: "0 13 * * *" }, { path: "/api/ship-track", schedule: "0 14 * * *" }, { path: "/api/ship-track", schedule: "0 19 * * *" }, { path: "/api/ship-track", schedule: "0 0 * * *" }]);
   assert.deepEqual(Object.keys(cfg), ["images", "redirects", "rewrites", "crons"]);
   assert.deepEqual(cfg.images.sizes, [320, 640, 1080, 1600]);
 });
