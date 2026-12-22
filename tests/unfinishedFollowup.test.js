@@ -364,7 +364,10 @@ test("nothing is automatic: only Andy's tap in Admin -> Orders ever calls it", (
   const asks = read("src/admin/CouponAsk.jsx");
   assert.equal((asks.match(/=> onSend\(/g) || []).length, 1, "...which sends in one place only...");
   assert.match(asks, /<button className="tap o-btn o-btn-ink" onClick=\{\(\) => onSend\(choice\)\} disabled=\{[^}]+\}>Send<\/button>/, "...its Send button");
-  assert.deepEqual(JSON.parse(read("vercel.json")).crons.map(c => c.path), ["/api/cron/reminders"], "no new timer");
+  // The one timer added since, the daily look at carrier scans (2026-12-21, "303A"), only reads tracking and sends the
+  // shipped/delivered email; it never reaches this one.
+  assert.deepEqual(JSON.parse(read("vercel.json")).crons.map(c => c.path), ["/api/cron/reminders", "/api/ship-track"], "no new timer");
+  assert.doesNotMatch(read("api/ship-track.js") + read("api/_lib/shipTrack.js"), /coupon|unfinished|follow-?up/i, "the carrier look never sends it");
 });
 
 // The coupon's own part of OrdersTab.jsx (its button, question and sending), and the style lines.

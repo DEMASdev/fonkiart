@@ -24,6 +24,7 @@ import { adminLookVotes, adminLookVoteDraw } from "./_lib/lookVote.js";
 import { adminLookVoteResult, adminLookVoteResultSend } from "./_lib/lookVoteResult.js";
 import { shipStatus, shipRates, shipBuy, shipLabelLink, shipLabelPrint, shipsFromRead, shipsFromSet, shipCosts, shipCostSet, shipCr, shipCrSet } from "./_lib/shipping.js";
 import { shippo } from "./_lib/shippo.js";
+import { trackSweep } from "./_lib/shipTrack.js";
 import { adminTelegram, adminTelegramConnect, adminTelegramRemove, adminIntakeList, adminIntakePicture, adminIntakeRead, adminIntakeDrop } from "./_lib/telegram.js";
 import { aiStatus, aiRead } from "./_lib/aiReader.js";
 
@@ -116,6 +117,8 @@ export default async function handler(req, res) {
     // "Print label": a short-lived link to the shop's own copy of the label (Shippo's link only when there is none).
     if (body.kind === "ship-label-link") return res.status(200).json(await shipLabelLink(db, body));
     if (body.kind === "ship-label-print") return res.status(200).json(await shipLabelPrint(db, body, { shippo }));
+    // Admin -> Orders, on opening: the carrier scans of the labels bought here (shipTrack.js), at most every 10 minutes.
+    if (body.kind === "ship-track") return res.status(200).json(await trackSweep(db, { shippo, mail: { send } }));
     if (body.kind === "ships-from") return res.status(200).json(await shipsFromRead(db));
     if (body.kind === "ships-from-set") return res.status(200).json(await shipsFromSet(db, body));
     // Orders -> what each shipment really cost, and "Shipping so far" (shipping.js): read for the whole list at once, and

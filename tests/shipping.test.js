@@ -424,7 +424,8 @@ test("only Admin reaches shipping: the buyer's checkout gains no shipping charge
   const using = (re) => all.filter((f) => re.test(read(f))).sort();
   // Admin's router, and Admin -> Privacy's erase (it deletes a typed shipping cost with an order it deletes).
   assert.deepEqual(using(/from "[./]*(_lib\/)?shipping(\.js)?"/), ["api/_lib/erasePerson.js", "api/admin.js"]);
-  assert.deepEqual(using(/from "[./]*(_lib\/)?shippo(\.js)?"/), ["api/admin.js"]);
+  // Admin's router, and Shippo's own door for carrier scans (api/ship-track.js, 303A): never a buyer's.
+  assert.deepEqual(using(/from "[./]*(_lib\/)?shippo(\.js)?"/), ["api/admin.js", "api/ship-track.js"]);
   assert.deepEqual(using(/from "\.\/ShipPanel"/), ["src/admin/OrdersTab.jsx"]);
   assert.deepEqual(using(/from "\.\/ShipsFrom"/), ["src/admin/SettingsForm.jsx"]);
   assert.deepEqual(using(/shipLabel(\.js)?"/), ["api/_lib/shipping.js", "src/admin/ShipCost.jsx", "src/admin/ShipPanel.jsx", "src/admin/ShipsFrom.jsx"]);

@@ -199,7 +199,7 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
           {onMarkShipped && order.status === "paid" && <button type="button" className="ship-btn" onClick={onMarkShipped}>Mark shipped…</button>}
         </div>
         {notice && <p className="ship-warn" role="status">{notice}</p>}
-        <p className="ship-how">{`The tracking is saved on this order${label.kept ? ", and a copy of the label is kept in the shop's private records" : ""}.`}{order.status === "paid" ? " “Mark shipped…” asks before the collector is emailed." : ""}</p>
+        <p className="ship-how">{`The tracking is saved on this order${label.kept ? ", and a copy of the label is kept in the shop's private records" : ""}.`}{order.status === "paid" ? " It turns Shipped by itself at the carrier's first scan, and the collector is emailed then. “Mark shipped…” does it now, asking first." : ""}</p>
       </section>
     );
   }

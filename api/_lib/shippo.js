@@ -49,6 +49,26 @@ async function post(path, body, { key = shippoKey(), fetchImpl = globalThis.fetc
   return json;
 }
 
+// GET, for reading what Shippo has (a label's tracking). Same key, same wait, same words as post.
+async function get(path, { key = shippoKey(), fetchImpl = globalThis.fetch } = {}) {
+  let r;
+  try {
+    r = await fetchImpl(`${API}${path}`, {
+      headers: { Authorization: `ShippoToken ${key}`, Accept: "application/json" },
+      signal: typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(WAIT_MS) : undefined,
+    });
+  } catch (e) {
+    throw new ShippoError(e?.name === "TimeoutError" ? "Shippo didn't answer in time." : "Shippo couldn't be reached.", { sure: false });
+  }
+  const json = await r.json().catch(() => null);
+  if (!r.ok) {
+    const words = r.status === 401 || r.status === 403 ? "Shippo refused the shop's key. Check SHIPPO_API_KEY in Vercel." : shippoWords(json) || `Shippo answered ${r.status}.`;
+    throw new ShippoError(words, { status: r.status });
+  }
+  if (!json || typeof json !== "object") throw new ShippoError("Shippo's answer couldn't be read.", { status: r.status, sure: false });
+  return json;
+}
+
 // The label's own PDF, from the https link Shippo gave for it when it was bought (the label_url). That link is the
 // label's own, so the shop's key is NOT sent with it: the key goes to api.goshippo.com only. Answers the PDF's bytes,
 // or throws (no reply in time, not found, not a PDF, too big); the caller keeps Shippo's link either way.
@@ -71,10 +91,12 @@ async function labelPdf(url, { waitMs = LABEL_WAIT_MS, fetchImpl = globalThis.fe
 
 // connected(): is there a key. createShipment(): the prices for a parcel (POST /shipments, async false).
 // createTransaction(): buys the label for one of those prices (POST /transactions). labelPdf(): the bought label's PDF,
-// for the shop's own copy (shipping.js keepCopy).
+// for the shop's own copy (shipping.js keepCopy). track(): where a label's parcel is (GET /tracks/<carrier>/<number>;
+// tracking_status.status is PRE_TRANSIT, TRANSIT, DELIVERED, RETURNED, FAILURE or UNKNOWN), for shipTrack.js.
 export const shippo = {
   connected: () => !!shippoKey(),
   createShipment: (body, how) => post("/shipments/", body, how),
   createTransaction: (body, how) => post("/transactions/", body, how),
   labelPdf,
+  track: (carrier, number, how) => get(`/tracks/${encodeURIComponent(String(carrier))}/${encodeURIComponent(String(number))}`, how),
 };

@@ -30,6 +30,7 @@
     { "source": "/feeds/meta-catalog.csv", "destination": "/api/catalog-feed" }
   ],
   "crons": [
-    { "path": "/api/cron/reminders", "schedule": "0 13 * * *" }
+    { "path": "/api/cron/reminders", "schedule": "0 13 * * *" },
+    { "path": "/api/ship-track", "schedule": "0 14 * * *" }
   ]
 }

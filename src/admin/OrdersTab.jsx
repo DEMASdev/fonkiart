@@ -1042,6 +1042,18 @@ export default function OrdersTab({ data, action, onActionHandled, onPending }) 
       .catch(e => { console.warn("shipping costs:", e?.message || e); if (live) setCostsState(s => s === "ok" ? s : "failed"); });
     return () => { live = false; };
   }, [ordersRead, paidIds, costsAgain]);
+  // Carrier scans (api/_lib/shipTrack.js, Andy 2026-12-21 "303A"): a label bought here that the carrier has scanned
+  // turns its order Shipped, and a delivered one Delivered, each with the collector's email, by themselves. Looked at
+  // when Orders opens (the server at most every 10 minutes); anything moved, the list is read again.
+  const scanKey = shop.filter(o => (o.status === "paid" || o.status === "shipped") && hasTrackingSaved(o) && !isPickup(o)).map(o => o.id).join(",");
+  useEffect(() => {
+    if (!ordersRead || !scanKey) return;
+    let live = true;
+    adminAction("ship-track")
+      .then(r => { if (live && Array.isArray(r?.moved) && r.moved.length) load(); })
+      .catch(e => console.warn("carrier scans:", e?.message || e));
+    return () => { live = false; };
+  }, [ordersRead, scanKey]);
   // "From Costa Rica", for every order that ships (all but a pickup or hand delivery): one request for the whole list,
   // again when one's status or tracking changes, or a label is bought.
   const crKey = shop.filter(o => !isPickup(o)).map(o => `${o.id}:${o.status}:${hasTrackingSaved(o) ? 1 : 0}`).join(",");

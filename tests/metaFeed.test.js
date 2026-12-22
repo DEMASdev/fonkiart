@@ -154,9 +154,11 @@ test("vercel.json sends /feeds/meta-catalog.csv to the existing function, and no
   const ours = { source: "/feeds/meta-catalog.csv", destination: "/api/catalog-feed" };
   assert.deepEqual(now.rewrites.filter((r) => r.source === ours.source), [ours]);
   const before = JSON.parse(execFileSync("git", ["show", `${BASE}:vercel.json`], { cwd: new URL("../", import.meta.url), encoding: "utf8" }));
-  // Everything else as before, but fonkiart.com/admin's two redirects, added since (2026-12-15, tests/adminDoor.test.js).
+  // Everything else as before, but fonkiart.com/admin's two redirects, added since (2026-12-15, tests/adminDoor.test.js),
+  // and the daily look at carrier scans (2026-12-21, "303A", tests/shipTrack.test.js).
   const since = (r) => r.source === "/admin" || r.source === "/admin/(.*)";
-  assert.deepEqual({ ...now, rewrites: now.rewrites.filter((r) => r.source !== ours.source), redirects: now.redirects.filter((r) => !since(r)) }, before, "everything else is exactly as before");
+  const carrier = (c) => c.path === "/api/ship-track";
+  assert.deepEqual({ ...now, rewrites: now.rewrites.filter((r) => r.source !== ours.source), redirects: now.redirects.filter((r) => !since(r)), crons: now.crons.filter((c) => !carrier(c)) }, before, "everything else is exactly as before");
   assert.ok(!before.rewrites.some((r) => r.source === ours.source), "control: the base did not have it");
   // No new function: the feed is served by api/catalog-feed.js, which was already there.
   const files = execFileSync("git", ["ls-tree", "--name-only", "HEAD", "api/"], { cwd: new URL("../", import.meta.url), encoding: "utf8" });
