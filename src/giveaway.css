@@ -41,6 +41,9 @@
 .giveaway-page .giveaway-title { font-size:42px; }
 .giveaway-confirm { margin:0 auto 22px;padding:16px 18px;max-width:52ch;border:1px solid #b8923f;font-family:'DM Sans',sans-serif;font-size:17px;line-height:1.55;color:var(--ink); }
 .giveaway-confirm.is-ok { border-width:2px;font-weight:600; }
+.giveaway-confirm-line { display:block;margin-top:8px;font-weight:400; }
+.giveaway-confirm-email { font-weight:600;overflow-wrap:anywhere; }
+.giveaway-confirm-thanks { font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;font-style:italic;color:var(--ink); }
 .giveaway-rules { list-style:none;margin:0 auto 36px;padding:22px 24px;max-width:52ch;text-align:left;border-top:1px solid #b8923f;border-bottom:1px solid #b8923f; }
 .giveaway-rules li { position:relative;padding:7px 0 7px 22px;font-family:'DM Sans',sans-serif;font-size:16px;line-height:1.55;color:var(--ink); }
 .giveaway-rules li::before { content:"";position:absolute;left:2px;top:16px;width:7px;height:7px;transform:rotate(45deg);background:#b8923f; }

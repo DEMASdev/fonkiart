@@ -3,9 +3,9 @@ import { InputError } from "./errors.js";
 import { claimNote, listNotes, readNote, removeNotes, writeNote } from "./systemNote.js";
 import { couldNotSend, markEmailed, mayEmailAgain } from "./emailOnly.js";
 import { joinNewArt } from "./newArtEmail.js";
-import { lowerEmail } from "./sameEmail.js";
+import { lowerEmail, onlyTheirs, withEmail } from "./sameEmail.js";
 import * as T from "./emails.js";
-import { VOTE_LOOKS, giveawayLink, voteOpen } from "../../src/lib/lookVote.js";
+import { VOTE_LOOKS, giveawayLink, publicName, voteOpen } from "../../src/lib/lookVote.js";
 
 // The vote for the shop's look and its Giveaway (src/lib/lookVote.js; Andy, 2026-12-09/10). No table: small private
 // notes, like the checkout's holds (systemNote.js, bucket "system"):
@@ -70,7 +70,29 @@ export async function opLookVote(db, body, mail, site, now = new Date()) {
   return { sent: true };
 }
 
-// The email's link (?giveaway=<hash>.<secret>): the vote counts, for the look last chosen. { ok, look }.
+// A person's name from the shop's own records (Admin -> Clients, then their orders), as the shop would say it
+// ("maria gonzalez" -> "Maria G.", publicName). "" when the shop doesn't know it. A nicety: never stops anything.
+// shipName: false leaves out the name an order was shipped to (a gift goes to someone else).
+export async function knownName(db, email, { shipName = true } = {}) {
+  try {
+    const [c, o] = await Promise.all([
+      withEmail(db.from("Clients").select("name,email"), "email", email).limit(5),
+      withEmail(db.from("Orders").select("client_name,ship_name,client_email"), "client_email", email).limit(20),
+    ]);
+    if (c.error) throw c.error;
+    if (o.error) throw o.error;
+    const names = [...onlyTheirs(c.data, "email", email).map((r) => r.name), ...onlyTheirs(o.data, "client_email", email).flatMap((r) => (shipName ? [r.client_name, r.ship_name] : [r.client_name]))];
+    return names.map(publicName).find(Boolean) || "";
+  } catch (e) {
+    console.warn("Giveaway: a name wasn't read:", e?.message || e);
+    return "";
+  }
+}
+
+// The email's link (?giveaway=<hash>.<secret>): the vote counts, for the look last chosen. { ok, look, email, name }.
+// Andy, 2026-12-21: the confirmed page also says "you have registered your email: email here ! Thank you ( client name
+// here if we have it if not nothing just Thank You)". email: the entry's own, shown only to whoever holds its link
+// (the inbox it went to). name: their first name from the shop's records, never a shipping name; "" when unknown.
 export async function opLookVoteConfirm(db, body, now = new Date()) {
   const m = /^([0-9a-f]{64})\.([A-Za-z0-9_-]{43})$/.exec(String(body.token || ""));
   if (!m) throw BAD_LINK();
@@ -88,7 +110,10 @@ export async function opLookVoteConfirm(db, body, now = new Date()) {
   if (news && note.pendingNews === true && EMAIL_RE.test(note.email || "")) {
     try { await joinNewArt(db, lowerEmail(note.email), NEWS_DOOR, {}, now); } catch (e) { console.warn("Giveaway: 'email me which look wins' wasn't noted:", e?.message || e); }
   }
-  return { ok: true, look };
+  const email = lowerEmail(note.email);
+  const first = EMAIL_RE.test(email) ? (await knownName(db, email, { shipName: false })).split(" ")[0] : "";
+  const name = first.length > 1 && first === first.toLocaleUpperCase("en-US") ? first[0] + first.slice(1).toLocaleLowerCase("en-US") : first; // "CY" -> "Cy"
+  return { ok: true, look, email, name };
 }
 
 // Every confirmed vote: Map hash -> look. A hash under two looks (a change cut short) is settled by its entry.

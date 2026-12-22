@@ -6,7 +6,9 @@ import GiveawayForm from "../components/GiveawayForm";
 
 // The Giveaway's rules (the footer's quiet "Giveaway"), with the same entry form, so anyone who has seen all three
 // looks can vote. token: the link in the confirmation email (?giveaway=, src/lib/lookVote.js): the entry is confirmed
-// first, and the page says so at the top.
+// first, and the page says so at the top, with the email it registered and a thank-you by first name when the shop
+// knows it (Andy, 2026-12-21: "you have registered your email: email here ! Thank you ( client name here if we have it
+// if not nothing just Thank You)").
 // The owner, 2026-12-21: "in a computer or phone should be a back to top , also in a computer you need to rethink and
 // reorganize that page so there's no need to scroll ( both pages filling in form and when submitted )". So: on a
 // computer the rules sit on the left and the entry on the right, the whole page inside one screen; once sent, the view
@@ -26,7 +28,7 @@ export default function GiveawayPage({ token = null, current = lookNow() }) {
     if (!token) return undefined;
     let on = true;
     storeCall("look-vote-confirm", { token }).then(
-      (r) => { if (on) setConfirm({ state: "ok", look: r.look }); },
+      (r) => { if (on) setConfirm({ state: "ok", look: r.look, email: r.email || "", name: r.name || "" }); },
       (e) => { if (on) setConfirm({ state: e?.status === 410 ? "closed" : e?.status === 404 ? "bad" : "error" }); },
     );
     return () => { on = false; };
@@ -39,7 +41,13 @@ export default function GiveawayPage({ token = null, current = lookNow() }) {
       <h1 className="giveaway-title">Three looks, one gallery.</h1>
       {confirm && (
         <p className={`giveaway-confirm${confirm.state === "ok" ? " is-ok" : ""}`} role={confirm.state === "error" ? "alert" : "status"}>
-          {confirm.state === "ok" ? `Your entry is confirmed. Your vote for ${lookName(confirm.look)} counts, and you are in the Giveaway. Good luck!` : SAID[confirm.state]}
+          {confirm.state === "ok" ? (
+            <>
+              {`Your entry is confirmed. Your vote for ${lookName(confirm.look)} counts, and you are in the Giveaway. Good luck!`}
+              {confirm.email && <span className="giveaway-confirm-line">You have registered your email: <strong className="giveaway-confirm-email">{confirm.email}</strong></span>}
+              <span className="giveaway-confirm-line giveaway-confirm-thanks">{confirm.name ? `Thank you, ${confirm.name}.` : "Thank you."}</span>
+            </>
+          ) : SAID[confirm.state]}
         </p>
       )}
       <p className="giveaway-lede">{`Vote for your favourite look and enter our Giveaway to win ${PRIZE}.`}</p>

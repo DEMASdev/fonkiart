@@ -318,7 +318,7 @@ test("a vote counts only once its email's link is tapped; a used or wrong link c
   assert.ok(!JSON.stringify(db.files).includes(link.split(".")[1]), "the link's secret is kept only as a fingerprint");
   const wrong = `${link.split(".")[0]}.${"A".repeat(43)}`;
   await assert.rejects(v.opLookVoteConfirm(db, { token: wrong }, OPEN), (e) => e.status === 404);
-  assert.deepEqual(await v.opLookVoteConfirm(db, { token: link }, OPEN), { ok: true, look: "v2" });
+  assert.deepEqual(await v.opLookVoteConfirm(db, { token: link }, OPEN), { ok: true, look: "v2", email: ANA, name: "" }, "the shop doesn't know Ana's name: no name");
   await assert.rejects(v.opLookVoteConfirm(db, { token: link }, OPEN), (e) => e.status === 404, "used once");
   t = await v.adminLookVotes(db, OPEN);
   assert.deepEqual([t.votes, t.entries, t.confirmed], [{ v1: 0, v2: 1, v3: 0 }, 2, 1], "Ana's counts; Bob's waits for his link");
@@ -657,4 +657,32 @@ test("the rules page: once sent, back to the top (its note leads on a phone); on
   assert.match(css, /@media \(min-width:900px\) \{\s*\.giveaway-page \{ display:grid;grid-template-columns:minmax\(0,1fr\) 440px;/, "a computer: two columns");
   const invite = read("src/components/GiveawayInvite.jsx");
   assert.match(invite, /onEntered=\{\(\) => \{ setEntered\(true\); box\.current\?\.closest\?\.\("\.modal-bg"\)\?\.scrollTo\?\.\(0, 0\); \}\}/, "the invitation's sheet back to its top too");
+});
+
+// ── 10. the confirmed page names the email, and thanks them by name ─
+// Andy, 2026-12-21: "It should say that plus , you have registered your email: email here ! Thank you ( client name
+// here if we have it if not nothing just Thank You)".
+test("confirmed: the page shows the email it registered, then Thank you, <first name> when the shop knows them", async () => {
+  const v = await vote();
+  // Ana is a client; Bob only ever shipped a gift to someone else; Cy has an order in his own name, in capitals.
+  const db = fakeDb({
+    Clients: [{ name: "ana maría gonzález", email: "Ana@Example.com" }],
+    Orders: [{ client_name: "", ship_name: "Grandma Rose", client_email: BOB }, { client_name: "CY SMITH", ship_name: "Cy Smith", client_email: "cy@example.com" }],
+  });
+  const mail = mailbox();
+  for (const [email, look] of [[ANA, "v3"], [BOB, "v1"], ["cy@example.com", "v2"]]) await v.opLookVote(db, { email, look, adult: true }, mail, "https://fonkiart.test", OPEN);
+  const said = [];
+  for (const m of mail.sent) said.push(await v.opLookVoteConfirm(db, { token: linkIn(m) }, OPEN));
+  assert.deepEqual(said, [
+    { ok: true, look: "v3", email: ANA, name: "Ana" },
+    { ok: true, look: "v1", email: BOB, name: "" },
+    { ok: true, look: "v2", email: "cy@example.com", name: "Cy" },
+  ], "the first name only, never in capitals; a gift's shipping name is never theirs");
+  // The page: the same confirmation, then the email, then the thanks; a plain "Thank you." without a name.
+  const page = read("src/pages/GiveawayPage.jsx");
+  assert.match(page, /setConfirm\(\{ state: "ok", look: r\.look, email: r\.email \|\| "", name: r\.name \|\| "" \}\)/);
+  assert.match(page, /Your entry is confirmed\. Your vote for \$\{lookName\(confirm\.look\)\} counts, and you are in the Giveaway\. Good luck!/);
+  assert.match(page, /\{confirm\.email && <span className="giveaway-confirm-line">You have registered your email: <strong className="giveaway-confirm-email">\{confirm\.email\}<\/strong><\/span>\}/);
+  assert.match(page, /\{confirm\.name \? `Thank you, \$\{confirm\.name\}\.` : "Thank you\."\}/);
+  assert.match(read("src/giveaway.css"), /\.giveaway-confirm-email \{ font-weight:600;overflow-wrap:anywhere; \}/, "a long email wraps inside the box on a phone");
 });

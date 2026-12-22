@@ -1,9 +1,9 @@
 import { InputError } from "./errors.js";
 import { claimNote, readNote, writeNote } from "./systemNote.js";
 import { linkFor, unsubscribedAmong } from "./unsubscribe.js";
-import { lowerEmail, onlyTheirs, withEmail } from "./sameEmail.js";
+import { lowerEmail } from "./sameEmail.js";
 import * as T from "./emails.js";
-import { DRAW_FILE, confirmedVotes, voteFile } from "./lookVote.js";
+import { DRAW_FILE, confirmedVotes, knownName, voteFile } from "./lookVote.js";
 import { SHOP_EMAIL } from "../../src/lib/shopEmail.js";
 import { RESULT_WAITS_CLOSE, RESULT_WAITS_DRAW, VOTE_LOOKS, lookName, publicName, voteOpen, winningLook } from "../../src/lib/lookVote.js";
 
@@ -69,24 +69,6 @@ async function plan(db, now) {
   return { ready: true, winner, look: win.look, share: win.share, to, count: 1 + to.length, skipped: { didNotAsk: others.length - asked.length, unsubscribed: out.size } };
 }
 
-// The winner's name from the shop's own records (Admin -> Clients, their orders), as the email would name them:
-// offered to Aliana to keep or change. "" when the shop doesn't know it. A nicety: never stops anything.
-async function knownName(db, email) {
-  try {
-    const [c, o] = await Promise.all([
-      withEmail(db.from("Clients").select("name,email"), "email", email).limit(5),
-      withEmail(db.from("Orders").select("client_name,ship_name,client_email"), "client_email", email).limit(20),
-    ]);
-    if (c.error) throw c.error;
-    if (o.error) throw o.error;
-    const names = [...onlyTheirs(c.data, "email", email).map((r) => r.name), ...onlyTheirs(o.data, "client_email", email).flatMap((r) => [r.client_name, r.ship_name])];
-    return names.map(publicName).find(Boolean) || "";
-  } catch (e) {
-    console.warn("Giveaway result: the winner's name wasn't read:", e?.message || e);
-    return "";
-  }
-}
-
 // Every Unsubscribe link can be made: the server has its key (unsubscribe.js linkFor throws without it).
 function linksWork() {
   try { linkFor("check@example.com"); return true; } catch { return false; }
@@ -104,7 +86,7 @@ export async function adminLookVoteResult(db, now = new Date()) {
     return { ready: false, why: NOT_READY };
   }
   if (!p.ready) return { ready: false, why: p.why, ...(p.sent && { sent: p.sent }) };
-  return { ready: true, look: p.look, share: p.share, count: p.count, voters: p.to.length, skipped: p.skipped, name: await knownName(db, p.winner) };
+  return { ready: true, look: p.look, share: p.share, count: p.count, voters: p.to.length, skipped: p.skipped, name: await knownName(db, p.winner) }; // offered to Aliana to keep or change
 }
 
 // "look-vote-result-send": { count, name } (count: the number the panel showed; name: the winner as Aliana kept or
