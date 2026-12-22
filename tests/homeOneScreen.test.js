@@ -38,7 +38,7 @@ test("on a computer Home fills the screen: the art window takes the rest, the fo
   assert.match(read("src/pages/HomePage.jsx"), /return \(\n {4}<div className="home-page">\n {6}<div className="hero">/);
 });
 
-test("from 1200px: the Club in one band and the footer in two lines; narrower they stay as before (no sideways slip)", () => {
+test("from 1200px: the Club in one band and the footer in two lines; narrower the Club keeps its stacked form (no sideways slip)", () => {
   const wide = block.slice(block.indexOf("@media (min-width:1200px)"));
   assert.match(wide, /\.home-page \.collectors-section \{ grid-template-columns:minmax\(0,1fr\) auto;/);
   assert.match(wide, /\.home-page \.collectors-title br \{ display:none; \}/, "its two lines read as one");
@@ -59,4 +59,62 @@ test("the footer's layout moved from inline styles to classes with the same valu
   assert.match(css, /\n\.footer-row \{ width:100%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px; \}\n/);
   assert.match(css, /\n\.footer-main \{ gap:12px; \}\n/);
   assert.match(css, /\n\.footer-pay-label \{ font-size:16px;letter-spacing:\.1em;text-transform:uppercase;color:var\(--muted\);margin-bottom:10px; \}\n/);
+});
+
+// V1 Home on a laptop, the same order finished (2026-12-21). The pass above left Home scrolling between 901 and 1439px
+// wide. MEASURED the same way (built shop, picture guard on, 0 full-size pictures in all 14 runs), scroll before -> after:
+//   1024 x 768: 437 -> 0 · 1100 x 800: 415 -> 0 · 1200 x 900: 39 -> 0 · 1280 x 800: 81 -> 0 · 1366 x 768: 72 -> 0
+//   1440 x 900, 1536 x 864, 1680 x 950, 1920 x 1000, 1905 x 947: 0 before and after. Sideways scroll: none.
+//   Phone 390: 1749 before and after, the white button still hidden. V2 Home: 3281 before and after.
+//   1280 x 720 (not asked): 151 -> 15. The art keeps the rest of the screen: 1366 x 768 art window 114-444.
+const mediaBody = (text, head) => {
+  const at = text.indexOf(head);
+  if (at < 0) return "";
+  let depth = 0;
+  for (let i = text.indexOf("{", at); i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    else if (text[i] === "}" && --depth === 0) return text.slice(at, i + 1);
+  }
+  return "";
+};
+const LAPTOP = "@media (min-width:901px) and (max-width:1439px)";
+const MID = "@media (min-width:1200px) and (max-width:1439px)";
+const SMALL = "@media (min-width:901px) and (max-width:1199px)";
+const has = (body, rule) => body.includes(`html[data-look="v1"] ${rule}`);
+const laptopProblems = (text) => {
+  const lap = mediaBody(text, LAPTOP), mid = mediaBody(text, MID), small = mediaBody(text, SMALL);
+  const out = [];
+  if (!has(lap, '.home-page .hero-buttons .btn-s { display:none; }')) out.push("the band's second Shop the Collection still shows");
+  if (/hero-shop-btn/.test(lap + mid + small)) out.push("the white Shop the Collection over the art is touched");
+  if (!has(lap, '.home-page .hero-title { font-size:clamp(30px,min(3.4vw,5.4vh),58px);margin-bottom:8px; }')) out.push("the title can leave \"soul\" alone on a third line");
+  if (!has(mid, '.footer-pay .payment-logos { flex-wrap:nowrap; }') || !mid.includes('grid-template-areas:"logo links motion social" "pay pay copy copy"')) out.push("1200-1439: the payments wrap or run into Animations");
+  if (!has(small, '.home-page .hero-sub { display:none; }') || !has(small, '.home-page .collectors-form > p:last-child { display:none; }')) out.push("901-1199: the band or the Club keep their extra lines");
+  if (!small.includes('grid-template-areas:"logo links links social" "pay pay pay pay" "motion motion copy copy"')) out.push("901-1199: the footer is not in three lines");
+  if (/collectors-(submit|input)/.test(small)) out.push("901-1199: the Join button beside the email slipped 12px past the screen");
+  for (const body of [lap, mid, small]) for (const m of body.matchAll(/font-size:(\d+)px/g)) if (+m[1] < 16) out.push(`a ${m[1]}px font`);
+  return out;
+};
+
+test("901-1439px: V1 Home fits a laptop screen, the art takes what the words give back", () => {
+  assert.deepEqual(laptopProblems(css), []);
+  for (const b of [mediaBody(css, LAPTOP), mediaBody(css, MID), mediaBody(css, SMALL)]) {
+    assert.ok(b.length > 80, "the block is there");
+    for (const sel of rules(b.slice(b.indexOf("{") + 1))) for (const one of sel.split(/,\s*/)) assert.match(one, /^html\[data-look="v1"\] /, one);
+  }
+  assert.ok(css.indexOf(LAPTOP) > css.indexOf("/* ── V1 HOME ON ONE SCREEN"), "after the one-screen pass, so it wins at these widths");
+  const home = read("src/pages/HomePage.jsx");
+  assert.match(home, /className="btn-s" onClick=\{\(\) => setPage\("catalog"\)\}[^>]*>Shop the Collection<\/button>/, "the band's button and...");
+  assert.match(home, /className="hero-shop-btn" onClick=\{\(\) => setPage\("catalog"\)\}>Shop the Collection →<\/button>/, "...the white one over the art are the same door");
+  const club = read("src/components/CollectorsSection.jsx");
+  assert.match(club, /No spam, ever\.<\/p>/, "the Club still says No spam once at 901-1199");
+  assert.match(club, /Unsubscribe anytime\.<\/p>\n\s*<\/>/, "the line hidden at 901-1199 is the form's last one");
+});
+
+test("control: without each laptop rule the check turns red (the instrument reads)", () => {
+  const drop = (rule) => { assert.ok(css.includes(rule), rule); return css.replace(rule, ""); };
+  assert.notDeepEqual(laptopProblems(drop('html[data-look="v1"] .home-page .hero-buttons .btn-s { display:none; }')), []);
+  assert.notDeepEqual(laptopProblems(drop('html[data-look="v1"] .footer-pay .payment-logos { flex-wrap:nowrap; }')), []);
+  assert.notDeepEqual(laptopProblems(drop('html[data-look="v1"] .home-page .collectors-form > p:last-child { display:none; }')), []);
+  assert.notDeepEqual(laptopProblems(css.replace('html[data-look="v1"] .home-page .hero-eyebrow { font-size:16px;', 'html[data-look="v1"] .home-page .hero-eyebrow { font-size:15px;')), []);
+  assert.notDeepEqual(laptopProblems(css.replace(`${LAPTOP} {`, `${LAPTOP} {\n  html[data-look="v1"] .hero-shop-btn { display:none; }`)), []);
 });

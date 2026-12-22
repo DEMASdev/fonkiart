@@ -2188,3 +2188,51 @@ html[data-motion="off"] .motion-switch-name, html[data-motion="off"] .motion-swi
   html[data-look="v1"] .footer-copy { grid-area:copy;white-space:nowrap;justify-self:end; }
   html[data-look="v1"] .footer-social { grid-area:social;justify-self:end; }
 }
+
+/* ── V1 HOME ON A LAPTOP (the same order, 2026-12-21: from 901 to 1439px wide Home still scrolled, 39-81px at
+   1200-1366 and 437 at 1024). The words beside the art set its least height, so here: the band keeps one way to the
+   whole collection, "Shop Now", since the white "Shop the Collection" over the pictures is the same door (on a phone
+   it is the other way round); its small line above the title reads on one line where it can, and the title keeps
+   its two written lines at every width ("soul" never alone on a third); the rooms, the Club and the footer sit
+   closer, the Animations switch beside the links so the payments keep one clean line. What they give back goes to
+   the art window. tests/homeOneScreen.test.js holds it. */
+@media (min-width:901px) and (max-width:1439px) {
+  html[data-look="v1"] .home-page .hero-buttons .btn-s { display:none; }
+  html[data-look="v1"] .home-page .hero-eyebrow { font-size:16px;letter-spacing:.08em;margin-bottom:8px;text-wrap:balance; }
+  html[data-look="v1"] .home-page .hero-title { font-size:clamp(30px,min(3.4vw,5.4vh),58px);margin-bottom:8px; }
+  html[data-look="v1"] .quicklink-item { column-gap:10px;padding:9px 20px; }
+  html[data-look="v1"] .quicklink-label { margin-bottom:2px; }
+  html[data-look="v1"] .quicklink-desc { font-size:16px; }
+  html[data-look="v1"] .quicklink-cta { letter-spacing:.08em; }
+}
+@media (min-width:1200px) and (max-width:1439px) {
+  html[data-look="v1"] .home-page .collectors-section { padding:12px 48px; }
+  html[data-look="v1"] footer.footer { grid-template-columns:auto 1fr auto auto;grid-template-areas:"logo links motion social" "pay pay copy copy";gap:6px 32px;padding:12px 48px; }
+  html[data-look="v1"] .footer-pay .payment-logos { flex-wrap:nowrap; }
+}
+/* From 901 to 1199px (a small laptop, a tablet on its side): the band beside the art says it in the title and Shop
+   Now, as on a phone; every room's Explore under its line, the same in all four; the Club's two columns sit closer, its promise in one run, and its "No spam" said once (the
+   line above already says "No spam, ever"); the footer in three lines on every V1 page: the name, the links and the
+   socials; the payments; Animations and the year. */
+@media (min-width:901px) and (max-width:1199px) {
+  html[data-look="v1"] .home-page .hero-sub { display:none; }
+  html[data-look="v1"] .home-page .collectors-form > p:last-child { display:none; }
+  html[data-look="v1"] .quicklink-desc { width:100%; }
+  html[data-look="v1"] .home-page .collectors-section { gap:12px 32px;padding:14px 32px; }
+  html[data-look="v1"] .home-page .collectors-badge { font-size:30px;margin-bottom:4px; }
+  html[data-look="v1"] .home-page .collectors-title { margin-bottom:4px; }
+  html[data-look="v1"] .home-page .collectors-title br { display:none; }
+  html[data-look="v1"] .home-page .collectors-sub { max-width:none;font-size:16px;line-height:1.5; }
+  html[data-look="v1"] .home-page .collectors-form { max-width:none; }
+
+  html[data-look="v1"] footer.footer { display:grid;grid-template-columns:auto 1fr auto auto;grid-template-areas:"logo links links social" "pay pay pay pay" "motion motion copy copy";align-items:center;gap:6px 20px;padding:12px 32px; }
+  html[data-look="v1"] .footer-row, html[data-look="v1"] .footer-end { display:contents; }
+  html[data-look="v1"] .footer-logo { grid-area:logo; }
+  html[data-look="v1"] .footer-links { grid-area:links;justify-self:end; }
+  html[data-look="v1"] .footer-social { grid-area:social;justify-self:end; }
+  html[data-look="v1"] .footer-pay { grid-area:pay;display:flex;align-items:center;gap:16px; }
+  html[data-look="v1"] .footer-pay-label { margin-bottom:0;white-space:nowrap; }
+  html[data-look="v1"] .footer-pay .payment-logos { margin-top:0; }
+  html[data-look="v1"] .footer .motion-switch { grid-area:motion;justify-self:start;margin:0; }
+  html[data-look="v1"] .footer-copy { grid-area:copy;justify-self:end;white-space:nowrap; }
+}
