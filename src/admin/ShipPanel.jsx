@@ -160,11 +160,12 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
 
   const label = status.label;
   if (label?.state === "bought") {
-    // "Print label": the shop's own copy of the label (kept in its private records since 2026-12-15), through a link
-    // that lasts two minutes and only Admin can ask for. The tab opens inside the tap, as browsers only allow a new
-    // tab there, then goes to the copy. No copy kept, the tab refused, or the link not given: Shippo's own link.
+    // "Print label": the label 20% smaller (Andy, 2026-12-21: "when printing the shipping label it should be 20% smaller
+    // than the actual size it has plz"), made on the server from the shop's own copy (or Shippo's) and opened through a
+    // link that lasts two minutes and only Admin can ask for. The tab opens inside the tap, as browsers only allow a new
+    // tab there, then goes to the label. Not made: the full-size copy's link; not given either: Shippo's own link.
     const printLabel = (e) => {
-      if (!label.kept || typeof window === "undefined" || typeof window.open !== "function") return;
+      if ((!label.kept && !label.labelUrl) || typeof window === "undefined" || typeof window.open !== "function") return;
       const tab = window.open("", "_blank");
       if (!tab) return;
       e.preventDefault();
@@ -174,10 +175,14 @@ export default function ShipPanel({ order, art, onLabel, onMarkShipped, bare = f
         tab.document.body.style.cssText = "font:18px/1.5 Georgia,serif;color:#3a2d3b;padding:32px";
         tab.document.body.textContent = "Opening the label…";
       } catch { /* the tab is already elsewhere: nothing to write */ }
+      const go = (r) => (typeof r?.url === "string" && /^https:\/\//.test(r.url) ? (tab.location.replace(r.url), true) : false);
       const shippoCopy = () => { if (label.labelUrl) tab.location.replace(label.labelUrl); else tab.close(); };
-      adminAction("ship-label-link", { orderId: order.id })
-        .then((r) => (typeof r?.url === "string" && /^https:\/\//.test(r.url) ? tab.location.replace(r.url) : shippoCopy()))
+      const fullSize = () => (label.kept ? adminAction("ship-label-link", { orderId: order.id }) : Promise.resolve(null))
+        .then((r) => go(r) || shippoCopy())
         .catch((x) => { console.error("Print label:", x?.message || x); shippoCopy(); });
+      adminAction("ship-label-print", { orderId: order.id })
+        .then((r) => go(r) || fullSize())
+        .catch((x) => { console.error("Print label, 20% smaller:", x?.message || x); fullSize(); });
     };
     return (
       <section className="ship-panel ship-done" aria-label="Shipping label">

@@ -82,6 +82,13 @@ export async function keepFile(db, file, bytes, contentType, what = "file") {
   if (error) throw new Error(`${what}: ${error.message || error}`);
 }
 
+// One of these private files, as bytes, or null when it isn't there (or can't be read). For the server alone.
+export async function readFile(db, file) {
+  const { data, error } = await db.storage.from(BUCKET).download(file);
+  if (error || !data) return null;
+  return new Uint8Array(await data.arrayBuffer());
+}
+
 // A link to one of these private files that works for `seconds` only, or null when it isn't there (or can't be
 // signed). Handed only to Admin, behind the admin sign-in (api/admin.js); the bucket itself stays private.
 export async function signedLink(db, file, seconds) {

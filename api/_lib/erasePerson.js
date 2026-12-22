@@ -86,6 +86,7 @@ export const NOTES = {
   "ship-quotes/": "holds no email or name: the last label prices seen for an order, by the order's number (shipping.js)",
   "ship-labels/": "holds no email or name: the label bought for an order, by the order's number: carrier, tracking number, cost and Shippo's link to the label (the label itself, kept at Shippo, shows the address it went to); kept with the sale, marked so the shop's copy (ship-label-pdfs/) is never fetched again (shipping.js)",
   "ship-label-pdfs/": "the shop's own copy of a shipping label bought here, a PDF by the order's number: it shows their NAME and ADDRESS; DELETED by the erase, with a kept sale and a deleted order alike (shipping.js eraseLabelCopies)",
+  "ship-label-prints/": "the same label made 20% smaller to print (shipping.js shipLabelPrint): it shows their NAME and ADDRESS; DELETED by the erase with the copy (eraseLabelCopies)",
   "ship-costs/": "holds no email or name: what shipping an order cost the shop, typed in Admin when it went without a label bought here, by the order's number (shipping.js); kept with the sale, deleted with an order the erase deletes",
   "ship-cr/": "holds no email or name: what an order would cost to send from Costa Rica (its box, FedEx's and DHL's estimates, a DHL or FedEx quote typed in Admin), by the order's number (shipping.js); kept with the sale, deleted with an order the erase deletes",
   "look-vote/": "their Giveaway entry and vote for the shop's look (lookVote.js): their EMAIL, deleted",

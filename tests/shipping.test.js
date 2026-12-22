@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import { component, draw, load, quiet, read, root, settle } from "./parts/screen.js";
 import { addressBits } from "./parts/adminScreens.js";
+import { PDFDocument } from "pdf-lib";
 
 const FROM = { name: "Demo Studio", street: "2 Example Ave", city: "Miami", state: "fl", zip: "33102", phone: "305-555-0100", email: "studio@example.test" };
 const TO = { ship_name: "Demo Collector", ship_address: "1 Example Way", ship_city: "Miami", ship_state: "FL", ship_zip: "33101", ship_country: "United States", ship_phone: "" };
@@ -389,8 +390,8 @@ async function admin(fn) {
   }
 }
 // And Orders' shipping costs (2026-12-14, tests/shipCost.test.js): the read for the list, and the one typed by hand.
-// And "Print label"'s link to the shop's own copy of the label (2026-12-15).
-const KINDS = ["ship-status", "ship-rates", "ship-buy", "ships-from", "ships-from-set", "ship-costs", "ship-cost-set", "ship-cr", "ship-cr-set", "ship-label-link"];
+// And "Print label"'s link to the shop's own copy of the label (2026-12-15), and to the label 20% smaller (2026-12-21).
+const KINDS = ["ship-status", "ship-rates", "ship-buy", "ships-from", "ships-from-set", "ship-costs", "ship-cost-set", "ship-cr", "ship-cr-set", "ship-label-link", "ship-label-print"];
 
 test("Admin's sign-in guards every shipping op: no token, 401 and nothing done; signed in with no key, 503 'Shipping is not connected yet.'", async () => {
   await admin(async ({ call, reached, secret }) => {
@@ -447,6 +448,7 @@ async function panel(order, { key = true, from = FROM, art, extras = false, buy,
     if (kind === "ship-rates") return s.shipRates(db, payload, { shippo });
     if (kind === "ship-buy") return s.shipBuy(db, payload, { shippo });
     if (kind === "ship-label-link") return s.shipLabelLink(db, payload);
+    if (kind === "ship-label-print") return s.shipLabelPrint(db, payload, { shippo });
     throw new Error(`unexpected ${kind}`);
   };
   const Screen = await component("src/admin/ShipPanel.jsx", {
@@ -849,12 +851,12 @@ test("Shippo's label PDF: fetched from its own link without the shop's key, and 
   assert.doesNotMatch(door.slice(door.indexOf("async function labelPdf"), door.indexOf("export const shippo")), /Authorization|ShippoToken|shippoKey/);
 });
 
-test("Admin: Print label opens the shop's own copy in a new tab, opened inside the tap; no copy kept, it is Shippo's link as before", async () => {
-  const files = { "ship-labels/41.json": JSON.stringify({ ...BOUGHT_BEFORE, copy: "kept", copyAt: "2026-12-15T18:01:00.000Z" }), "ship-label-pdfs/41.pdf": "%PDF-1.4 made-up" };
-  const { s, asked } = await panel(ORIGINAL, { files });
-  assert.match(s.text(), /The tracking is saved on this order, and a copy of the label is kept in the shop's private records\./);
-  const [print] = s.find((n) => n.type === "a");
-  assert.deepEqual([s.text(print), print.props.href, print.props.target, print.props.rel], ["Print label ↗", "https://example.test/label-before.pdf", "_blank", "noopener noreferrer"], "Shippo's link stays under it");
+test("Admin: Print label opens the label 20% smaller in a new tab, opened inside the tap; not made, the full-size copy, then Shippo's link", async () => {
+  // A made-up label as a real PDF (labelPrint.js redraws it); "%PDF-1.4 made-up" is not one, so it can't be made smaller.
+  const doc = await PDFDocument.create();
+  doc.addPage([288, 432]).drawRectangle({ x: 4, y: 4, width: 280, height: 424, borderWidth: 2 });
+  const real = await doc.save();
+  const kept = (pdf) => ({ "ship-labels/41.json": JSON.stringify({ ...BOUGHT_BEFORE, copy: "kept", copyAt: "2026-12-15T18:01:00.000Z" }), "ship-label-pdfs/41.pdf": pdf });
   const tabs = [];
   const keep = globalThis.window;
   const tap = async (el, opens = true) => {
@@ -865,25 +867,50 @@ test("Admin: Print label opens the shop's own copy in a new tab, opened inside t
       return tab;
     } };
     let prevented = 0;
-    try { el.props.onClick({ preventDefault() { prevented += 1; } }); await rest(); } finally { if (keep === undefined) delete globalThis.window; else globalThis.window = keep; }
+    try { await quiet(async () => { el.props.onClick({ preventDefault() { prevented += 1; } }); await rest(); }); } finally { if (keep === undefined) delete globalThis.window; else globalThis.window = keep; }
     return prevented;
   };
+  const SMALLER = "https://store.example.test/object/sign/system/ship-label-prints/41.pdf?token=made-up-for-tests&for=120";
+  const FULL = "https://store.example.test/object/sign/system/ship-label-pdfs/41.pdf?token=made-up-for-tests&for=120";
+  const SHIPPO = "https://example.test/label-before.pdf";
+
+  // The shop's copy: the label 20% smaller, nothing else asked.
+  const one = await panel(ORIGINAL, { files: kept(real) });
+  assert.match(one.s.text(), /The tracking is saved on this order, and a copy of the label is kept in the shop's private records\./);
+  const [print] = one.s.find((n) => n.type === "a");
+  assert.deepEqual([one.s.text(print), print.props.href, print.props.target, print.props.rel], ["Print label ↗", SHIPPO, "_blank", "noopener noreferrer"], "Shippo's link stays under it");
   assert.equal(await tap(print), 1);
-  assert.equal(tabs.length, 1);
-  assert.deepEqual([tabs[0].u, tabs[0].t, tabs[0].opener, tabs[0].document.body.textContent, tabs[0].went], ["", "_blank", null, "Opening the label…", ["https://store.example.test/object/sign/system/ship-label-pdfs/41.pdf?token=made-up-for-tests&for=120"]]);
-  assert.deepEqual(asked, ["ship-status", "ship-label-link"]);
+  assert.deepEqual([tabs[0].u, tabs[0].t, tabs[0].opener, tabs[0].document.body.textContent, tabs[0].went], ["", "_blank", null, "Opening the label…", [SMALLER]]);
+  assert.deepEqual(one.asked, ["ship-status", "ship-label-print"]);
+  assert.ok(one.db.files["ship-label-prints/41.pdf"], "kept, private, beside the copy");
   // The browser refuses the tab: the tap is the plain link (Shippo's), nothing asked.
   assert.equal(await tap(print, false), 0);
-  assert.deepEqual(asked, ["ship-status", "ship-label-link"]);
-  s.close();
+  assert.deepEqual([tabs.length, one.asked], [1, ["ship-status", "ship-label-print"]]);
+  one.s.close();
 
-  // No copy kept yet (Shippo down at the buy): the plain link to Shippo, no line about a copy.
-  const before = await panel(ORIGINAL, { files: { "ship-labels/41.json": JSON.stringify({ ...BOUGHT_BEFORE, copyTried: new Date().toISOString() }) } });
-  assert.match(before.s.text(), /The tracking is saved on this order\./);
-  assert.doesNotMatch(before.s.text(), /a copy of the label is kept/);
-  const [plainLink] = before.s.find((n) => n.type === "a");
-  assert.equal(await tap(plainLink), 0, "the link opens Shippo's label itself");
-  assert.equal(tabs.length, 1);
-  assert.deepEqual(before.asked, ["ship-status"]);
-  before.s.close();
+  // It can't be made smaller: the full-size copy, as before.
+  const two = await panel(ORIGINAL, { files: kept("%PDF-1.4 made-up") });
+  const [print2] = two.s.find((n) => n.type === "a");
+  assert.equal(await tap(print2), 1);
+  assert.deepEqual([tabs[1].went, two.asked], [[FULL], ["ship-status", "ship-label-print", "ship-label-link"]]);
+  // Neither can be had: Shippo's own link, in the same tab.
+  delete two.db.files["ship-label-pdfs/41.pdf"];
+  two.shippo.pdf = () => { throw new Error("Shippo is down"); };
+  assert.equal(await tap(print2), 1);
+  assert.deepEqual([tabs[2].went, two.asked.slice(3)], [[SHIPPO], ["ship-label-print", "ship-label-link"]]);
+  two.s.close();
+
+  // No copy kept yet (Shippo down at the buy): no line about a copy; Shippo's label is made smaller from its own link.
+  const three = await panel(ORIGINAL, { files: { "ship-labels/41.json": JSON.stringify({ ...BOUGHT_BEFORE, copyTried: new Date().toISOString() }) } });
+  assert.match(three.s.text(), /The tracking is saved on this order\./);
+  assert.doesNotMatch(three.s.text(), /a copy of the label is kept/);
+  three.shippo.pdf = () => real;
+  const [plainLink] = three.s.find((n) => n.type === "a");
+  assert.equal(await tap(plainLink), 1);
+  assert.deepEqual([tabs[3].went, three.asked, three.shippo.pdfs], [[SMALLER], ["ship-status", "ship-label-print"], [SHIPPO]]);
+  // Shippo's label can't be read: its own link, as before; the full-size copy is never asked (there is none).
+  three.shippo.pdf = () => new TextEncoder().encode("%PDF-1.4 made-up");
+  assert.equal(await tap(plainLink), 1);
+  assert.deepEqual([tabs[4].went, three.asked.slice(2)], [[SHIPPO], ["ship-label-print"]]);
+  three.s.close();
 });

@@ -25,7 +25,8 @@
 // CR"), and the real DHL or FedEx quote Aliana types, kept per order in ship-cr/<order>.json once it is saved or the
 // order goes out (the freeze: src/lib/shipCost.js). Admin only, the same.
 import { InputError } from "./errors.js";
-import { claimNote, keepFile, listNotes, readNote, removeNotes, signedLink, writeNote } from "./systemNote.js";
+import { claimNote, keepFile, listNotes, readFile, readNote, removeNotes, signedLink, writeNote } from "./systemNote.js";
+import { PRINT_SCALE, smallerLabel } from "./labelPrint.js";
 import { PAID_STATUSES } from "./artworks.js";
 import { isHttpsLink } from "./adminOps.js";
 import { PRESETS, SHIP_CARRIERS, carrierKey, carrierNotOn, carrierOffWords, extrasKey, insuredFor, parcelOf, ratesFor, shipDefaults, shipsFromOf, usCountry } from "../../src/lib/shipLabel.js";
@@ -47,6 +48,10 @@ export const costFile = (id) => `${COSTS_DIR}/${id}.json`;
 // (erasePerson.js, eraseLabelCopies below). Keeping it never blocks or undoes a bought label (keepCopy).
 export const LABEL_PDFS_DIR = "ship-label-pdfs";
 export const labelPdfFile = (id) => `${LABEL_PDFS_DIR}/${id}.pdf`;
+// The same label made 20% smaller to print (ship-label-print, labelPrint.js): made again at each "Print label", kept
+// beside the copy under the same rules (private, a two-minute link, deleted by Admin -> Privacy's erase).
+export const LABEL_PRINTS_DIR = "ship-label-prints";
+export const labelPrintFile = (id) => `${LABEL_PRINTS_DIR}/${id}.pdf`;
 const LINK_SECONDS = 120;
 // A copy that failed is tried again, at most this often, when Admin opens the order's Ship window or the Orders list.
 const COPY_RETRY_MS = 10 * 60 * 1000;
@@ -209,20 +214,44 @@ export async function shipLabelLink(db, body = {}) {
   throw new InputError("This label can't be opened from here. Print it from your Shippo account, under Transactions.", 404);
 }
 
+// ship-label-print: body { orderId }. "Print label", 20% smaller (labelPrint.js): the shop's own copy, or Shippo's
+// label when there is no copy, redrawn at PRINT_SCALE and kept as the label to print, then a link to it that works for
+// LINK_SECONDS. Answers { url, scale }. Admin only (api/admin.js). An erased copy is never made again. Anything wrong
+// throws, and Admin falls back to ship-label-link: the label at its full size beats no label.
+export async function shipLabelPrint(db, body = {}, { shippo } = {}) {
+  const id = idOf(body.orderId);
+  const note = await readNote(db, labelFile(id), { strict: true });
+  if (note.state !== "bought") throw new InputError("No label was bought for this order.", 404);
+  if (note.copy === "erased") throw new InputError("This label's copy was erased (Admin -> Privacy).", 404);
+  let pdf = note.copy === "kept" ? await readFile(db, labelPdfFile(id)) : null;
+  if (!pdf && isHttpsLink(note.labelUrl) && typeof shippo?.labelPdf === "function") pdf = await shippo.labelPdf(note.labelUrl);
+  if (!pdf) throw new InputError("This label can't be opened from here. Print it from your Shippo account, under Transactions.", 404);
+  await keepFile(db, labelPrintFile(id), await smallerLabel(pdf), "application/pdf", "label to print");
+  // Erased while it was made: it goes again at once.
+  const fresh = await readNote(db, labelFile(id), { strict: true });
+  if (fresh.state !== "bought" || fresh.copy === "erased") {
+    await removeNotes(db, [labelPrintFile(id)]);
+    throw new InputError("This label's copy was erased (Admin -> Privacy).", 404);
+  }
+  const url = await signedLink(db, labelPrintFile(id), LINK_SECONDS);
+  if (!url) throw new Error("the label to print has no link");
+  return { url, scale: PRINT_SCALE };
+}
+
 // Admin -> Privacy (erasePerson.js), before a sale is cleared or an order deleted: the copies of these orders' labels
 // go (they show the collector's name and address), and each label's note is marked copy: "erased" first, so no copy
 // is ever fetched again. The note itself (carrier, tracking, cost) stays with the sale. Throws on any failure, so the
-// erase stops before the order is cleared and can be run again. Answers how many copies went.
+// erase stops before the order is cleared and can be run again. Answers how many copies went (the label to print too).
 export async function eraseLabelCopies(db, ids) {
   const want = [...new Set(ids.map(String))];
   if (!want.length) return 0;
-  const [pdfs, notes] = await Promise.all([listNotes(db, LABEL_PDFS_DIR), listNotes(db, LABELS_DIR)]);
-  const noted = new Set(notes), copied = new Set(pdfs);
+  const [pdfs, prints, notes] = await Promise.all([listNotes(db, LABEL_PDFS_DIR), listNotes(db, LABEL_PRINTS_DIR), listNotes(db, LABELS_DIR)]);
+  const noted = new Set(notes), copied = new Set(pdfs), printed = new Set(prints);
   for (const id of want.filter((x) => noted.has(`${x}.json`))) {
     const note = await readNote(db, labelFile(id), { strict: true });
     if (note.state === "bought" && note.copy !== "erased") await writeNote(db, labelFile(id), { ...note, copy: "erased" }, "shipping label");
   }
-  const files = want.filter((x) => copied.has(`${x}.pdf`)).map(labelPdfFile);
+  const files = [...want.filter((x) => copied.has(`${x}.pdf`)).map(labelPdfFile), ...want.filter((x) => printed.has(`${x}.pdf`)).map(labelPrintFile)];
   await removeNotes(db, files);
   return files.length;
 }
