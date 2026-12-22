@@ -727,6 +727,9 @@ html[data-motion="off"] .marquee-track { animation-play-state:paused; }
   .hero-sub { display:none; }
   .hero-buttons { display:flex;flex-wrap:nowrap;gap:6px;margin-top:10px; }
   .hero-buttons .btn-p,.hero-buttons .btn-s { flex:1 1 100%;padding:12px 14px;font-size:16px;letter-spacing:.12em;white-space:nowrap; }
+  /* Here the band of art sits right under these two buttons, whose second is already "Shop the Collection": the white
+     one over the pictures only covered the lower part of the middle piece (2026-12-21). The art is shown whole. */
+  .hero-shop-btn { display:none; }
 
   /* Quick-links strip */
   .home-quicklinks { grid-template-columns:1fr 1fr!important; }
