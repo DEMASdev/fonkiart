@@ -1,6 +1,7 @@
 // The shop's name, one title on every look and every page (Andy, 2026-12-21: "the title / Fonkiart / IslaMorada ·
 // Florida Keys / in version 3 should be the global tittle in all versions !" and "it should maintain through the
-// browsing of the site at the top"), with Aliana's own mark, traced clean from her drawing (public/fonkiart-mark.svg).
+// browsing of the site at the top"). Aliana's mark, traced from her drawing (public/fonkiart-mark.svg), is off the site
+// until Andy verifies it (below). The measures below were taken with the mark beside the name; without it the box is narrower.
 //
 // MEASURED in Chrome on the built shop, 2026-12-21 (the picture guard on: 0 full-size pictures in every run):
 //   V1 1440, Home and the Shop: the box 248 x 61, dead centre (596-844), inside the 76px bar; the page's name
@@ -31,7 +32,9 @@ test("every look draws the one boxed title, on every page", () => {
   }
 });
 
-test("the title: Aliana's mark, FONKIART, IslaMorada · Florida Keys; it takes you Home", async () => {
+// Andy, 2026-12-21, after the mark went live beside the name: "Do not pull up anything with the logo until you verify
+// with me". So the title shows no mark until he says so; the traced drawing waits in public/ for his look.
+test("the title: FONKIART, IslaMorada · Florida Keys, no logo mark until Andy verifies it; it takes you Home", async () => {
   const ShopTitle = (await part("src/components/ShopTitle.jsx")).default;
   const went = [];
   const h = draw(ShopTitle, { go: (p) => went.push(p), className: "topbar-logo" });
@@ -39,9 +42,8 @@ test("the title: Aliana's mark, FONKIART, IslaMorada · Florida Keys; it takes y
   assert.equal(button.props.className, "shop-title topbar-logo");
   assert.equal(button.props["aria-label"], "Fonkiart, Home");
   assert.match(h.text(button), /^Fonkiart\s*IslaMorada · Florida Keys$/, "IslaMorada, spelled as she spells it");
-  const [mark] = h.find((n) => n.type === "img");
-  assert.equal(mark.props.src, "/fonkiart-mark.svg");
-  assert.equal(mark.props.alt, "", "the mark is decoration: the button's name says Fonkiart");
+  assert.equal(h.find((n) => n.type === "img").length, 0, "no logo on the site until Andy has seen it and said yes");
+  assert.doesNotMatch(read("src/components/ShopTitle.jsx").replace(/^\s*\/\/.*$/gm, ""), /<img|fonkiart-mark|\.svg/, "nor a picture of it by another name");
   button.props.onClick();
   assert.deepEqual(went, ["home"]);
   h.close();
